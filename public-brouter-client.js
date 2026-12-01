@@ -104,7 +104,9 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
  const cacheKey=isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
- const nogos=validateNogos(requestOptions);const resultKey=routeResultKey(cacheKey,points,nogos);
+ const nogos=validateNogos(requestOptions);
+ const reviewArrival=requestOptions?.reviewArrival===true;
+ const resultKey=routeResultKey(cacheKey,points,nogos)+(reviewArrival?'|reviewArrival':'');
  if(netFetch===fetch&&ROUTE_RESULTS.has(resultKey)){
   const cached=ROUTE_RESULTS.get(resultKey);progress('done','保存済みの島内道路計算結果を再利用しました');
   return {...cached,elapsedMs:Date.now()-started,cached:true};
@@ -118,9 +120,15 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(!r.ok)throw errorFromResponse(r,await r.text(),'経路計算');
  const track=trackFromGeoJSON(await r.json());
  const farMeters=(p,q)=>{const rad=Math.PI/180,dlat=(p[0]-q[0])*rad,dlon=(p[1]-q[1])*rad,a=Math.sin(dlat/2)**2+Math.cos(p[0]*rad)*Math.cos(q[0]*rad)*Math.sin(dlon/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,a)))};
- if(farMeters(track.points[0],points[0])>300||farMeters(track.points.at(-1),points.at(-1))>300)throw Error('BRouterの計算起終点が指定位置と一致しません');
+ const startOffset=Math.round(farMeters(track.points[0],points[0]));
+ const goalOffset=Math.round(farMeters(track.points.at(-1),points.at(-1)));
+ // Accept a nearby *candidate* end only for the interactive main search.
+ // The UI must explicitly obtain approval before adopting this route.
+ if(startOffset>300||goalOffset>(reviewArrival?1500:300))
+  throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
  const result={profile:profile+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+  arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
