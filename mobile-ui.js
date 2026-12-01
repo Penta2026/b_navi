@@ -186,7 +186,7 @@
      $('google-link-panel').hidden=false;
      $('google-link-toggle').setAttribute('aria-expanded','true');
     }
-    $('google-link-tools')?.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+    $('google-link-panel')?.scrollIntoView?.({behavior:'smooth',block:'nearest'});
     $('google-link-text').focus();
    });
    actions.append(open,importButton);guide.append(heading,desc,actions);
