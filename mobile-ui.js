@@ -67,8 +67,11 @@
  function saveFavorites(data){try{localStorage.setItem('bnavi.favorites.v1',JSON.stringify(data));return true}catch{alert('端末への保存に失敗したよ。空き容量やブラウザの設定を確認してね。');return false}}
  function selectPlace(name,coord,meta={}){
   const cautionText=meta.caution||meta.searchPositionNote||(meta.precision==='area'?'住所の概略位置・入口未確認':'');
+  const approximate=meta.precision==='area'||meta.locationClass==='address'||
+   meta.searchPositionNote?.includes('同名の別地点')||meta.source==='地理院住所検索'||meta.source==='OSM住所検索'||
+   meta.source==='住所検索'||meta.locationClass==='uncertain';
   picked={name,coord,source:meta.source||'',licenses:Array.isArray(meta.licenses)?meta.licenses:[],
-   attributions:Array.isArray(meta.attributions)?meta.attributions:[],arrivalPointType:meta.arrivalPointType||'',caution:cautionText};
+   attributions:Array.isArray(meta.attributions)?meta.attributions:[],arrivalPointType:meta.arrivalPointType||'',caution:cautionText,approximate};
   $('selected-place-name').textContent=name;
   const sourceNote=meta.source==='道の途中。'?' ・「道の途中。」登録地点（施設代表位置の場合あり）':'';
   const caution=cautionText?' ・ '+cautionText:(meta.arrivalPointType?' ・ '+meta.arrivalPointType:'');
@@ -222,7 +225,7 @@
      const note=document.createElement('small');
      note.textContent=(row.sourceEvidence.length>1?'検索元：'+row.sourceEvidence.join('・'):'検索元：'+row.source)+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'（到着位置未確定）';
      b.append(note);
-     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:'検索結果の推定位置。施設入口・通行可否は未確認'});
+     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,locationClass:row.namedFacility?'facility':'address',caution:row.namedFacility?'施設名一致。ただし入口・通行可否は未確認':'住所の代表位置。施設の正確な位置は未確定'});
      const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='候補付近を地図中央に表示';
      view.onclick=()=>{
       if(typeof map!=='undefined'&&map.center){map.center(row.lat,row.lon,16);map.schedule?.()}
@@ -375,6 +378,12 @@
 
  function applySelected(kind){
    if(!picked)return;
+   // Address-area centroids are not facility entrances. Explicit approval is
+   // required; there is no per-user GPS correction database.
+   if(picked.approximate&&(kind==='goal'||kind==='via')){
+    const ok=window.confirm('この地点は住所の代表位置などの推定座標だよ。\\n\\n施設の正確な所在地・入口とは限りません。\\n地図上で確認したうえで、この候補を'+(kind==='goal'?'目的地':'経由地')+'に指定する？');
+    if(!ok)return;
+   }
    if(kind==='via'){if(state.via.length>=50){alert('経由地は50件までだよ');return;}state.via.push(picked.coord);}
    else{$(kind).value=picked.coord}
    rememberPlaceLabel(picked.coord,picked.name);renderVia();refreshMap();fitMarkers();persist();setPick(kind);
@@ -393,11 +402,11 @@
        (row.address||'所在地の詳細なし')+(row.searchPositionNote?' · '+row.searchPositionNote:'');
     button.append(small);
    }
-   button.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),row);
+   button.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),kind==='address'?{...row,locationClass:'address'}:row);
    card.append(button);
    if(kind==='address'){
      const goal=document.createElement('button');goal.type='button';goal.className='address-goal';goal.textContent='目的地にする';
-     goal.onclick=()=>{picked={name:row.name,coord:row.lat.toFixed(6)+','+row.lon.toFixed(6)};if($('place-dialog').open)$('place-dialog').close();applySelected('goal');};
+     goal.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,locationClass:'address',caution:'住所の代表位置。建物・入口の座標ではない可能性があるよ'});
      card.append(goal);
    }
    el.append(card);
