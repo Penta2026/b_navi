@@ -223,6 +223,10 @@
     const localityMatches=Boolean(prefecture&&municipality&&
      details.includes(prefecture)&&details.includes(municipality));
     const nearbyOfficialArea=addressRows.some(addr=>metresBetween(row,addr)<=30000);
+    // The provider's named-POI locality should take precedence: a distant
+    // address centroid must not exclude the correct factory, but cannot
+    // authorize a named POI explicitly in a different municipality.
+    if(municipality&&details.includes('県')&&!details.includes(municipality))return false;
     return localityMatches||nearbyOfficialArea;
    });
    const candidates=officeLocationCandidates(office,[...addressRows,...relevantNames])
