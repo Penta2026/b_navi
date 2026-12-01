@@ -66,10 +66,10 @@
  function favorites(){try{const x=JSON.parse(localStorage.getItem('bnavi.favorites.v1')||'[]');return Array.isArray(x)?x.filter(f=>f&&typeof f.name==='string'&&typeof f.coord==='string').slice(0,300):[]}catch{return []}}
  function saveFavorites(data){try{localStorage.setItem('bnavi.favorites.v1',JSON.stringify(data));return true}catch{alert('端末への保存に失敗したよ。空き容量やブラウザの設定を確認してね。');return false}}
  function selectPlace(name,coord,meta={}){
-  const cautionText=meta.caution||meta.searchPositionNote||(meta.precision==='area'?'住所の概略位置・入口未確認':'');
-  const approximate=meta.precision==='area'||meta.locationClass==='address'||
-   meta.searchPositionNote?.includes('同名の別地点')||meta.source==='地理院住所検索'||meta.source==='OSM住所検索'||
-   meta.source==='住所検索'||meta.locationClass==='uncertain';
+  const quality=meta.positionQuality||positionCore?.assess(meta,name)||null;
+  const cautionText=meta.caution||meta.searchPositionNote||(quality?quality.label+'・'+quality.note:'');
+  const approximate=quality?quality.level!=='facility':
+   (meta.precision==='area'||meta.locationClass==='address'||meta.locationClass==='uncertain');
   picked={name,coord,source:meta.source||'',licenses:Array.isArray(meta.licenses)?meta.licenses:[],
    attributions:Array.isArray(meta.attributions)?meta.attributions:[],arrivalPointType:meta.arrivalPointType||'',caution:cautionText,approximate};
   $('selected-place-name').textContent=name;
@@ -100,6 +100,7 @@
  // One deliberate search action; do not show facilities from unrelated cities.
  const addressCore=window.BNaviAddressSearch;
  const searchCore=window.BNaviPlaceSearchCore;
+ const positionCore=window.BNaviPositionQuality;
  const mergeCore=window.BNaviPoiSearchMerge;
  const openPoiCore=window.BNaviOpenPoiSearch;
  const registeredCore=window.BNaviMichinoSpotSearch;
@@ -203,7 +204,8 @@
    const relevantNames=namedRows.filter(row=>addressRows.length
     ?addressRows.some(addr=>metresBetween(row,addr)<=10000)
     :municipality.length>=2&&String(row.address||'').includes(municipality.slice(0,Math.min(5,municipality.length))));
-   const candidates=officeLocationCandidates(office,[...addressRows,...relevantNames]);
+   const candidates=officeLocationCandidates(office,[...addressRows,...relevantNames])
+    .map(x=>positionCore?.mark(x,office.name,[...addressRows,...relevantNames])||x);
    const previous=parent?.nextElementSibling;
    if(previous?.classList.contains('verified-office-geocodes'))previous.remove();
    const panel=document.createElement('div');panel.className='verified-office-geocodes';
@@ -221,11 +223,11 @@
     candidates.forEach((row,i)=>{
      const card=document.createElement('div');card.className='place-result';
      const b=document.createElement('button');b.type='button';b.className='place-main';
-     b.textContent=(i+1)+'. '+(row.namedFacility?'施設名一致候補':'住所の位置候補');
+     b.textContent=(i+1)+'. '+(row.positionQuality?.label||(row.namedFacility?'施設名の位置候補':'住所の代表位置'));
      const note=document.createElement('small');
      note.textContent=(row.sourceEvidence.length>1?'検索元：'+row.sourceEvidence.join('・'):'検索元：'+row.source)+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'（到着位置未確定）';
      b.append(note);
-     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,locationClass:row.namedFacility?'facility':'address',caution:row.namedFacility?'施設名一致。ただし入口・通行可否は未確認':'住所の代表位置。施設の正確な位置は未確定'});
+     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:row.positionQuality?.note||'位置と入口は未確認'});
      const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='候補付近を地図中央に表示';
      view.onclick=()=>{
       if(typeof map!=='undefined'&&map.center){map.center(row.lat,row.lon,16);map.schedule?.()}
@@ -276,13 +278,9 @@
    // Same-named results can be distinct businesses or geocoder positions.
    // Show the discrepancy explicitly instead of silently snapping one to another.
    const tagged=outsiders.map(row=>{
-    const same=outsiders.filter(other=>other!==row&&
-      searchCore.clean(other.name)===searchCore.clean(row.name)&&
-      Number.isFinite(other.lat)&&Number.isFinite(other.lon));
-    const far=same.filter(other=>metresBetween(row,other)>350);
-    const near=same.filter(other=>metresBetween(row,other)<=200&&other.source!==row.source);
-    return {...row,searchPositionNote:far.length?'⚠ 同名の別地点候補あり（位置を確認）':
-      near.length?'別の検索元にも近い候補あり（入口は未確認）':'施設の代表位置・入口は未確認'};
+    const quality=positionCore?.assess(row,row.name,outsiders);
+    return {...row,positionQuality:quality,
+      searchPositionNote:quality?quality.label+'／'+quality.note:'位置・入口は未確認'};
    });
    section(related?'外部の関連候補 ':preview?'外部の入力候補 ':'外部検索 ',tagged,'place');
    return listed.length+outsiders.length+offices.length;
@@ -402,7 +400,8 @@
        (row.address||'所在地の詳細なし')+(row.searchPositionNote?' · '+row.searchPositionNote:'');
     button.append(small);
    }
-   button.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),kind==='address'?{...row,locationClass:'address'}:row);
+   button.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),
+    kind==='address'?{...row,locationClass:'address',positionQuality:positionCore?.assess({...row,precision:'area'},row.name)}:row);
    card.append(button);
    if(kind==='address'){
      const goal=document.createElement('button');goal.type='button';goal.className='address-goal';goal.textContent='目的地にする';
@@ -450,6 +449,7 @@
       el.append(notice);
      }
      compared.forEach(x=>showSearchResult({...x,
+       positionQuality:positionCore?.assess(x,q,compared),
        searchPositionNote:(x.sourceEvidence.length>1?'複数の検索元の近い候補':'検索元：'+x.source)+(distant?'・他に離れた候補あり':'')+'・入口未確認'
      },el,'address'));
    }else{
