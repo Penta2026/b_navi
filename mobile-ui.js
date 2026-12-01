@@ -590,6 +590,79 @@
  }
  $('place-search-form').onsubmit=e=>{e.preventDefault();runSearch($('place-query').value.trim())};
  $('search-address-btn').onclick=()=>runSearch($('place-query').value.trim(),true);
+ // Share-link import is separate from searching Google. Google short links
+ // require redirect expansion, which is often blocked by browser CORS.
+ const googlePanel=$('google-link-panel'),googleToggle=$('google-link-toggle');
+ const googleText=$('google-link-text'),googleStatus=$('google-link-status');
+ const googleOpen=$('google-link-open');
+ const linkParser=window.BNaviGoogleMapsLink;
+ googleToggle?.addEventListener('click',()=>{
+  const opening=googlePanel.hidden;
+  googlePanel.hidden=!opening;
+  googleToggle.setAttribute('aria-expanded',String(opening));
+  if(opening)googleText.focus();
+ });
+ async function importGoogleLink(){
+  const raw=googleText.value.trim();
+  if(!raw){googleStatus.textContent='Googleマップの「共有」からコピーしたリンクを貼り付けてね。';googleText.focus();return;}
+  if(!linkParser){googleStatus.textContent='リンク解析機能を読み込めなかったよ。B_Naviを更新してね。';return;}
+  let result=linkParser.parse(raw);
+  if(result.status==='short'){
+   googleStatus.textContent='Googleマップの短縮リンクを展開できるか確認中…';
+   try{
+    const response=await fetch(result.url,{redirect:'follow',signal:AbortSignal.timeout(8500),cache:'no-store'});
+    if(response.url&&response.url!==result.url)result=linkParser.parse(response.url);
+   }catch{/* Google short-link redirects normally lack browser CORS permissions. */}
+   if(result.status==='short'){
+    googleStatus.textContent='短縮URLには座標が入っていないよ。ブラウザの制限で自動展開できなかったので、Googleマップのウェブ版で場所を開き、アドレスバーの長いURLをコピーして貼り付けてね。';
+    googleOpen.href=result.url;
+    return;
+   }
+  }
+  if(result.status!=='point'){
+   googleStatus.textContent=result.reason||'リンクから地点を取得できなかったよ。';
+   if(result.url)googleOpen.href=result.url;
+   return;
+  }
+  const {lat,lon}=result;
+  if(lat<20||lat>46||lon<122||lon>154){
+   googleStatus.textContent='B_Naviの対象範囲（日本国内）から離れた座標だよ。';
+   return;
+  }
+  if(result.quality==='map-centre'){
+   if(!confirm('このGoogleマップURLから取れたのは「画面の中心座標」で、施設のピンの位置とは限らないよ。\\n\\n中心地点を候補として開く？')){
+    googleStatus.textContent='地図中心なので取り込みを中止したよ。施設のピンを選んで共有し直してね。';return;
+   }
+  }
+  const label=result.name||'Googleマップの共有地点';
+  googleStatus.textContent='緯度・経度を読み取ったよ。目的地にする前に地点を確認してね。';
+  selectPlace(label,lat.toFixed(6)+','+lon.toFixed(6),{
+   source:'Googleマップ共有URL',locationClass:'uncertain',
+   caution:result.quality==='map-centre'?'Googleマップの表示中心。施設のピン座標ではない可能性あり':
+    'Googleマップ共有リンクから読み取った座標。施設入口・通行可否は未確認'
+  });
+ }
+ $('google-link-import')?.addEventListener('click',()=>{
+  importGoogleLink().catch(e=>{googleStatus.textContent='取り込み処理に失敗したよ：'+(e.message||e)});
+ });
+ $('google-link-clipboard')?.addEventListener('click',async()=>{
+  try{
+   if(!navigator.clipboard?.readText)throw Error('clipboard unsupported');
+   const text=await navigator.clipboard.readText();
+   if(!text.trim())throw Error('clipboard empty');
+   googleText.value=text;
+   googleStatus.textContent='コピーしたリンクを貼り付けたよ。「地点を読み込む」を押してね。';
+  }catch{
+   googleStatus.textContent='自動貼り付けが許可されなかったよ。入力欄を長押しして「貼り付け」を選んでね。';
+   googleText.focus();
+  }
+ });
+ googleOpen?.addEventListener('click',()=>{
+  const query=$('place-query')?.value.trim();
+  if(googleOpen.getAttribute('href')==='https://www.google.com/maps'&&query)
+   googleOpen.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query);
+ });
+
  // Long-press map is not needed: use currently entered coordinates to save without reverse geocoding.
  for(const id of ['start','goal']){const target=$(id);const btn=document.createElement('button');btn.type='button';btn.className='mini';btn.textContent='☆';btn.title=id==='start'?'出発地をお気に入り':'目的地をお気に入り';btn.onclick=()=>{try{const c=fmt(parsePoint(target.value));selectPlace(id==='start'?'出発地':'目的地',c)}catch{alert('先に地点を登録してね')}};target.parentElement.append(btn)}
 })();
