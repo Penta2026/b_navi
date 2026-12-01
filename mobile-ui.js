@@ -137,12 +137,16 @@
  let lastOfficeSearchQuery='';
  async function renderSavedOfficeRows(){
   // Re-run only local office matching; preserve third-party search result cards.
-  const existing=document.querySelectorAll('#place-search-results .verified-office-entry');
+  const list=$('place-search-results');
+  if(!list)return;
+  const existing=[...list.querySelectorAll('.verified-office-entry')];
   if(!existing.length)return;
   let rows=[];try{rows=await searchVerifiedOffices(lastOfficeSearchQuery)}catch{return}
+  const prior=existing[0].previousElementSibling;
+  if(prior?.classList.contains('search-summary')&&prior.textContent.startsWith('公式所在地の事業所'))prior.remove();
   for(const el of existing)el.remove();
   const section=document.createDocumentFragment();renderVerifiedOffices(rows,section);
-  const list=$('place-search-results');if(list)list.prepend(section);
+  list.prepend(section);
  }
  const addressCore=window.BNaviAddressSearch;
  const searchCore=window.BNaviPlaceSearchCore;
