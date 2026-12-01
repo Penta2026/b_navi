@@ -499,7 +499,7 @@ async function calculatePublicRoute(points,version){
  // geocoder point. Never silently claim that road is a valid entrance.
  if(result.arrivalReview){
   const d=result.arrivalReview.distanceMeters;
-  const accepted=window.confirm('目的地の登録位置と道路上の到着候補が約'+d+'m離れています。\\n\\nこの道路側の到着候補でルートを作りますか？\\n\\n※入口・私道・通行規制は未確認。採用前に地図で到着位置を確認してね。\\nキャンセルすると目的地は変更せず、計算を中止します。');
+  const accepted=window.confirm('目的地の登録位置と道路上の到着候補が約'+d+'m離れています。\n\nこの道路側の到着候補でルートを作りますか？\n\n※入口・私道・通行規制は未確認。採用前に地図で到着位置を確認してね。\nキャンセルすると目的地は変更せず、計算を中止します。');
   if(version!==routePlanVersion)return;
   if(!accepted){setMessage('目的地の道路側補正を採用しなかったよ。地図上の正門・道路を選び直してね。');return;}
  }
