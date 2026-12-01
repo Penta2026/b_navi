@@ -94,6 +94,56 @@
  document.querySelectorAll('[data-apply]').forEach(btn=>btn.onclick=()=>applySelected(btn.dataset.apply));
  $('favorite-save').onclick=()=>{if(!picked)return;const name=prompt('お気に入りの名前',picked.name);if(name===null)return;const clean=name.trim().slice(0,90);if(!clean){alert('名前を入力してね');return}const a=favorites();if(a.length>=300){alert('お気に入りは300件までだよ');return}a.push({name:clean,coord:picked.coord,source:picked.source,licenses:picked.licenses,attributions:picked.attributions,arrivalPointType:picked.arrivalPointType,caution:picked.caution});if(saveFavorites(a)){$('place-action-dialog').close();setMessage('☆ '+clean+' をお気に入りに保存したよ')}};
  // One deliberate search action; do not show facilities from unrelated cities.
+ // Facility addresses are not exact arrival coordinates. A verified on-device
+ // arrival point is created only by an explicit GPS capture and confirmation.
+ const OFFICE_ARRIVAL_KEY='bnavi.officeArrivalOverrides.v1';
+ const officeKey=office=>String(office.name||'').trim()+'|'+String(office.address||'').trim();
+ function savedOfficeArrivals(){
+  try{const data=JSON.parse(localStorage.getItem(OFFICE_ARRIVAL_KEY)||'{}');return data&&typeof data==='object'&&!Array.isArray(data)?data:{}}
+  catch{return {}}
+ }
+ function officeArrival(office){
+  const data=savedOfficeArrivals()[officeKey(office)];
+  return data&&Number.isFinite(data.lat)&&Number.isFinite(data.lon)&&
+   data.lat>=20&&data.lat<=46&&data.lon>=122&&data.lon<=154&&
+   Number.isFinite(data.accuracy)&&data.accuracy<=60?data:null;
+ }
+ function storeOfficeArrival(office,value){
+  const data=savedOfficeArrivals();data[officeKey(office)]=value;
+  localStorage.setItem(OFFICE_ARRIVAL_KEY,JSON.stringify(data));
+ }
+ function clearOfficeArrival(office){
+  const data=savedOfficeArrivals();delete data[officeKey(office)];
+  localStorage.setItem(OFFICE_ARRIVAL_KEY,JSON.stringify(data));
+ }
+ async function captureOfficeArrival(office,button){
+  if(!navigator.geolocation||!window.isSecureContext){alert('GPS位置情報はHTTPS接続と位置情報の許可が必要だよ。');return}
+  button.disabled=true;const original=button.textContent;button.textContent='GPS位置を確認中…';
+  try{
+   const pos=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:20000}));
+   const {latitude:lat,longitude:lon,accuracy}=pos.coords;
+   if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<20||lat>46||lon<122||lon>154)throw Error('GPSの位置が日本国内の正常な座標ではありません');
+   if(!Number.isFinite(accuracy)||accuracy>60)throw Error('GPSの精度が約±'+Math.round(accuracy)+'mだよ。屋外などで精度がよいときに保存してね');
+   const coord=lat.toFixed(6)+','+lon.toFixed(6);
+   const ok=confirm('「'+office.name+'」の到着地点として、いま取得したGPS位置を保存する？\\n\\n'+coord+'（精度約±'+Math.round(accuracy)+'m）\\n\\n入口や駐車可能な道路にいるときだけ保存してね。私有地・通行可能性を自動判定していません。');
+   if(!ok)return;
+   storeOfficeArrival(office,{lat,lon,accuracy,updatedAt:new Date().toISOString(),source:'user-gps'});
+   const list=$('place-search-results');
+   if(list&&list.isConnected)await renderSavedOfficeRows();
+   else alert('到着地点を端末に保存したよ');
+  }catch(e){alert('到着地点を保存できなかったよ：'+(e.message||e))}
+  finally{button.disabled=false;button.textContent=original}
+ }
+ let lastOfficeSearchQuery='';
+ async function renderSavedOfficeRows(){
+  // Re-run only local office matching; preserve third-party search result cards.
+  const existing=document.querySelectorAll('#place-search-results .verified-office-entry');
+  if(!existing.length)return;
+  let rows=[];try{rows=await searchVerifiedOffices(lastOfficeSearchQuery)}catch{return}
+  for(const el of existing)el.remove();
+  const section=document.createDocumentFragment();renderVerifiedOffices(rows,section);
+  const list=$('place-search-results');if(list)list.prepend(section);
+ }
  const addressCore=window.BNaviAddressSearch;
  const searchCore=window.BNaviPlaceSearchCore;
  const mergeCore=window.BNaviPoiSearchMerge;
@@ -129,6 +179,7 @@
  }
  async function searchVerifiedOffices(query){
    if(!officeCore)return [];
+   lastOfficeSearchQuery=query;
    return officeCore.rank(await officeIndex(),query);
  }
  async function locateOffice(office,button){
@@ -168,20 +219,33 @@
    }finally{button.disabled=false;}
  }
  function renderVerifiedOffices(rows,el){
-   if(!rows.length)return 0;
-   const header=document.createElement('p');header.className='search-summary';
-   header.textContent='公式所在地を確認した事業所 '+rows.length+'件';el.append(header);
-   for(const office of rows){
-     const box=document.createElement('div');box.className='place-result verified-office-entry';
-     const name=document.createElement('strong');name.textContent=office.name;
-     const address=document.createElement('small');address.textContent=office.address+'（公式住所・位置は未確定）';
-     const button=document.createElement('button');button.type='button';button.textContent='住所から位置を探す';
-     button.addEventListener('click',()=>locateOffice(office,button));
-     const source=document.createElement('a');source.href=office.sourceUrl;source.target='_blank';
-     source.rel='noopener noreferrer';source.textContent='公式所在地の出典';
-     box.append(name,address,button,source);el.append(box);
+  if(!rows.length)return 0;
+  const header=document.createElement('p');header.className='search-summary';
+  header.textContent='公式所在地の事業所 '+rows.length+'件';el.append(header);
+  for(const office of rows){
+   const box=document.createElement('div');box.className='place-result verified-office-entry';
+   const name=document.createElement('strong');name.textContent=office.name;
+   const saved=officeArrival(office);
+   const address=document.createElement('small');
+   address.textContent=office.address+(saved?' ・ 現地GPSで到着位置を保存済み':' ・ 到着位置未登録');
+   box.append(name,address);
+   if(saved){
+    const use=document.createElement('button');use.type='button';use.textContent='📍 保存した到着位置を使う';
+    use.addEventListener('click',()=>selectPlace(office.name,saved.lat.toFixed(6)+','+saved.lon.toFixed(6),{source:'現地GPS保存',arrivalPointType:'現地で保存した到着位置（入口・通行可否は本人確認）'}));
+    const remove=document.createElement('button');remove.type='button';remove.className='secondary';remove.textContent='保存位置を消す';
+    remove.addEventListener('click',()=>{if(!confirm('「'+office.name+'」の保存した到着位置を消す？'))return;clearOfficeArrival(office);renderSavedOfficeRows()});
+    box.append(use,remove);
    }
-   return rows.length;
+   const gps=document.createElement('button');gps.type='button';gps.className='secondary';
+   gps.textContent=saved?'今いる場所で更新':'📍 今いる場所を到着位置として保存';
+   gps.addEventListener('click',()=>captureOfficeArrival(office,gps));
+   const geocode=document.createElement('button');geocode.type='button';geocode.className='secondary';geocode.textContent='住所から概略位置を探す';
+   geocode.addEventListener('click',()=>locateOffice(office,geocode));
+   const source=document.createElement('a');source.href=office.sourceUrl;source.target='_blank';
+   source.rel='noopener noreferrer';source.textContent='所在地の出典';
+   box.append(gps,geocode,source);el.append(box);
+  }
+  return rows.length;
  }
  function showGroupedResults(localRows,onlineRows,el,{preview=false,related=false,offices=[]}={}){
    const listed=Array.isArray(localRows)?localRows:[];
