@@ -481,3 +481,15 @@ body.navigation-active #track-panel,body.free-ride-active #track-panel{display:n
 #search-panel .place-search-more .smallprint{margin:7px 2px;color:#667c86;line-height:1.5;}
 #search-panel .place-results .place-main small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;}
 #search-panel .address-search-trigger{margin-top:7px;}
+
+/* Explicit Google Maps share-link import, separate from the external search link. */
+.google-link-tools{margin:10px 0 8px}
+.google-link-toggle{width:100%;min-height:43px;border:1px solid #a6cbd6;border-radius:10px;background:#ecf7fa;color:#155e71;font-weight:750}
+#google-link-panel{margin:8px 0;padding:12px;border:1px solid #d1e2e6;border-radius:10px;background:#f7fafb}
+#google-link-panel[hidden]{display:none!important}
+#google-link-text{box-sizing:border-box;width:100%;min-height:68px;padding:10px;border:1px solid #aecbd4;border-radius:9px;resize:vertical;font:inherit;font-size:13px;overflow-wrap:anywhere}
+.google-link-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:8px}
+.google-link-actions button{min-height:43px;border-radius:9px;font-weight:700;font-size:12px;padding:7px 5px}
+#google-link-status{overflow-wrap:anywhere;white-space:normal;line-height:1.5;margin:8px 0 0}
+#google-link-panel .external-place-search{font-size:13px;margin:9px 0;padding:9px 10px}
+@media(max-width:375px){.google-link-actions{grid-template-columns:1fr}}
