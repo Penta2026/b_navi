@@ -471,3 +471,13 @@ body.navigation-active #track-panel,body.free-ride-active #track-panel{display:n
 .offline-poi-options label{display:flex;align-items:center;gap:7px;padding:9px 7px;border:1px solid #d6e7eb;border-radius:9px;background:#f5fafb;font-size:13px;line-height:1.4}
 .offline-poi-options input{width:18px;height:18px;flex:none;accent-color:#0c7186}
 @media(max-width:360px){.offline-poi-options{grid-template-columns:1fr}}
+
+/* Compact place search: primary actions remain visible, advanced tools stay optional. */
+#search-panel .place-search-more{margin:10px 0 12px;border:1px solid #d6e5e9;border-radius:10px;background:#f6fafb;padding:0 11px;}
+#search-panel .place-search-more>summary{cursor:pointer;font-weight:650;color:#315a69;font-size:13px;list-style-position:inside;padding:12px 1px;}
+#search-panel .place-search-more[open]{padding-bottom:10px;}
+#search-panel .place-search-more .registered-search-options{margin:5px 0 8px;}
+#search-panel .place-search-more .external-place-search{margin:8px 0;padding:9px 12px;font-size:13px;}
+#search-panel .place-search-more .smallprint{margin:7px 2px;color:#667c86;line-height:1.5;}
+#search-panel .place-results .place-main small{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;}
+#search-panel .address-search-trigger{margin-top:7px;}
