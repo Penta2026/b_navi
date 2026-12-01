@@ -190,8 +190,16 @@
      }).map(x=>({...x,source:'Photon施設名検索',namedFacility:true})).slice(0,5);
     })()
    ]);
-   const all=results.flatMap(x=>x.status==='fulfilled'?x.value:[]);
-   const candidates=officeLocationCandidates(office,all);
+   const addressRows=results.slice(0,2).flatMap(x=>x.status==='fulfilled'?x.value:[]);
+   const namedRows=results[2]?.status==='fulfilled'?results[2].value:[];
+   // A same-named office in another prefecture must not be offered merely
+   // because the name matches. Anchor named results to the official-address
+   // locality when available; otherwise demand the municipality in its address.
+   const municipality=(office.address.match(/(?:市|町|村|区)[^0-9０-９-]*/)||[])[0]||'';
+   const relevantNames=namedRows.filter(row=>addressRows.length
+    ?addressRows.some(addr=>metresBetween(row,addr)<=10000)
+    :municipality.length>=2&&String(row.address||'').includes(municipality.slice(0,Math.min(5,municipality.length))));
+   const candidates=officeLocationCandidates(office,[...addressRows,...relevantNames]);
    const previous=parent?.nextElementSibling;
    if(previous?.classList.contains('verified-office-geocodes'))previous.remove();
    const panel=document.createElement('div');panel.className='verified-office-geocodes';
