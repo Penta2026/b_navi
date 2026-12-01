@@ -131,41 +131,107 @@
    if(!officeCore)return [];
    return officeCore.rank(await officeIndex(),query);
  }
+ // Compare independent providers. Close positions mean corroboration, NOT a
+ // survey-grade site entrance or evidence that the road is accessible.
+ const metresBetween=(a,b)=>{
+  const rad=Math.PI/180,la=a.lat*rad,lb=b.lat*rad;
+  const dLat=(b.lat-a.lat)*rad,dLon=(b.lon-a.lon)*rad;
+  return 12742000*Math.asin(Math.min(1,Math.sqrt(Math.sin(dLat/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dLon/2)**2)));
+ };
+ function officeLocationCandidates(office,rows){
+  const unique=[];
+  for(const row of rows){
+   if(!Number.isFinite(row.lat)||!Number.isFinite(row.lon))continue;
+   // Keep genuinely different coordinates separate, including different
+   // providers. Deduplicate only identical coordinates from the same source.
+   if(unique.some(r=>r.source===row.source&&metresBetween(r,row)<30))continue;
+   unique.push(row);
+  }
+  for(const row of unique){
+   const nearby=unique.filter(other=>other!==row&&other.source!==row.source&&metresBetween(row,other)<=200);
+   row.support=nearby.length?Array.from(new Set(nearby.map(x=>x.source))):[];
+  }
+  // Give named-facility matches priority over geocoded locality centroids.
+  unique.sort((a,b)=>(b.namedFacility===true?1:0)-(a.namedFacility===true?1:0)||
+   b.support.length-a.support.length);
+  return unique.slice(0,8);
+ }
  async function locateOffice(office,button){
-   if(button.disabled)return;
-   button.disabled=true;const label=button.textContent;button.textContent='住所から位置を確認中…';
-   try{
-     if(navigator.onLine===false)throw Error('住所から位置を調べるには通信が必要だよ');
-     const url=addressCore.makeGSIUrl(office.address);
-     const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
-     if(!r.ok)throw Error('住所検索 HTTP '+r.status);
-     let matches=addressCore.rank(addressCore.fromGSI(await r.json()),office.address);
-     if(!matches.length){
-       const u='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=jp&accept-language=ja&limit=5&q='+encodeURIComponent(office.address);
-       const response=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
-       if(response.ok)matches=addressCore.rank(addressCore.fromNominatim(await response.json()),office.address);
-     }
-     if(!matches.length)throw Error('この住所の座標は確認できませんでした');
-     const section=document.createElement('div');section.className='verified-office-geocodes';
-     const title=document.createElement('p');title.className='search-summary';
-     title.textContent=office.name+'：住所から見つかった位置候補（'+matches.length+'件）';
-     section.append(title);
-     const warning=document.createElement('p');warning.className='smallprint';
-     warning.textContent='住所の代表位置だよ。建物・敷地中心や20m以内の精度は保証できません。地図を確認して選んでね。';
-     section.append(warning);
-     for(const match of matches.slice(0,5))
-       showSearchResult({...match,name:office.name,address:office.address+' / 位置候補: '+match.address,source:match.source},section,'address');
-     button.closest('.verified-office-entry')?.after(section);
-     button.textContent='位置候補を表示したよ';
-   }catch(error){
-     button.textContent=label;
-     if(!button.parentElement.querySelector('.verified-office-fallback')){
-       const link=document.createElement('a');link.className='verified-office-fallback';
-       link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(office.address);
-       link.target='_blank';link.rel='noopener noreferrer';link.textContent='地図で住所を検索';
-       button.parentElement.append(link);
-     }
-   }finally{button.disabled=false;}
+  if(button.disabled)return;
+  button.disabled=true;
+  const original=button.textContent;button.textContent='位置情報を照合中…';
+  const parent=button.closest('.verified-office-entry');
+  try{
+   if(navigator.onLine===false)throw Error('複数の位置情報を照合するには通信が必要だよ');
+   const results=await Promise.allSettled([
+    (async()=>{
+     const r=await fetch(addressCore.makeGSIUrl(office.address),{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error('地理院住所検索 HTTP '+r.status);
+     return addressCore.rank(addressCore.fromGSI(await r.json()),office.address).slice(0,5);
+    })(),
+    (async()=>{
+     const q='https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=jp&accept-language=ja&limit=8&addressdetails=1&q='+encodeURIComponent(office.address);
+     const r=await fetch(q,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error('OSM住所検索 HTTP '+r.status);
+     return addressCore.rank(addressCore.fromNominatim(await r.json()),office.address).slice(0,5);
+    })(),
+    (async()=>{
+     // A facility-name match can beat a loose parcel/area address match, but
+     // Photon may not index the facility. Do not infer a match from proximity.
+     const u=new URL('https://photon.komoot.io/api/');
+     u.searchParams.set('q',office.name);u.searchParams.set('limit','8');u.searchParams.set('lang','ja');
+     const r=await fetch(u,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error('施設名検索 HTTP '+r.status);
+     const matches=searchCore.fromPhoton(await r.json());
+     const expected=searchCore.clean(office.name);
+     const branch=searchCore.clean(office.branch||'');
+     return matches.filter(x=>{
+      const n=searchCore.clean(x.name);
+      return n.length>=3&&(n===expected||n.includes(expected)||expected.includes(n)&&n.length>=Math.max(4,expected.length*.7))&&
+       (!branch||expected.includes(branch));
+     }).map(x=>({...x,source:'Photon施設名検索',namedFacility:true})).slice(0,5);
+    })()
+   ]);
+   const all=results.flatMap(x=>x.status==='fulfilled'?x.value:[]);
+   const candidates=officeLocationCandidates(office,all);
+   const previous=parent?.nextElementSibling;
+   if(previous?.classList.contains('verified-office-geocodes'))previous.remove();
+   const panel=document.createElement('div');panel.className='verified-office-geocodes';
+   if(!candidates.length){
+    const msg=document.createElement('p');msg.className='search-no-match';msg.textContent='住所と施設名の位置候補を確認できませんでした。地図上で目的地を指定してね。';panel.append(msg);
+   }else{
+    const title=document.createElement('p');title.className='search-summary';title.textContent=office.name+'：位置候補 '+candidates.length+'件';panel.append(title);
+    const sources=new Set(candidates.map(x=>x.source));
+    const disagreement=candidates.some((a,i)=>candidates.slice(i+1).some(b=>metresBetween(a,b)>300));
+    const warn=document.createElement('p');warn.className='smallprint';
+    warn.textContent=disagreement?'⚠ 検索元の位置が300m以上食い違っています。施設の位置は未確定。住所の代表地点ではなく、地図で実際の入口を確認してね。':
+     sources.size>1?'複数の検索元の候補があるよ。ただし同じ場所でも住所の代表位置の場合があり、入口は未確認だよ。':
+     '取得できた検索元は限られているよ。施設の正確な位置や入口は確認できていないよ。';
+    panel.append(warn);
+    candidates.forEach((row,i)=>{
+     const card=document.createElement('div');card.className='place-result';
+     const b=document.createElement('button');b.type='button';b.className='place-main';
+     b.textContent=(i+1)+'. '+(row.namedFacility?'施設名一致候補':'住所の位置候補');
+     const note=document.createElement('small');
+     note.textContent=row.source+'／'+(row.support.length?'他の検索元も200m以内':'独立した近接候補なし')+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5);
+     b.append(note);
+     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:'検索結果の推定位置。施設入口・通行可否は未確認'});
+     const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='地図で見る';
+     view.onclick=()=>{
+      if(typeof map!=='undefined'&&map.center){map.center(row.lat,row.lon,16);map.schedule?.()}
+      if(placeDialog.open)placeDialog.close();
+      syncToolbar();
+     };
+     card.append(b,view);panel.append(card);
+    });
+   }
+   parent?.after(panel);
+   button.textContent='位置候補を再照合';
+  }catch(error){
+   button.textContent=original;
+   const message=document.createElement('p');message.className='smallprint';message.textContent='位置情報を照合できません：'+String(error.message||error);
+   parent?.append(message);
+  }finally{button.disabled=false;}
  }
  function renderVerifiedOffices(rows,el){
    if(!rows.length)return 0;
