@@ -261,7 +261,18 @@
    };
    section(preview?'「道の途中。」入力候補 ':'「道の途中。」登録スポット ',listed,'michino');
    renderVerifiedOffices(offices,el);
-   section(related?'外部の関連候補 ':preview?'外部の入力候補 ':'外部検索 ',outsiders,'place');
+   // Same-named results can be distinct businesses or geocoder positions.
+   // Show the discrepancy explicitly instead of silently snapping one to another.
+   const tagged=outsiders.map(row=>{
+    const same=outsiders.filter(other=>other!==row&&
+      searchCore.clean(other.name)===searchCore.clean(row.name)&&
+      Number.isFinite(other.lat)&&Number.isFinite(other.lon));
+    const far=same.filter(other=>metresBetween(row,other)>350);
+    const near=same.filter(other=>metresBetween(row,other)<=200&&other.source!==row.source);
+    return {...row,searchPositionNote:far.length?'⚠ 同名の別地点候補あり（位置を確認）':
+      near.length?'別の検索元にも近い候補あり（入口は未確認）':'施設の代表位置・入口は未確認'};
+   });
+   section(related?'外部の関連候補 ':preview?'外部の入力候補 ':'外部検索 ',tagged,'place');
    return listed.length+outsiders.length+offices.length;
  }
  let suggestionTimer=null,suggestionController=null,suggestionSerial=0;
@@ -370,7 +381,7 @@
     const small=document.createElement('small');small.textContent=kind==='address'?'住所の候補・位置は概略（番地までの確定位置ではありません） · '+row.source:
      kind==='michino'?'📍 道の途中。 / '+row.group+' / '+(row.address||'所在地の詳細なし')+
         (row.caution?' ⚠ '+row.caution:row.arrivalPointType?' · '+row.arrivalPointType:' · 施設代表位置・入口は現地確認'):
-       (row.address||'所在地の詳細なし');
+       (row.address||'所在地の詳細なし')+(row.searchPositionNote?' · '+row.searchPositionNote:'');
     button.append(small);
    }
    button.onclick=()=>selectPlace(row.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),row);
