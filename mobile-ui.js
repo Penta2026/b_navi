@@ -66,7 +66,10 @@
  function favorites(){try{const x=JSON.parse(localStorage.getItem('bnavi.favorites.v1')||'[]');return Array.isArray(x)?x.filter(f=>f&&typeof f.name==='string'&&typeof f.coord==='string').slice(0,300):[]}catch{return []}}
  function saveFavorites(data){try{localStorage.setItem('bnavi.favorites.v1',JSON.stringify(data));return true}catch{alert('端末への保存に失敗したよ。空き容量やブラウザの設定を確認してね。');return false}}
  function selectPlace(name,coord,meta={}){
-  const quality=meta.positionQuality||positionCore?.assess(meta,name)||null;
+  // Hand-picked map coordinates are intentional; only provider search hits
+  // receive automatic source-quality classification.
+  const hasSearchSource=Boolean(meta.source||meta.locationClass||meta.precision||meta.osmKey||meta.positionQuality);
+  const quality=meta.positionQuality||(hasSearchSource?positionCore?.assess(meta,name):null);
   const cautionText=meta.caution||meta.searchPositionNote||(quality?quality.label+'・'+quality.note:'');
   const approximate=quality?quality.level!=='facility':
    (meta.precision==='area'||meta.locationClass==='address'||meta.locationClass==='uncertain');
@@ -379,7 +382,7 @@
    // Address-area centroids are not facility entrances. Explicit approval is
    // required; there is no per-user GPS correction database.
    if(picked.approximate&&(kind==='goal'||kind==='via')){
-    const ok=window.confirm('この地点は住所の代表位置などの推定座標だよ。\n\n施設の正確な所在地・入口とは限りません。\n地図上で確認したうえで、この候補を'+(kind==='goal'?'目的地':'経由地')+'に指定する？');
+    const ok=window.confirm('検索サービスが返した位置は「'+(picked.caution||'施設の位置未確定')+'」だよ。\n\n正確な施設所在地や入口とは限りません。地図で位置を確かめてから、この候補を'+(kind==='goal'?'目的地':'経由地')+'に指定する？');
     if(!ok)return;
    }
    if(kind==='via'){if(state.via.length>=50){alert('経由地は50件までだよ');return;}state.via.push(picked.coord);}
