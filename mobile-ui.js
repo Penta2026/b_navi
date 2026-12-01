@@ -162,6 +162,36 @@
    b.sources.size-a.sources.size);
   return clusters.slice(0,3).map(c=>({...c.primary,sourceEvidence:[...c.sources]}));
  }
+ // Warn only for uncertain provider positions. Never pretend a centroid is an entrance.
+ function showGooglePositionGuidance(parent,{level='yellow',query='',message=''}={}){
+   const guide=document.createElement('div');
+   guide.className='position-google-guidance '+(level==='red'?'position-google-danger':'position-google-caution');
+   const heading=document.createElement('strong');
+   heading.textContent=level==='red'?'⚠ 位置を特定できていません':'⚠ 目的地の位置確認をおすすめします';
+   const desc=document.createElement('p');
+   desc.textContent=message||(level==='red'
+    ?'検索元によって場所が食い違うか、施設自体の位置が見つかっていません。誤った地点へ案内するおそれがあります。'
+    :'住所や地域の代表地点かもしれません。実際の施設・入口の場所を確認してね。');
+   const actions=document.createElement('div');actions.className='position-google-actions';
+   const open=document.createElement('a');
+   open.className='external-place-search';
+   open.textContent='Googleマップで場所を確認 ↗';
+   open.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query||$('place-query').value.trim()||'日本');
+   open.target='_blank';open.rel='noopener noreferrer';
+   const importButton=document.createElement('button');
+   importButton.type='button';importButton.className='secondary';
+   importButton.textContent='共有リンクをB_Naviに取り込む';
+   importButton.addEventListener('click',()=>{
+    if($('google-link-panel').hidden){
+     $('google-link-panel').hidden=false;
+     $('google-link-toggle').setAttribute('aria-expanded','true');
+    }
+    $('google-link-tools')?.scrollIntoView?.({behavior:'smooth',block:'nearest'});
+    $('google-link-text').focus();
+   });
+   actions.append(open,importButton);guide.append(heading,desc,actions);
+   parent.append(guide);
+ }
  async function locateOffice(office,button){
   if(button.disabled)return;
   button.disabled=true;
@@ -236,6 +266,7 @@
    const panel=document.createElement('div');panel.className='verified-office-geocodes';
    if(!candidates.length){
     const msg=document.createElement('p');msg.className='search-no-match';msg.textContent='住所と施設名の位置候補を確認できませんでした。地図上で目的地を指定してね。';panel.append(msg);
+    showGooglePositionGuidance(panel,{level:'red',query:office.name+' '+office.address});
    }else{
     const title=document.createElement('p');title.className='search-summary';title.textContent=office.name+'：位置候補 '+candidates.length+'件';panel.append(title);
     if(!candidates.some(row=>row.positionQuality?.level==='facility')){
@@ -250,6 +281,12 @@
      sources.size>1?'複数の検索元から位置候補が得られたよ。ただし住所の代表位置の場合もあり、入口は未確認だよ。':
      '検索元の照合材料が少ないよ。施設の正確な位置や入口は確認できていないよ。';
     panel.append(warn);
+    const hasFacility=candidates.some(row=>row.positionQuality?.level==='facility');
+    if(disagreement||!hasFacility)showGooglePositionGuidance(panel,{
+     level:disagreement||!hasFacility?'red':'yellow',query:office.name+' '+office.address,
+     message:disagreement?'検索候補が300m以上離れているよ。施設の位置をGoogleマップなどで確認してから共有リンクを取り込んでね。':
+      '施設そのものの位置が確認できなかったよ。住所の代表点を目的地として使う前に、Googleマップで正しい施設を選んでね。'
+    });
     candidates.forEach((row,i)=>{
      const card=document.createElement('div');card.className='place-result';
      const b=document.createElement('button');b.type='button';b.className='place-main';
@@ -285,6 +322,7 @@
    if(!rows.length)return 0;
    const header=document.createElement('p');header.className='search-summary';
    header.textContent='公式所在地を確認した事業所 '+rows.length+'件';el.append(header);
+   showGooglePositionGuidance(el,{level:'yellow',query:$('place-query').value.trim(),message:'公式住所は分かっても、施設のピンや入口位置はまだ確認できていません。Googleマップで施設を選び、共有リンクを取り込めるよ。'});
    for(const office of rows){
      const box=document.createElement('div');box.className='place-result verified-office-entry';
      const name=document.createElement('strong');name.textContent=office.name;
@@ -318,6 +356,17 @@
       searchPositionNote:quality?quality.label+'／'+quality.note:'位置・入口は未確認'};
    });
    section(related?'外部の関連候補 ':preview?'外部の入力候補 ':'外部検索 ',tagged,'place');
+   if(!preview&&tagged.length){
+    const nonFacility=tagged.filter(row=>row.positionQuality?.level!=='facility');
+    const conflicts=tagged.some(row=>row.positionQuality?.conflicting);
+    if(conflicts||nonFacility.length){
+     showGooglePositionGuidance(el,{
+      level:conflicts?'red':'yellow',query:$('place-query').value.trim(),
+      message:conflicts?'同じ施設名の候補地点が350m以上離れているよ。正しい施設の場所をGoogleマップで確認してね。':
+       '施設そのものの位置が確認できない候補が含まれているよ。住所・地域の代表地点ではないか、Googleマップで確かめてね。'
+     });
+    }
+   }
    return listed.length+outsiders.length+offices.length;
  }
  let suggestionTimer=null,suggestionController=null,suggestionSerial=0;
@@ -483,6 +532,9 @@
       notice.textContent='⚠ 住所検索の候補が300m以上離れているよ。地図で所在地を確認してから選んでね。';
       el.append(notice);
      }
+     showGooglePositionGuidance(el,{level:distant?'red':'yellow',query:q,
+      message:distant?'住所検索の座標が300m以上離れているよ。Googleマップで正しい建物・施設を選んでから共有リンクを取り込んでね。':
+       '住所検索の座標は地域や住所の代表点かもしれないよ。目的地の建物・入口をGoogleマップで確認してね。'});
      compared.forEach(x=>showSearchResult({...x,
        positionQuality:positionCore?.assess(x,q,compared),
        searchPositionNote:(x.sourceEvidence.length>1?'複数の検索元の近い候補':'検索元：'+x.source)+(distant?'・他に離れた候補あり':'')+'・入口未確認'
@@ -490,6 +542,7 @@
    }else{
      const msg=document.createElement('p');msg.className='search-no-match';msg.textContent='住所が見つかりませんでした。丁目までに短くするか、地図を長押しして指定してね。';el.append(msg);
      if(errors.length){const note=document.createElement('p');note.className='smallprint';note.textContent='検索サービスに接続できない場合もあるよ。';el.append(note);}
+     showGooglePositionGuidance(el,{level:'red',query:q,message:'住所検索では位置が見つかりませんでした。Googleマップで施設を確認して、共有リンクを取り込めるよ。'});
    }
    
  }
@@ -580,6 +633,7 @@
           providerSuccesses===0?'施設検索サービスに接続できませんでした。登録地点も一致しませんでした。':
           '一致する地点が見つかりませんでした。住所で探すか、地図から選択してね。';
         el.append(p);
+        showGooglePositionGuidance(el,{level:'red',query:q,message:'B_Naviの検索では場所を確認できませんでした。Googleマップで施設を選び、共有リンクを取り込んでね。'});
       }else if(results.length||suggestions.length){
         const note=document.createElement('p');note.className='smallprint';
         note.textContent='外部の事業所は所在地を確認して選んでね。';el.append(note);
