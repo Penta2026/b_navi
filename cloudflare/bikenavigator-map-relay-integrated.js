@@ -22,16 +22,6 @@ __name(fail, "fail");
 const isShort=host=>host==='maps.app.goo.gl'||host==='goo.gl';
 const googleHost=host=>host==='google.com'||host.endsWith('.google.com')||
  host==='google.co.jp'||host.endsWith('.google.co.jp')||isShort(host);
-function json(body,status=200,origin=ALLOWED_ORIGIN){
- return new Response(JSON.stringify(body),{status,headers:{
-  'Content-Type':'application/json; charset=utf-8',
-  'Access-Control-Allow-Origin':origin,
-  'Access-Control-Allow-Methods':'GET, OPTIONS',
-  'Access-Control-Allow-Headers':'Content-Type',
-  'Cache-Control':status===200?'public, max-age=600':'no-store',
-  'X-Content-Type-Options':'nosniff'
- }});
-}
 function normalize(value,short=false){
  let url;
  try{url=new URL(value)}catch{return null}
