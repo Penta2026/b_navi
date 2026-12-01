@@ -203,10 +203,19 @@
    // A same-named office in another prefecture must not be offered merely
    // because the name matches. Anchor named results to the official-address
    // locality when available; otherwise demand the municipality in its address.
-   const municipality=(office.address.match(/(?:市|町|村|区)[^0-9０-９-]*/)||[])[0]||'';
-   const relevantNames=namedRows.filter(row=>addressRows.length
-    ?addressRows.some(addr=>metresBetween(row,addr)<=10000)
-    :municipality.length>=2&&String(row.address||'').includes(municipality.slice(0,Math.min(5,municipality.length))));
+   const prefecture=(office.address.match(/^(?:北海道|東京都|大阪府|京都府|.{2,4}県)/)||[])[0]||'';
+   const municipalPart=office.address.slice(prefecture.length).split('郡').at(-1);
+   const municipality=(municipalPart.match(/^.{1,12}?[市町村区]/)||[])[0]||'';
+   const relevantNames=namedRows.filter(row=>{
+    const details=String(row.address||'');
+    // A bad area centroid must not veto an otherwise named facility
+    // in the official municipality; never equate nearby same-name
+    // offices in another region with this branch.
+    const localityMatches=Boolean(prefecture&&municipality&&
+     details.includes(prefecture)&&details.includes(municipality));
+    const nearbyOfficialArea=addressRows.some(addr=>metresBetween(row,addr)<=30000);
+    return localityMatches||nearbyOfficialArea;
+   });
    const candidates=officeLocationCandidates(office,[...addressRows,...relevantNames])
     .map(x=>positionCore?.mark(x,office.name,[...addressRows,...relevantNames])||x);
    const previous=parent?.nextElementSibling;
@@ -281,7 +290,8 @@
    // Same-named results can be distinct businesses or geocoder positions.
    // Show the discrepancy explicitly instead of silently snapping one to another.
    const tagged=outsiders.map(row=>{
-    const quality=positionCore?.assess(row,row.name,outsiders);
+    const expected=searchCore.parts($('place-query').value.trim()).name||row.name;
+    const quality=positionCore?.assess(row,expected,outsiders);
     return {...row,positionQuality:quality,
       searchPositionNote:quality?quality.label+'／'+quality.note:'位置・入口は未確認'};
    });
