@@ -381,7 +381,7 @@
    // Address-area centroids are not facility entrances. Explicit approval is
    // required; there is no per-user GPS correction database.
    if(picked.approximate&&(kind==='goal'||kind==='via')){
-    const ok=window.confirm('この地点は住所の代表位置などの推定座標だよ。\\n\\n施設の正確な所在地・入口とは限りません。\\n地図上で確認したうえで、この候補を'+(kind==='goal'?'目的地':'経由地')+'に指定する？');
+    const ok=window.confirm('この地点は住所の代表位置などの推定座標だよ。\n\n施設の正確な所在地・入口とは限りません。\n地図上で確認したうえで、この候補を'+(kind==='goal'?'目的地':'経由地')+'に指定する？');
     if(!ok)return;
    }
    if(kind==='via'){if(state.via.length>=50){alert('経由地は50件までだよ');return;}state.via.push(picked.coord);}
