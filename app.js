@@ -493,8 +493,16 @@ async function calculatePublicRoute(points,version){
  if(needsDedicatedApi(points))throw Error('しまなみ・関門の原付専用案内は公開BRouterでは再現できません。専用B_Navi Javaサーバー接続が必要です。');
  if(typeof BNaviPublicBrouter==='undefined')throw Error('経路計算プログラムを読み込めません。アプリを再読み込みしてね。');
  setMessage('公開BRouter：経路計算の準備中…');
- const result=await BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning);
+ const result=await BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning,{reviewArrival:true});
   if(version!==routePlanVersion)return;
+ // BRouter can terminate on a road far from a factory's representative
+ // geocoder point. Never silently claim that road is a valid entrance.
+ if(result.arrivalReview){
+  const d=result.arrivalReview.distanceMeters;
+  const accepted=window.confirm('目的地の登録位置と道路上の到着候補が約'+d+'m離れています。\\n\\nこの道路側の到着候補でルートを作りますか？\\n\\n※入口・私道・通行規制は未確認。採用前に地図で到着位置を確認してね。\\nキャンセルすると目的地は変更せず、計算を中止します。');
+  if(version!==routePlanVersion)return;
+  if(!accepted){setMessage('目的地の道路側補正を採用しなかったよ。地図上の正門・道路を選び直してね。');return;}
+ }
  // Verify that the remote route actually passes every requested intermediate stop.
  // A matching start/end alone is not sufficient for an ordered itinerary.
  if(points.length>2){
@@ -503,7 +511,7 @@ async function calculatePublicRoute(points,version){
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(state.activeRouteTuning?.preferences?.coast?'海沿い優先は水辺の推定値による試験評価で、海岸線・眺望は未検証。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(state.activeRouteTuning?.preferences?.coast?'海沿い優先は水辺の推定値による試験評価で、海岸線・眺望は未検証。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
 }
 
