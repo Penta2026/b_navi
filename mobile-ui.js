@@ -139,22 +139,20 @@
   return 12742000*Math.asin(Math.min(1,Math.sqrt(Math.sin(dLat/2)**2+Math.cos(la)*Math.cos(lb)*Math.sin(dLon/2)**2)));
  };
  function officeLocationCandidates(office,rows){
-  const unique=[];
+  const clusters=[];
   for(const row of rows){
    if(!Number.isFinite(row.lat)||!Number.isFinite(row.lon))continue;
-   // Keep genuinely different coordinates separate, including different
-   // providers. Deduplicate only identical coordinates from the same source.
-   if(unique.some(r=>r.source===row.source&&metresBetween(r,row)<30))continue;
-   unique.push(row);
+   const existing=clusters.find(c=>metresBetween(c.primary,row)<=200);
+   if(existing){
+    existing.sources.add(row.source);
+    if(row.namedFacility&&!existing.primary.namedFacility)existing.primary=row;
+   }else clusters.push({primary:row,sources:new Set([row.source])});
   }
-  for(const row of unique){
-   const nearby=unique.filter(other=>other!==row&&other.source!==row.source&&metresBetween(row,other)<=200);
-   row.support=nearby.length?Array.from(new Set(nearby.map(x=>x.source))):[];
-  }
-  // Give named-facility matches priority over geocoded locality centroids.
-  unique.sort((a,b)=>(b.namedFacility===true?1:0)-(a.namedFacility===true?1:0)||
-   b.support.length-a.support.length);
-  return unique.slice(0,8);
+  // Exact facility-name matches first, then cross-provider proximity. A postal
+  // or area centroid is never elevated to a confirmed building/entrance.
+  clusters.sort((a,b)=>(b.primary.namedFacility?1:0)-(a.primary.namedFacility?1:0)||
+   b.sources.size-a.sources.size);
+  return clusters.slice(0,3).map(c=>({...c.primary,sourceEvidence:[...c.sources]}));
  }
  async function locateOffice(office,button){
   if(button.disabled)return;
@@ -204,23 +202,25 @@
     const sources=new Set(candidates.map(x=>x.source));
     const disagreement=candidates.some((a,i)=>candidates.slice(i+1).some(b=>metresBetween(a,b)>300));
     const warn=document.createElement('p');warn.className='smallprint';
-    warn.textContent=disagreement?'⚠ 検索元の位置が300m以上食い違っています。施設の位置は未確定。住所の代表地点ではなく、地図で実際の入口を確認してね。':
-     sources.size>1?'複数の検索元の候補があるよ。ただし同じ場所でも住所の代表位置の場合があり、入口は未確認だよ。':
-     '取得できた検索元は限られているよ。施設の正確な位置や入口は確認できていないよ。';
+    warn.textContent=disagreement?'⚠ 検索元の位置が300m以上食い違っています。施設の位置は未確定。地図で実際の入口を確認してね。':
+     sources.size>1?'複数の検索元から位置候補が得られたよ。ただし住所の代表位置の場合もあり、入口は未確認だよ。':
+     '検索元の照合材料が少ないよ。施設の正確な位置や入口は確認できていないよ。';
     panel.append(warn);
     candidates.forEach((row,i)=>{
      const card=document.createElement('div');card.className='place-result';
      const b=document.createElement('button');b.type='button';b.className='place-main';
      b.textContent=(i+1)+'. '+(row.namedFacility?'施設名一致候補':'住所の位置候補');
      const note=document.createElement('small');
-     note.textContent=row.source+'／'+(row.support.length?'他の検索元も200m以内':'独立した近接候補なし')+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5);
+     note.textContent=(row.sourceEvidence.length>1?'検索元：'+row.sourceEvidence.join('・'):'検索元：'+row.source)+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'（到着位置未確定）';
      b.append(note);
      b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:'検索結果の推定位置。施設入口・通行可否は未確認'});
-     const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='地図で見る';
+     const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='候補付近を地図中央に表示';
      view.onclick=()=>{
       if(typeof map!=='undefined'&&map.center){map.center(row.lat,row.lon,16);map.schedule?.()}
       if(placeDialog.open)placeDialog.close();
       syncToolbar();
+      const hint=document.getElementById('map-gps-message');
+      if(hint){hint.textContent='検索候補の座標を地図中央に表示中。入口は未確認だよ。';hint.hidden=false}
      };
      card.append(b,view);panel.append(card);
     });
