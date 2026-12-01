@@ -608,13 +608,32 @@
   if(!linkParser){googleStatus.textContent='リンク解析機能を読み込めなかったよ。B_Naviを更新してね。';return;}
   let result=linkParser.parse(raw);
   if(result.status==='short'){
-   googleStatus.textContent='Googleマップの短縮リンクを展開できるか確認中…';
+   googleStatus.textContent='Googleマップの短縮リンクを展開中…';
+   // Same relay as map distribution, with a separate, allowlisted endpoint.
+   // The endpoint must be deployed to the Cloudflare Worker separately.
+   const endpoint='https://bikenavigator-map-relay.yasutaka5262.workers.dev/resolve-google-map';
+   let resolved=false,issue='';
    try{
-    const response=await fetch(result.url,{redirect:'follow',signal:AbortSignal.timeout(8500),cache:'no-store'});
-    if(response.url&&response.url!==result.url)result=linkParser.parse(response.url);
-   }catch{/* Google short-link redirects normally lack browser CORS permissions. */}
-   if(result.status==='short'){
-    googleStatus.textContent='短縮URLには座標が入っていないよ。ブラウザの制限で展開できなかった場合は、Googleマップのウェブ版で開きアドレスバーの長いURLをコピーしてね。またはGoogleマップで地点を長押しして、緯度,経度をコピーして貼り付けても取り込めるよ。';
+    const url=endpoint+'?url='+encodeURIComponent(result.url);
+    const response=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(10000),cache:'no-store'});
+    if(response.ok){
+     const data=await response.json();
+     if(typeof data?.expandedUrl==='string'){
+      const parsed=linkParser.parse(data.expandedUrl);
+      if(parsed.status==='point'){result=parsed;resolved=true;}
+      else issue='展開はできたけど、GoogleのURLに施設ピンの座標が含まれていなかったよ。';
+     }
+    }else if(response.status===404){
+     issue='短縮リンク展開機能がサーバーに未設定だよ。';
+    }else{
+     const data=await response.json().catch(()=>({}));
+     issue=typeof data.error==='string'?data.error:'展開サーバー HTTP '+response.status;
+    }
+   }catch{
+    issue='短縮リンク展開サーバーへ接続できなかったよ。';
+   }
+   if(!resolved){
+    googleStatus.textContent=issue+' Googleマップのウェブ版の長いURL、または緯度,経度をコピーして貼り付けてね。';
     googleOpen.href=result.url;
     return;
    }
