@@ -614,7 +614,7 @@
     if(response.url&&response.url!==result.url)result=linkParser.parse(response.url);
    }catch{/* Google short-link redirects normally lack browser CORS permissions. */}
    if(result.status==='short'){
-    googleStatus.textContent='短縮URLには座標が入っていないよ。ブラウザの制限で自動展開できなかったので、Googleマップのウェブ版で場所を開き、アドレスバーの長いURLをコピーして貼り付けてね。';
+    googleStatus.textContent='短縮URLには座標が入っていないよ。ブラウザの制限で展開できなかった場合は、Googleマップのウェブ版で開きアドレスバーの長いURLをコピーしてね。またはGoogleマップで地点を長押しして、緯度,経度をコピーして貼り付けても取り込めるよ。';
     googleOpen.href=result.url;
     return;
    }
@@ -630,7 +630,7 @@
    return;
   }
   if(result.quality==='map-centre'){
-   if(!confirm('このGoogleマップURLから取れたのは「画面の中心座標」で、施設のピンの位置とは限らないよ。\\n\\n中心地点を候補として開く？')){
+   if(!confirm('このGoogleマップURLから取れたのは「画面の中心座標」で、施設のピンの位置とは限らないよ。\n\n中心地点を候補として開く？')){
     googleStatus.textContent='地図中心なので取り込みを中止したよ。施設のピンを選んで共有し直してね。';return;
    }
   }
