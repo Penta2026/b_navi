@@ -66,11 +66,12 @@
  function favorites(){try{const x=JSON.parse(localStorage.getItem('bnavi.favorites.v1')||'[]');return Array.isArray(x)?x.filter(f=>f&&typeof f.name==='string'&&typeof f.coord==='string').slice(0,300):[]}catch{return []}}
  function saveFavorites(data){try{localStorage.setItem('bnavi.favorites.v1',JSON.stringify(data));return true}catch{alert('端末への保存に失敗したよ。空き容量やブラウザの設定を確認してね。');return false}}
  function selectPlace(name,coord,meta={}){
+  const cautionText=meta.caution||meta.searchPositionNote||(meta.precision==='area'?'住所の概略位置・入口未確認':'');
   picked={name,coord,source:meta.source||'',licenses:Array.isArray(meta.licenses)?meta.licenses:[],
-   attributions:Array.isArray(meta.attributions)?meta.attributions:[],arrivalPointType:meta.arrivalPointType||'',caution:meta.caution||''};
+   attributions:Array.isArray(meta.attributions)?meta.attributions:[],arrivalPointType:meta.arrivalPointType||'',caution:cautionText};
   $('selected-place-name').textContent=name;
   const sourceNote=meta.source==='道の途中。'?' ・「道の途中。」登録地点（施設代表位置の場合あり）':'';
-  const caution=meta.caution?' ・ '+meta.caution:(meta.arrivalPointType?' ・ '+meta.arrivalPointType:'');
+  const caution=cautionText?' ・ '+cautionText:(meta.arrivalPointType?' ・ '+meta.arrivalPointType:'');
   $('selected-place-coord').textContent=coord+sourceNote+caution;
   // Google Maps URLs: open Street View near the chosen coordinate, if available.
   // The panorama may be on a nearby road; don't modify the B_Navi route or point.
@@ -386,7 +387,7 @@
    button.textContent=row.name;
    if(kind==='michino')button.classList.add('registered-place-main');
    if(kind!=='station'){
-    const small=document.createElement('small');small.textContent=kind==='address'?'住所の候補・位置は概略（番地までの確定位置ではありません） · '+row.source:
+    const small=document.createElement('small');small.textContent=kind==='address'?'住所の概略位置（入口は未確認） · '+row.source+(row.searchPositionNote?' · '+row.searchPositionNote:''):
      kind==='michino'?'📍 道の途中。 / '+row.group+' / '+(row.address||'所在地の詳細なし')+
         (row.caution?' ⚠ '+row.caution:row.arrivalPointType?' · '+row.arrivalPointType:' · 施設代表位置・入口は現地確認'):
        (row.address||'所在地の詳細なし')+(row.searchPositionNote?' · '+row.searchPositionNote:'');
@@ -420,18 +421,28 @@
        results=addressCore.rank(addressCore.fromGSI(await r.json()),q);
      }catch(err){errors.push('丁目付近の再検索: '+err.message);}
    }
-   if(!results.length){
-     try{
-       const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=jp&accept-language=ja&q='+encodeURIComponent(q);
-       const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
-       if(!r.ok)throw Error('OSM住所検索 HTTP '+r.status);
-       results=addressCore.rank(addressCore.fromNominatim(await r.json()),q);
-     }catch(err){errors.push('OSM住所検索: '+err.message);}
-   }
+   // A second source is checked even when GSI finds an address; neither
+   // service guarantees a parcel, building or routable entrance coordinate.
+   try{
+     const url='https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=12&countrycodes=jp&accept-language=ja&q='+encodeURIComponent(q);
+     const r=await fetch(url,{headers:{Accept:'application/json'},signal:AbortSignal.timeout(12000)});
+     if(!r.ok)throw Error('OSM住所検索 HTTP '+r.status);
+     results.push(...addressCore.rank(addressCore.fromNominatim(await r.json()),q));
+   }catch(err){errors.push('OSM住所検索: '+err.message);}
+   const candidates=officeLocationCandidates(null,results);
+   const distant=candidates.some((x,i)=>candidates.slice(i+1).some(y=>metresBetween(x,y)>300));
    const el=$('place-search-results');el.replaceChildren();
-   if(results.length){
-     const lead=document.createElement('p');lead.className='search-summary';lead.textContent='住所の候補 '+results.length+'件。地図上の位置を確認してね。';el.append(lead);
-     results.forEach(x=>showSearchResult(x,el,'address'));
+   if(candidates.length){
+     const lead=document.createElement('p');lead.className='search-summary';
+     lead.textContent='住所の位置候補 '+candidates.length+'件（正確な入口ではないよ）';el.append(lead);
+     if(distant){
+      const notice=document.createElement('p');notice.className='smallprint';
+      notice.textContent='⚠ 住所検索の候補が300m以上離れているよ。地図で所在地を確認してから選んでね。';
+      el.append(notice);
+     }
+     candidates.forEach(x=>showSearchResult({...x,
+       searchPositionNote:(x.sourceEvidence.length>1?'複数の検索元の近い候補':'検索元：'+x.source)+(distant?'・他に離れた候補あり':'')+'・入口未確認'
+     },el,'address'));
    }else{
      const msg=document.createElement('p');msg.className='search-no-match';msg.textContent='住所が見つかりませんでした。丁目までに短くするか、地図を長押しして指定してね。';el.append(msg);
      if(errors.length){const note=document.createElement('p');note.className='smallprint';note.textContent='検索サービスに接続できない場合もあるよ。';el.append(note);}
