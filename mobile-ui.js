@@ -229,7 +229,7 @@
       if(placeDialog.open)placeDialog.close();
       syncToolbar();
       const hint=document.getElementById('map-gps-message');
-      if(hint){hint.textContent='検索候補の座標を地図中央に表示中。入口は未確認だよ。';hint.hidden=false}
+      if(hint){const msg='検索候補の座標を地図中央に表示中。入口は未確認だよ。';hint.textContent=msg;hint.hidden=false;setTimeout(()=>{if(hint.textContent===msg)hint.hidden=true},5500)}
      };
      card.append(b,view);panel.append(card);
     });
@@ -429,18 +429,18 @@
      if(!r.ok)throw Error('OSM住所検索 HTTP '+r.status);
      results.push(...addressCore.rank(addressCore.fromNominatim(await r.json()),q));
    }catch(err){errors.push('OSM住所検索: '+err.message);}
-   const candidates=officeLocationCandidates(null,results);
-   const distant=candidates.some((x,i)=>candidates.slice(i+1).some(y=>metresBetween(x,y)>300));
+   const compared=officeLocationCandidates(null,results);
+   const distant=compared.some((x,i)=>compared.slice(i+1).some(y=>metresBetween(x,y)>300));
    const el=$('place-search-results');el.replaceChildren();
-   if(candidates.length){
+   if(compared.length){
      const lead=document.createElement('p');lead.className='search-summary';
-     lead.textContent='住所の位置候補 '+candidates.length+'件（正確な入口ではないよ）';el.append(lead);
+     lead.textContent='住所の位置候補 '+compared.length+'件（正確な入口ではないよ）';el.append(lead);
      if(distant){
       const notice=document.createElement('p');notice.className='smallprint';
       notice.textContent='⚠ 住所検索の候補が300m以上離れているよ。地図で所在地を確認してから選んでね。';
       el.append(notice);
      }
-     candidates.forEach(x=>showSearchResult({...x,
+     compared.forEach(x=>showSearchResult({...x,
        searchPositionNote:(x.sourceEvidence.length>1?'複数の検索元の近い候補':'検索元：'+x.source)+(distant?'・他に離れた候補あり':'')+'・入口未確認'
      },el,'address'));
    }else{
