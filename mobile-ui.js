@@ -196,10 +196,19 @@
       return n.length>=3&&(n===expected||n.includes(expected)||expected.includes(n)&&n.length>=Math.max(4,expected.length*.7))&&
        (!branch||expected.includes(branch));
      }).map(x=>({...x,source:'Photon施設名検索',namedFacility:true})).slice(0,5);
+    })(),
+    (async()=>{
+     const rows=await searchOpenPoi(office.name,'search');
+     const expected=searchCore.clean(office.name),branch=searchCore.clean(office.branch||'');
+     return rows.filter(x=>{
+      const name=searchCore.clean(x.name);
+      return name.length>=3&&(name===expected||name.includes(expected)||expected.includes(name)&&name.length>=Math.max(4,expected.length*.7))&&
+       (!branch||name.includes(branch));
+     }).map(x=>({...x,source:'OpenPOI施設名検索',namedFacility:true})).slice(0,5);
     })()
    ]);
    const addressRows=results.slice(0,2).flatMap(x=>x.status==='fulfilled'?x.value:[]);
-   const namedRows=results[2]?.status==='fulfilled'?results[2].value:[];
+   const namedRows=results.slice(2).flatMap(x=>x.status==='fulfilled'?x.value:[]);
    // A same-named office in another prefecture must not be offered merely
    // because the name matches. Anchor named results to the official-address
    // locality when available; otherwise demand the municipality in its address.
@@ -225,6 +234,11 @@
     const msg=document.createElement('p');msg.className='search-no-match';msg.textContent='住所と施設名の位置候補を確認できませんでした。地図上で目的地を指定してね。';panel.append(msg);
    }else{
     const title=document.createElement('p');title.className='search-summary';title.textContent=office.name+'：位置候補 '+candidates.length+'件';panel.append(title);
+    if(!candidates.some(row=>row.positionQuality?.level==='facility')){
+     const note=document.createElement('p');note.className='smallprint';
+     note.textContent='施設そのものの座標は見つかりませんでした。住所の代表点は目的地に使えないよ。場所が分かる場合は地図上の入口を指定してね。';
+     panel.append(note);
+    }
     const sources=new Set(candidates.map(x=>x.source));
     const disagreement=candidates.some((a,i)=>candidates.slice(i+1).some(b=>metresBetween(a,b)>300));
     const warn=document.createElement('p');warn.className='smallprint';
@@ -239,7 +253,11 @@
      const note=document.createElement('small');
      note.textContent=(row.sourceEvidence.length>1?'検索元：'+row.sourceEvidence.join('・'):'検索元：'+row.source)+'／'+row.lat.toFixed(5)+', '+row.lon.toFixed(5)+'（到着位置未確定）';
      b.append(note);
-     b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:row.positionQuality?.note||'位置と入口は未確認'});
+     if(row.positionQuality?.level==='facility'){
+      b.onclick=()=>selectPlace(office.name,row.lat.toFixed(6)+','+row.lon.toFixed(6),{...row,caution:'施設名・種別が一致した候補。入口・通行可否は未確認'});
+     }else{
+      b.type='button';b.disabled=true;b.title='住所の代表位置は目的地に設定できないよ';
+     }
      const view=document.createElement('button');view.type='button';view.className='secondary';view.textContent='候補付近を地図中央に表示';
      view.onclick=()=>{
       if(typeof map!=='undefined'&&map.center){map.center(row.lat,row.lon,16);map.schedule?.()}
