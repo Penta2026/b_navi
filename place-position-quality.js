@@ -28,6 +28,9 @@
   if(row?.locationClass==='facility'&&row?.namedFacility===true)return 'facility';
   if(facilityClasses.has(cls))return 'facility';
   if(row?.locationClass==='facility'&&row?.source==='Photon施設名検索')return 'facility';
+  // OpenPOI is a facility index (unlike the address-only GSI endpoint);
+  // its match still needs name and locality checks upstream.
+  if(row?.namedFacility===true&&row?.source==='OpenPOI施設名検索'&&String(row?.category||'').trim())return 'facility';
   return 'unknown';
  }
  function assess(row,expectedName,otherRows=[]){
