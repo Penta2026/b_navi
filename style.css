@@ -493,3 +493,14 @@ body.navigation-active #track-panel,body.free-ride-active #track-panel{display:n
 #google-link-status{overflow-wrap:anywhere;white-space:normal;line-height:1.5;margin:8px 0 0}
 #google-link-panel .external-place-search{font-size:13px;margin:9px 0;padding:9px 10px}
 @media(max-width:375px){.google-link-actions{grid-template-columns:1fr}}
+
+/* Uncertain geocoder positions: offer an opt-in Google Maps link workflow. */
+.position-google-guidance{padding:12px;border-radius:11px;border:1px solid #e2c996;background:#fffaf0;color:#604c27;display:grid;gap:8px;font-size:13px;line-height:1.55}
+.position-google-guidance.position-google-danger{border-color:#deb3ab;background:#fff5f2;color:#803e35}
+.position-google-guidance strong{font-size:13px}
+.position-google-guidance p{margin:0}
+.position-google-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.position-google-actions a,.position-google-actions button{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;border-radius:9px;font-size:12px;font-weight:700;text-decoration:none}
+.position-google-actions a{border:1px solid #b6cfd7;background:#fff;color:#17647b}
+.position-google-actions button{border:1px solid #91bccb;background:#edf8fb;color:#145a70}
+@media(max-width:480px){.position-google-actions{grid-template-columns:1fr}}
