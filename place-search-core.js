@@ -119,13 +119,13 @@
  function fromNominatim(a){return (Array.isArray(a)?a:[]).map(x=>({
   name:x.name||x.namedetails?.['name:ja']||x.namedetails?.name||String(x.display_name||'').split(',')[0],
   namedetails:x.namedetails||{},address:String(x.display_name||''),addressParts:x.address||{},
-  lat:Number(x.lat),lon:Number(x.lon),osmKey:x.category||x.class||'',osmValue:x.type||'',source:'Nominatim'
+  lat:Number(x.lat),lon:Number(x.lon),osmKey:x.category||x.class||'',osmValue:x.type||'',addresstype:x.addresstype||'',source:'Nominatim'
  }));}
  function fromPhoton(g){return (Array.isArray(g?.features)?g.features:[]).map(x=>{
    const p=x.properties||{},c=x.geometry?.coordinates||[];
    return {name:p.name||p['name:ja']||'',namedetails:{'name:ja':p['name:ja']||''},
      address:[p.street,p.housenumber,p.district,p.city,p.county,p.state,p.country].filter(Boolean).join(', '),
-     addressParts:p,lat:Number(c[1]),lon:Number(c[0]),osmKey:p.osm_key||'',osmValue:p.osm_value||'',source:'Photon'};
+     addressParts:p,lat:Number(c[1]),lon:Number(c[0]),osmKey:p.osm_key||'',osmValue:p.osm_value||'',osmType:p.osm_type||'',source:'Photon'};
  });}
 
  return Object.freeze({clean,parts,nameScore,regionScore,category,categoryMatches,rank,related,fromNominatim,fromPhoton});
