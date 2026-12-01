@@ -24,7 +24,7 @@
   const m=String(raw||'').trim().match(/^\s*\(?\s*([+-]?\d{1,2}(?:\.\d+)?)\s*[,，]\s*([+-]?\d{1,3}(?:\.\d+)?)\s*\)?\s*$/);
   return m?point(m[1],m[2]):null;
  }
- const trusted=h=>h==='google.com'||h.endsWith('.google.com')||h==='maps.google.com'||h==='maps.app.goo.gl'||h==='goo.gl';
+ const trusted=h=>h==='google.com'||h.endsWith('.google.com')||h==='google.co.jp'||h.endsWith('.google.co.jp')||h==='maps.app.goo.gl'||h==='goo.gl';
  function labelFrom(url){
   const segments=url.pathname.split('/');
   const i=segments.indexOf('place');
