@@ -70,9 +70,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-national-v20')<html.indexOf('app.js?v=20261208-coast-national-v20'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-national-v20/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-national-v20/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coast-spurs-v21')<html.indexOf('app.js?v=20261208-coast-spurs-v21'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-spurs-v21/);
+ assert.match(sw,/coast-route.js\?v=20261208-coast-spurs-v21/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
@@ -86,4 +86,23 @@ test('coast switch is explicit via intent: no detour consent or silent ordinary-
  assert.match(coastBranch,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(coastBranch,/calculatePublicRoute\(coastPlan\.points,version,coastPlan\)/);
  assert.doesNotMatch(coastBranch,/window\.confirm|calculatePublicRoute\(points,version\)/);
+});
+
+test('coast spine: detect an out-and-back spur at an auto waypoint',()=>{
+ const track=[[34.3,132.7],[34.3,132.702],[34.301,132.704],[34.3025,132.704],[34.301,132.704],[34.301,132.707],[34.301,132.71]];
+ const points=[track[0],track[3],track.at(-1)];
+ assert.deepEqual(coast.spurWaypointIndices(track,points),[1]);
+ assert.deepEqual(coast.spurWaypointIndices(track,[track[0],[34.301,132.707],track.at(-1)]),[]);
+});
+test('coast spine: no false twig for a straight route',()=>{
+ const track=[[34.3,132.7],[34.3,132.702],[34.3,132.704],[34.3,132.706],[34.3,132.708]];
+ assert.deepEqual(coast.spurWaypointIndices(track,[track[0],track[2],track.at(-1)]),[]);
+});
+test('spurs are removed through BRouter re-query, never by cutting GPX geometry',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ assert.match(app,/BNaviCoastRoute\.spurWaypointIndices\(result\.track\.points,routedPoints\)/);
+ assert.match(app,/const candidate=await BNaviPublicBrouter\.query\(candidatePoints/);
+ assert.match(app,/routedPoints=candidatePoints/);
+ assert.match(app,/if\(coastPlan&&/);
 });
