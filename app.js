@@ -72,7 +72,7 @@ function preferenceSummary(){
  if(p.ride!=='normal')parts.push(RIDE_NAMES[p.ride]);
  if(p.ride==='cruise'&&p.cruiseWidth!=='standard')parts.push(CRUISE_WIDTH_NAMES[p.cruiseWidth]);
  if(p.backroad)parts.push('裏道優先');
- if(p.coast)parts.push('海沿い優先（試験・水辺近似）');
+ if(p.coast)parts.push('海沿い優先（強化水辺近似・試験）');
  if(biwakoBridgeSelected)parts.push('琵琶湖大橋を経由');
  return parts.length?parts.join(' ＋ '):'追加オプションなし';
 }
@@ -511,7 +511,7 @@ async function calculatePublicRoute(points,version){
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(state.activeRouteTuning?.preferences?.coast?'海沿い優先は水辺の推定値による試験評価で、海岸線・眺望は未検証。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(state.activeRouteTuning?.preferences?.coast?'海沿い優先は強化した水辺近接の推定評価。海岸線・眺望は未検証で、遠回りもあり得るよ。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
 }
 
