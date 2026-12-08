@@ -72,7 +72,7 @@ function preferenceSummary(){
  if(p.ride!=='normal')parts.push(RIDE_NAMES[p.ride]);
  if(p.ride==='cruise'&&p.cruiseWidth!=='standard')parts.push(CRUISE_WIDTH_NAMES[p.cruiseWidth]);
  if(p.backroad)parts.push('裏道優先');
- if(p.coast)parts.push('海沿い優先（強化水辺近似・試験）');
+ if(p.coast)parts.push('海沿い経由（実海岸線・試験）');
  if(biwakoBridgeSelected)parts.push('琵琶湖大橋を経由');
  return parts.length?parts.join(' ＋ '):'追加オプションなし';
 }
@@ -489,7 +489,7 @@ function needsDedicatedApi(points){
  return Number($('vehicle').value)<=1&&longTrip&&
    ((points.every(inShimanami))||(points.every(inKanmon)));
 }
-async function calculatePublicRoute(points,version){
+async function calculatePublicRoute(points,version,coastPlan=null){
  if(needsDedicatedApi(points))throw Error('しまなみ・関門の原付専用案内は公開BRouterでは再現できません。専用B_Navi Javaサーバー接続が必要です。');
  if(typeof BNaviPublicBrouter==='undefined')throw Error('経路計算プログラムを読み込めません。アプリを再読み込みしてね。');
  setMessage('公開BRouter：経路計算の準備中…');
@@ -511,7 +511,7 @@ async function calculatePublicRoute(points,version){
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(state.activeRouteTuning?.preferences?.coast?'海沿い優先は強化した水辺近接の推定評価。海岸線・眺望は未検証で、遠回りもあり得るよ。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?'実海岸線に近いOSM道路から'+coastPlan.anchors.length+'地点を自動経由。海沿い道路を必須通過する候補で計算したよ。実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
 }
 
@@ -568,12 +568,26 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
   const choice=await askBigDecision();
   if(version!==routePlanVersion)return;
   if(choice===null){setMessage('しまなみ島渡りの確認を閉じたので、探索を中止したよ。');return;}
-  if(choice==='cross'){await calculateBigShimanami(points,version);return;}
+  if(choice==='cross'){if(p.coast)throw Error('しまなみ大型バイク島渡りと海岸道路の強制経由はまだ併用できません。海沿いをOFFにしてね。');await calculateBigShimanami(points,version);return;}
  }
  if(!usePublicBrouter()&&customEnabled&&!BNaviRouteTuning.isDefault(state.activeRouteTuning,state.activeRoutingVehicle))throw Error('保存済みの詳細ルート調整は、現在の経路サーバーに対応していません。');setMessage('BRouter計算中。道路データを照合しています…');
  if(usePublicBrouter()){
    if(Number($('vehicle').value)<=1&&(typeof BNaviShimanamiWebRouter==='undefined'||typeof BNaviShimanamiWebRouter.journeyRegion!=='function'))throw Error('しまなみ判定モジュールが読み込まれていません。アプリを再読み込みしてね。');
-   if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value))await calculateShimanamiWeb(points,version);
+   if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value)){
+    if(p.coast)throw Error('しまなみ原付専用の橋渡りでは海岸道路の強制経由をまだ適用できません。海沿いオプションをOFFにしてね。');
+    await calculateShimanamiWeb(points,version);
+   }
+   else if(p.coast){
+     if(typeof BNaviCoastRoute==='undefined')throw Error('海岸線経由モジュールを読み込めません。B_Naviを更新してね。');
+     const coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{if(version===routePlanVersion)setMessage(message);});
+     if(version!==routePlanVersion)return;
+     const accepted=window.confirm('🌊 海沿い経由：OSMの海岸線に近い道路から'+coastPlan.anchors.length+
+      'か所を検出したよ。\\n\\nこれらを必須経由地点としてルート計算する？' +
+      '\\n遠回りになる可能性があります。海が見えるか・走行可能かは未保証です。');
+     if(version!==routePlanVersion)return;
+     if(!accepted){setMessage('海沿い経由を取りやめたよ。通常ルートなら海沿いオプションをOFFにして再検索してね。');return;}
+     await calculatePublicRoute(coastPlan.points,version,coastPlan);
+   }
    else await calculatePublicRoute(points,version);
    return;
  }
