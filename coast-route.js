@@ -398,6 +398,14 @@
  }
  async function plan(points,fetcher=fetch,onProgress=()=>{}){
   if(!Array.isArray(points)||points.length<2||points.some(p=>!coordinates(p)))throw Error('海沿い経由の出発地・目的地が不正です');
+  // User-selected waypoints already express the coastal detour intent.
+  // Do not require an unrelated live Overpass call to honor them.
+  // Their actual coastline proximity is NOT certified here; BRouter still
+  // validates every leg for the requested motorcycle profile.
+  if(points.length>=3){
+   onProgress('指定した経由地を使って道路経路を計算中（海岸線の自動照合なし）…');
+   return {points:points.map(p=>p.slice()),anchors:[],source:'User-selected via points (coast not verified)',manual:true,directKm:km(points[0],points.at(-1))};
+  }
   const local=bundledPlan(points);
   if(local){onProgress('登録済みのR185さざなみ海道周辺の経由地点を照合中…');return local;}
   if(points.length>6)throw Error('海沿い経由の自動探索は経由地5件以下で試してね。');
