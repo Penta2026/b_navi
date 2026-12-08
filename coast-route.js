@@ -210,10 +210,14 @@
    x.point[1]>west[1]+.065&&x.point[1]<eastEnd[1]-.065);
   // At least two coastal references; no blanket sea-route claim otherwise.
   if(indices.length<2)return null;
-  const picked=indices.map(z=>z.x).filter((x,i)=>{
-   // Reduce waypoint count without losing the R185 corridor character.
-   return ['熊野','安浦','安芸津','竹原','忠海','須波','尾道','松永'].includes(x.name);
-  });
+  // Only keep corridor gates that pull the route through the R185 coastal belt.
+  // The former 竹原/尾道/松永 station-centre waypoints could force inland
+  // city-centre detours even when the coastal through-road is preferable.
+  // These are still approximate references, NOT surveyed road centre-lines.
+  const COASTAL_GATES=new Set(['熊野','安浦','安芸津','忠海','須波']);
+  const picked=indices.map(z=>z.x).filter(x=>COASTAL_GATES.has(x.name))
+   // Avoid a compulsory spur to an anchor immediately beside an endpoint.
+   .filter(x=>km(x.point,west)>3&&km(x.point,eastEnd)>3);
   return east?picked:picked.reverse();
  }
  function bundledPlan(points){
@@ -224,7 +228,7 @@
    points:[points[0],...anchors.map(a=>a.point),points[1]],
    anchors:anchors.map(a=>a.point),
    anchorLabels:anchors.map(a=>a.name),
-   source:'Bundled R185 Sazanami corridor references (station/town vicinity)',
+   source:'Bundled R185 Sazanami coastal corridor gates (approximate reference points)',
    approximate:true,
    directKm:km(points[0],points[1])
   };
