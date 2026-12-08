@@ -33,16 +33,19 @@ test('Hiroshima to Kasaoka can use bundled R185 corridor without live Overpass',
  const start=[34.395,132.45],goal=[34.49,133.51];
  const plan=await coast.plan([start,goal],async()=>{throw Error('Public OSM is down')});
  assert.equal(plan.approximate,true);
- assert.ok(plan.anchors.length>=5);
+ assert.equal(plan.anchors.length,3);
  assert.deepEqual(plan.points[0],start);
  assert.deepEqual(plan.points.at(-1),goal);
  assert.match(plan.source,/R185/);
- assert.ok(plan.anchorLabels.includes('安浦'));
+ assert.ok(!plan.anchorLabels.includes('安浦'));
  assert.ok(!plan.anchorLabels.includes('竹原'));
  assert.ok(!plan.anchorLabels.includes('尾道'));
  assert.ok(!plan.anchorLabels.includes('松永'));
  assert.ok(plan.anchorLabels.includes('忠海'));
- assert.ok(plan.anchorLabels.includes('須波'));
+ assert.ok(!plan.anchorLabels.includes('須波'));
+ assert.deepEqual(plan.anchorLabels,['熊野','安芸津','忠海']);
+ const reverse=await coast.plan([goal,start],async()=>{throw Error('Public OSM is down')});
+ assert.deepEqual(reverse.anchorLabels,['忠海','安芸津','熊野']);
 });
 test('coastline road search refuses forbidden access and ferry/service ways',()=>{
  assert.equal(coast.eligible({highway:'secondary',motorcycle:'no'}),false);
