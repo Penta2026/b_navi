@@ -15,7 +15,7 @@ test('the two independent switches are saved and normalized without forcing the 
  assert.equal(tune.normalizePreferences({signalUltra:true}).signalUltra,true);
  assert.notEqual(tune.key({preferences:{signalUltra:true}},1),tune.key({preferences:{signalUltra:false}},1));
  assert.equal(tune.normalizePreferences({coast:true}).backroad,false);
- assert.deepEqual(tune.normalizePreferences({view:'scenic'}),{view:'scenic',ride:'normal',backroad:false,coast:false});
+ assert.deepEqual(tune.normalizePreferences({view:'scenic'}),{view:'scenic',ride:'normal',cruiseWidth:'standard',backroad:false,coast:false,signalUltra:false});
  assert.notEqual(tune.key({preferences:{backroad:true,coast:true}},1),
                  tune.key({preferences:{backroad:true,coast:false}},1));
  assert.notEqual(tune.key({preferences:{backroad:false,coast:true}},1),
