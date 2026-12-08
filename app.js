@@ -376,9 +376,20 @@ async function swapEndpointsAndClearVias(){
  }
  return true;
 }
+// A user can choose options before entering endpoints. Route Clear should
+// still reset those choices rather than saying there is nothing to clear.
+function hasSelectedRouteOptions(){
+ const p=currentPreferences();
+ const vehicle=Number($('vehicle').value);
+ return customEnabled||biwakoBridgeSelected||
+  p.view!=='normal'||p.ride!=='normal'||p.cruiseWidth!=='standard'||
+  p.backroad||p.coast||p.signalUltra||
+  !BNaviRouteTuning.isDefault(tuningByVehicle[vehicle],vehicle);
+}
 function hasRoutePlan(){
  return Boolean($('start').value.trim()||$('goal').value.trim()||state.via.length||
-  state.routeType||state.routes.length||$('calculate').disabled);
+  state.routeType||state.routes.length||$('calculate').disabled||
+  hasSelectedRouteOptions());
 }
 function requestFullRouteClear(){
  if(freeRideInProgress()){
@@ -388,8 +399,8 @@ function requestFullRouteClear(){
  if(!hasRoutePlan()){setMessage('クリアするルートはまだないよ。');return;}
  const dialog=$('route-clear-confirm-dialog');
  $('route-clear-confirm-description').textContent=state.navActive?
-  '音声案内とGPS追従を終了して、出発地・目的地・経由地と現在のルートをすべてクリアするよ。':
-  '出発地・目的地・経由地と現在のルートをすべてクリアするよ。';
+  '音声案内とGPS追従を終了し、地点・経由地・現在のルートと追加オプションを初期化するよ。':
+  '地点・経由地・現在のルートと追加オプションを初期化するよ。';
  if(!dialog.open)dialog.showModal();
 }
 async function clearFullRoutePlan(){
@@ -407,9 +418,22 @@ async function clearFullRoutePlan(){
  $('start').value='';$('goal').value='';state.via=[];
  state.activeTargets=[];state.targetIndex=0;state.lastInputHash='';
  state.activeRouteTuning=null;state.customRouting=false;
+ // Only clear active route preferences and this vehicle's unsaved slider
+ // editing state; do not delete named presets, My Routes or other vehicles.
+ routePreferences=BNaviRouteTuning.normalizePreferences(null);
+ biwakoBridgeSelected=false;
+ customEnabled=false;
+ const vehicle=Number($('vehicle').value);
+ tuningByVehicle[vehicle]=BNaviRouteTuning.normalize(null,vehicle);
+ storeTuning();
+ updateTuningUI();
+ const optionBody=$('route-preference-body');
+ optionBody.hidden=true;
+ try{localStorage.setItem('bnavi.routeOptionsCollapsed.v1','1')}catch{}
+ updateCustomRouteUI();updatePolicy();
  renderVia();updatePointSummaries();setPick('start');refreshMap();persist();
  $('calculate').disabled=false;
- setMessage('ルートをクリアしたよ。次の出発地と目的地を選んでね。');
+ setMessage('ルートと追加オプションをクリアしたよ。次の出発地と目的地を選んでね。');
  try{
   await BNaviOfflineRouteStore.clear();
   if(version===routePlanVersion)$('offline-status').textContent='一時保存ルートをクリアしました。マイルートの保存データは残っています。';
@@ -1493,7 +1517,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v36';
+const BNAVI_RUNNING_VERSION='v37';
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1517,7 +1541,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261208-preference-init-fix-v36');
+   url.searchParams.set('bnavi_build','20261208-route-clear-options-v37');
    location.replace(url.href);
   }catch(error){
    updating=false;button.disabled=false;button.textContent='↻ 更新';
