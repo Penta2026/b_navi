@@ -496,32 +496,40 @@ async function calculatePublicRoute(points,version,coastPlan=null){
  let result=await BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning,{reviewArrival:true});
  let routedPoints=points;
  let coastRemoved=0;
- // Try to eliminate a return-to-the-same-road twig caused by an AUTOMATIC
- // coastal waypoint. User-defined via points are never changed.
- if(coastPlan&&typeof BNaviCoastRoute?.spurWaypointIndices==='function'){
-  for(let attempt=0;attempt<2;attempt++){
+ // Coast route is an explicit touring choice. Compare small automatic-via
+ // detours for ALL tuning styles (distance, efficiency, scenic). Keep the
+ // coastal spine and every user waypoint; never cut the returned GPX line.
+ if(coastPlan&&typeof BNaviCoastRoute?.preservesCoastalSpine==='function'){
+  const length=track=>track.meters||track.points.slice(1).reduce((n,p,i)=>n+BNaviCoastRoute.km(track.points[i],p)*1000,0);
+  // Limit extra public BRouter requests. Each accepted change is a new road
+  // calculation, not a visual edit. Prefer retaining the working original.
+  let attempts=0;
+  for(let drop=1;drop<routedPoints.length-1&&attempts<3;){
    if(version!==routePlanVersion)return;
-   const spurs=BNaviCoastRoute.spurWaypointIndices(result.track.points,routedPoints);
-   if(!spurs.length||routedPoints.length<=3)break;
-   const drop=spurs[0],candidatePoints=routedPoints.filter((_,i)=>i!==drop);
-   setMessage('🌊 海岸道路の行き止まり状の寄り道を確認中…');
+   if(routedPoints.length<=3)break;
+   const removedAnchor=routedPoints[drop];
+   const candidatePoints=routedPoints.filter((_,i)=>i!==drop);
+   attempts++;
+   setMessage('🌊 海沿いの不要な寄り道を確認中…');
    try{
     const candidate=await BNaviPublicBrouter.query(candidatePoints,$('vehicle').value,state.activeRoutingMode,fetch,
      progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning,{reviewArrival:true});
     if(version!==routePlanVersion)return;
-    const length=track=>track.meters||track.points.slice(1).reduce((n,p,i)=>n+BNaviCoastRoute.km(track.points[i],p)*1000,0);
-    const previousSpurs=spurs.length;
-    const nextSpurs=BNaviCoastRoute.spurWaypointIndices(candidate.track.points,candidatePoints).length;
     const missed=candidatePoints.slice(1,-1).some(p=>BNaviRideLogic.distanceToPolyline(p,candidate.track.points)>300);
-    // Only accept a newly computed, demonstrably shorter legal BRouter line,
-    // without losing the remaining coastal waypoints or adding more spurs.
-    if(missed||nextSpurs>previousSpurs||length(candidate.track)>=length(result.track)-75)break;
-    result=candidate;routedPoints=candidatePoints;coastRemoved++;
+    const newSpurs=BNaviCoastRoute.spurWaypointIndices(candidate.track.points,candidatePoints).length;
+    const oldSpurs=BNaviCoastRoute.spurWaypointIndices(result.track.points,routedPoints).length;
+    const sameCoast=BNaviCoastRoute.preservesCoastalSpine(result.track.points,candidate.track.points,removedAnchor);
+    // Shorter alone is not enough: must follow the same coastal corridor
+    // outside the removed anchor's local neighborhood.
+    if(!missed&&sameCoast&&newSpurs<=oldSpurs&&length(candidate.track)<length(result.track)-75){
+     result=candidate;routedPoints=candidatePoints;coastRemoved++;
+     continue;
+    }
    }catch(error){
-    // Keep the last successful road route if a shared public API refuses a retry.
-    if(version===routePlanVersion)setMessage('🌊 再計算できなかったため元の道路ルートを保持しました。');
+    if(version===routePlanVersion)setMessage('🌊 経由地比較は省略し、元の道路ルートを保持します。');
     break;
    }
+   drop++;
   }
  }
   if(version!==routePlanVersion)return;
