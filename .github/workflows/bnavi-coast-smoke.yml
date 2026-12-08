@@ -1,0 +1,33 @@
+name: B_Navi Coastal Routing and Runtime Refresh Smoke
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'app.js'
+      - 'index.html'
+      - 'sw.js'
+      - 'coast-corridor.js'
+      - 'data/japan_coast_reference.json'
+      - 'refresh.html'
+      - 'tests/test_coast_runtime_refresh.cjs'
+      - '.github/workflows/bnavi-coast-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  coastal-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate production JavaScript syntax
+        run: |
+          node --check app.js
+          node --check coast-corridor.js
+          node --check sw.js
+      - name: Verify actual v35 coast routing branch and app refresh
+        run: node --test tests/test_coast_runtime_refresh.cjs
