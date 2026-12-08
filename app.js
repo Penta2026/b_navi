@@ -555,8 +555,8 @@ async function calculatePublicRoute(points,version,coastPlan=null){
   if(missed.length)throw Error('経由地'+missed.map(x=>x.n).join('、')+'を通る道路経路が取得できません（300m以上離れています）。場所とルートを確認してね。');
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
- routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+ routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:coastPlan?.fallback?'海岸線未照合・通常道路ルート（代替）':biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
 }
 
@@ -626,11 +626,33 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
      if(typeof BNaviCoastRoute==='undefined')throw Error('海岸線経由モジュールを読み込めません。B_Naviを更新してね。');
      // 🌊 is an explicit route-via intent, not a request for a detour warning.
      // Never silently substitute an ordinary route when shore data is unavailable.
-     const coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{
-      if(version===routePlanVersion)setMessage(message);
-     });
+     let coastPlan;
+     try{
+      coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{
+       if(version===routePlanVersion)setMessage(message);
+      });
+     }catch(error){
+      if(version!==routePlanVersion)return;
+      const reason=String(error?.message||error);
+      // This is an explicit fallback choice, not a detour confirmation.
+      // Never label a plain BRouter result as coastline-verified.
+      if(!/海沿い経由：.*取得に失敗|海岸線に近い走行道路を十分に見つけられません/.test(reason))throw error;
+      const accepted=window.confirm(
+       '🌊 海岸道路の自動照合が利用できません。\\n\\n'+
+       '理由：'+reason.slice(0,220)+'\\n\\n'+
+       '海沿いの保証がない通常の道路ルートを、代わりに表示しますか？\\n'+
+       '海沿いONの成功とは扱いません。\\n'+
+       'キャンセルするとルートは作成しません。');
+      if(version!==routePlanVersion)return;
+      if(!accepted){
+       setMessage('海岸線データを取得できなかったため、海沿いルートの作成を中止しました。',true);
+       return;
+      }
+      coastPlan={points:points.map(p=>p.slice()),anchors:[],
+       manual:true,fallback:true,source:'Public Overpass unavailable; unverified ordinary BRouter route'};
+     }
      if(version!==routePlanVersion)return;
-     setMessage('🌊 海岸道路を経由してルート計算中…');
+     setMessage(coastPlan.fallback?'海岸線は未照合。通常の道路ルートを代替計算中…':'🌊 海岸道路を経由してルート計算中…');
      await calculatePublicRoute(coastPlan.points,version,coastPlan);
    }
    else await calculatePublicRoute(points,version);
