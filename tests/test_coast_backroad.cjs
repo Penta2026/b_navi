@@ -9,8 +9,11 @@ const immutable=s=>{
 };
 test('the two independent switches are saved and normalized without forcing the other OFF',()=>{
  assert.deepEqual(tune.normalizePreferences({view:'distance',ride:'cruise',backroad:true,coast:true}),
-  {view:'distance',ride:'cruise',backroad:true,coast:true});
+  {view:'distance',ride:'cruise',cruiseWidth:'standard',backroad:true,coast:true,signalUltra:false});
  assert.equal(tune.normalizePreferences({backroad:true}).coast,false);
+ assert.equal(tune.normalizePreferences({}).signalUltra,false);
+ assert.equal(tune.normalizePreferences({signalUltra:true}).signalUltra,true);
+ assert.notEqual(tune.key({preferences:{signalUltra:true}},1),tune.key({preferences:{signalUltra:false}},1));
  assert.equal(tune.normalizePreferences({coast:true}).backroad,false);
  assert.deepEqual(tune.normalizePreferences({view:'scenic'}),{view:'scenic',ride:'normal',backroad:false,coast:false});
  assert.notEqual(tune.key({preferences:{backroad:true,coast:true}},1),
@@ -28,7 +31,7 @@ test('coast relies on shoreline waypoints, never inland river attraction',()=>{
  assert.doesNotMatch(scenicCoast,/switch estimated_river_class=[3-6] -/);
  assert.match(scenicCoast,/assign additive_scenic_bias/);
  assert.equal(immutable(normal),immutable(coast));
- assert.match(normal,/switch highway=traffic_signals 850\\.000/);
+ assert.match(normal,/switch highway=traffic_signals 180\\.000/);
  assert.match(coast,/switch highway=traffic_signals 180\\.000/);
  assert.match(coast,/switch access=no\\|private 10000/);
  assert.match(coast,/switch motorcycle=no\\|private 10000/);
@@ -43,6 +46,9 @@ test('all vehicle classes and basic modes preserve routing legal gates with wate
   assert.doesNotMatch(both,/assign additive_coastal_water_bias/);
   assert.match(both,/assign additive_scenic_bias/);
   assert.ok(both.includes('switch highway=traffic_signals '+(m===0?'120':'180')+'.000'));
+  const ultra=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true,signalUltra:true}},v,m);
+  assert.match(ultra,/switch highway=traffic_signals 850\\.000/);
+  assert.equal(immutable(ultra),immutable(base));
   assert.match(both,/switch highway=footway\|pedestrian\|steps\|bridleway\|construction\|proposed\|abandoned 10000|switch highway=footway\|pedestrian\|cycleway\|steps\|path\|bridleway\|construction\|proposed\|abandoned 10000/);
   assert.doesNotMatch(plain,/additive_coastal_water_bias/);
  }
@@ -51,6 +57,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  const html=read('index.html'),app=read('app.js'),sw=read('sw.js'),css=read('style.css');
  assert.equal((html.match(/id="route-backroad"/g)||[]).length,1);
  assert.equal((html.match(/id="route-coast"/g)||[]).length,1);
+ assert.equal((html.match(/id="route-signal-ultra"/g)||[]).length,1);
  assert.match(html,/id="route-special-options"|class="route-special-options"/);
  assert.match(html,/OSMの実際の海岸線近くにある道路を探し/);
  assert.match(app,/\$\('route-backroad'\)\.checked=p\.backroad/);
@@ -58,7 +65,9 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.match(app,/coast:\$\('route-coast'\)\.checked/);
  assert.match(app,/backroad:\$\('route-backroad'\)\.checked/);
  assert.match(app,/routePreferences:currentPreferences\(\)/);
- assert.match(app,/backroad:x\?\.backroad===true,coast:x\?\.coast===true/);
+ assert.match(app,/backroad:x\?\.backroad===true,coast:x\?\.coast===true,signalUltra:x\?\.signalUltra===true/);
+ assert.match(app,/signalUltra:\$\('route-signal-ultra'\)\.checked/);
+ assert.match(app,/\|\|p\.signalUltra/);
  assert.match(app,/const nonDefaultOptions=[^\n]*\|\|p\.coast/);
  assert.match(css,/\.route-special-options\{display:grid/);
  assert.match(sw,/bnavi-pc-pwa-20261208-coast-no-kumano-v27/);
@@ -85,7 +94,7 @@ test('BRouter receives two different complete profiles for coastline proxy ON/OF
  assert.doesNotMatch(bodies[1],/additive_coastal_water_bias/);
 });
 
-test('coast on beginner reduces heavy signal avoidance across all vehicle classes',()=>{
+test('smart routing is default and ultra is explicit for all vehicle classes',()=>{
  for(let v=0;v<3;v++){
   const base=read('profiles/bn_'+vehicles[v]+'_beginner.brf');
   for(const view of ['normal','distance','scenic']){
@@ -93,7 +102,9 @@ test('coast on beginner reduces heavy signal avoidance across all vehicle classe
     const coast=tune.tuneProfile(base,{preferences:{view,ride,coast:true}},v,0);
     const inland=tune.tuneProfile(base,{preferences:{view,ride,coast:false}},v,0);
     assert.match(coast,/switch highway=traffic_signals 120\.000/);
-    assert.match(inland,/switch highway=traffic_signals 850\.000/);
+    assert.match(inland,/switch highway=traffic_signals 120\.000/);
+    const ultra=tune.tuneProfile(base,{preferences:{view,ride,coast:true,signalUltra:true}},v,0);
+    assert.match(ultra,/switch highway=traffic_signals 850\.000/);
     assert.match(coast,/switch motorcycle=no\|private 10000/);
     assert.match(coast,/switch motorroad=yes 10000/);
    }
