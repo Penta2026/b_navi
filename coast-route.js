@@ -305,7 +305,7 @@
   const indices=SAZANAMI.map((x,i)=>({x,i})).filter(({x})=>
    x.point[1]>west[1]+.065&&x.point[1]<eastEnd[1]-.065);
   // At least two coastal references; no blanket sea-route claim otherwise.
-  if(indices.length<2)return null;
+  if(indices.length<1)return null;
   // Only keep corridor gates that pull the route through the R185 coastal belt.
   // The former 竹原/尾道/松永 station-centre waypoints could force inland
   // city-centre detours even when the coastal through-road is preferable.
@@ -317,10 +317,15 @@
   // to lie on the R185 coastal carriageway. User route screenshots show a
   // northbound detour near that point across several riding styles.
   // Do not enforce an unverified station-like anchor as a coastal waypoint.
-  const COASTAL_GATES=new Set(['熊野','安芸津沿岸道路']);
+  // No mandatory 熊野 gate: the coast option specifies the SEA, not a town.
+  // Keep only the GPX-confirmed R185 through-road point as a conservative
+  // offline fallback. More coastal candidates are discovered via OSM outside
+  // this bundled corridor; sea visibility and continuity are not guaranteed.
+  const COASTAL_GATES=new Set(['安芸津沿岸道路']);
   const picked=indices.map(z=>z.x).filter(x=>COASTAL_GATES.has(x.name))
    // Avoid a compulsory spur to an anchor immediately beside an endpoint.
    .filter(x=>km(x.point,west)>3&&km(x.point,eastEnd)>3);
+  if(!picked.length)return null;
   return east?picked:picked.reverse();
  }
  function bundledPlan(points){
@@ -331,7 +336,7 @@
    points:[points[0],...anchors.map(a=>a.point),points[1]],
    anchors:anchors.map(a=>a.point),
    anchorLabels:anchors.map(a=>a.name),
-   source:'Bundled R185 Sazanami coastal corridor gates (approximate reference points)',
+   source:'Bundled R185 GPX-confirmed Akitsu coastal through-road point',
    approximate:true,
    directKm:km(points[0],points[1])
   };
