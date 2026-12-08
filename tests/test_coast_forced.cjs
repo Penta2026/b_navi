@@ -73,9 +73,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-small-windows-v30')<html.indexOf('app.js?v=20261208-coast-small-windows-v30'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-small-windows-v30/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-small-windows-v30/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-overpass-cache-v31')<html.indexOf('app.js?v=20261208-overpass-cache-v31'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-overpass-cache-v31/);
+ assert.match(sw,/coast-route.js\?v=20261208-overpass-cache-v31/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
