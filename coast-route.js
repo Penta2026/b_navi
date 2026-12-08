@@ -244,20 +244,19 @@
  // Public Overpass instances are best-effort. Prefer the actively documented
  // Private.coffee endpoint; retain independent fallbacks for outages.
  // A failed endpoint is cooled down briefly to avoid hammering a 502 server.
+ // Distinct operators, not aliases of the same Private.coffee service.
+ // Public endpoints may throttle or be unavailable; no availability claims.
  const SERVERS=[
   'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass-api.de/api/interpreter'
+  'https://overpass.osm.jp/api/interpreter',
+  'https://ovp.dresel.systems/api/interpreter'
  ];
  const serverCooldown=new Map();
  const COOLDOWN_MS=120000;
  async function retrieve(query,fetcher,stage){
-  const errors=[];
-  const now=Date.now();
+  const errors=[],now=Date.now();
   const ready=SERVERS.filter(endpoint=>(serverCooldown.get(endpoint)||0)<=now);
-  // If every server recently failed, do not permanently lock out attempts.
-  const endpoints=ready.length?ready:[SERVERS.reduce((best,server)=>
-   (serverCooldown.get(server)||0)<(serverCooldown.get(best)||Infinity)?server:best,SERVERS[0])];
+  const endpoints=ready.length?ready:SERVERS.slice(0,1);
   for(const endpoint of endpoints){
    let failure='';
    try{
@@ -268,26 +267,55 @@
     });
     if(!response.ok){
      failure='HTTP '+response.status;
-     // Server errors, rate limiting and transient network failure merit a cooldown.
-     if(response.status>=500||response.status===429)serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
     }else{
-     const json=await response.json();
+     let json=null;
+     // Some servers return HTML/XML error pages with HTTP 200.
+     // Report that as an upstream data error, not a JavaScript syntax error.
+     try{json=await response.json()}
+     catch(e){failure='JSON以外の応答（HTML/XML等）'}
      if(Array.isArray(json?.elements)&&!json.remark)return json;
-     failure='OSMの検索制限または応答形式エラー';
-     serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
+     if(!failure)failure=json?.remark?'OSM応答制限':'OSM応答形式が不正';
     }
    }catch(error){
-    failure=error?.name==='TimeoutError'||/timed out|abort/i.test(String(error?.message||error))?'応答時間切れ':String(error?.message||error);
-    serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
+    failure=error?.name==='TimeoutError'||/timed out|abort/i.test(String(error?.message||error))?'応答時間切れ':
+      /Failed to fetch|NetworkError|Load failed/i.test(String(error?.message||error))?'通信またはCORSエラー':String(error?.message||error);
    }
+   serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
    errors.push(new URL(endpoint).hostname+': '+failure);
   }
   throw Error('海沿い経由：'+stage+'の取得に失敗（'+errors.join(' / ')+
-   '）。公共OSM取得先が利用できません。時間をおいて再計算してね。');
+   '）。既知の経由候補が端末にない場合は新規ルートを作れません。');
+ }
+ // Cache only validated *candidate coordinates*, not raw OSM or whole routes.
+ // BRouter still computes/validates legal road connectivity on every trip.
+ const CACHE_KEY='bnavi.coastAnchors.v1',CACHE_TTL=30*86400000;
+ function storedAnchors(key){
+  try{
+   if(typeof localStorage==='undefined')return null;
+   const raw=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}'),record=raw[key];
+   if(!record||Date.now()-record.saved>CACHE_TTL||record.saved>Date.now()+86400000)return null;
+   if(!Array.isArray(record.anchors)||record.anchors.length<2||
+      record.anchors.length>8||!record.anchors.every(coordinates))return null;
+   return record.anchors;
+  }catch{return null;}
+ }
+ function saveAnchors(key,anchors){
+  if(!Array.isArray(anchors)||anchors.length<2||!anchors.every(coordinates))return;
+  try{
+   if(typeof localStorage==='undefined')return;
+   const now=Date.now(),previous=JSON.parse(localStorage.getItem(CACHE_KEY)||'{}');
+   const entries=Object.entries(previous).filter(([,v])=>v&&Number.isFinite(v.saved)&&now-v.saved<CACHE_TTL)
+    .slice(-30);
+   const next=Object.fromEntries(entries);
+   next[key]={saved:now,anchors};
+   localStorage.setItem(CACHE_KEY,JSON.stringify(next));
+  }catch{/* storage might be disabled or full */}
  }
  async function queryOne(a,b,fetcher,onProgress=()=>{}){
   const key=a.map(round).join(',')+'|'+b.map(round).join(',');
   if(cache.has(key))return cache.get(key);
+  const saved=storedAnchors(key);
+  if(saved){cache.set(key,saved);onProgress('保存済みの海岸道路候補を使用中（道路はBRouterで再計算）…');return saved;}
   const coast=await retrieve(requestQL(a,b),fetcher,'海岸線');
   const shorePoints=sampleShore(coast.elements,a,b);
   if(shorePoints.length<2)return [];
@@ -297,6 +325,7 @@
    elements:[...coast.elements,...roads.elements]
   },a,b),a,b);
   cache.set(key,anchors);
+  saveAnchors(key,anchors);
   if(cache.size>20)cache.delete(cache.keys().next().value);
   return anchors;
  }
