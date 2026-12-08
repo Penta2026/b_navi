@@ -18,11 +18,13 @@ test('the forced coast planner inserts mandatory real shoreline road waypoints',
  const mock=async(url,options)=>{
   queries++;
   assert.match(url,/overpass.*interpreter/);
-  assert.match(options.body.toString(),/natural/);
-  return {ok:true,json:async()=>({elements})};
+  const query=options.body.toString();
+  if(query.includes('natural'))return {ok:true,json:async()=>({elements:elements.filter(x=>x.tags.natural==='coastline')})};
+  assert.match(query,/around:1900/);
+  return {ok:true,json:async()=>({elements:elements.filter(x=>x.tags.highway)})};
  };
  const plan=await coast.plan([start,goal],mock);
- assert.equal(queries,1);
+ assert.equal(queries,2);
  assert.equal(plan.anchors.length,3);
  assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
  assert.deepEqual(plan.source,'OpenStreetMap natural=coastline + highway');
@@ -41,7 +43,7 @@ test('without actual coastline data no plausible sea route is invented',async()=
 test('coastline query is based on actual OSM coastline, not a river hint',()=>{
  const {start,goal}=fixture(),q=coast.requestQL(start,goal);
  assert.match(q,/natural"="coastline/);
- assert.match(q,/around\.coast:850/);
+ assert.match(coast.roadQL([[34.3,132.7]]),/around:1900/);
  assert.doesNotMatch(q,/estimated_river_class/);
 });
 test('PWA coast mode is a script load before app, with a new cache revision',()=>{
