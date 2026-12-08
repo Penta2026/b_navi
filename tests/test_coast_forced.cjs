@@ -25,7 +25,7 @@ test('the forced coast planner inserts mandatory real shoreline road waypoints',
  };
  const plan=await coast.plan([start,goal],mock);
  assert.equal(queries,2);
- assert.equal(plan.anchors.length,3);
+ assert.equal(plan.anchors.length,2);
  assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
  assert.deepEqual(plan.source,'OpenStreetMap natural=coastline + highway');
 });
@@ -41,11 +41,11 @@ test('Hiroshima to Kasaoka can use bundled R185 corridor without live Overpass',
  assert.ok(!plan.anchorLabels.includes('竹原'));
  assert.ok(!plan.anchorLabels.includes('尾道'));
  assert.ok(!plan.anchorLabels.includes('松永'));
- assert.ok(plan.anchorLabels.includes('忠海'));
+ assert.ok(!plan.anchorLabels.includes('忠海'));
  assert.ok(!plan.anchorLabels.includes('須波'));
- assert.deepEqual(plan.anchorLabels,['熊野','安芸津','忠海']);
+ assert.deepEqual(plan.anchorLabels,['熊野','安芸津']);
  const reverse=await coast.plan([goal,start],async()=>{throw Error('Public OSM is down')});
- assert.deepEqual(reverse.anchorLabels,['忠海','安芸津','熊野']);
+ assert.deepEqual(reverse.anchorLabels,['安芸津','熊野']);
 });
 test('coastline road search refuses forbidden access and ferry/service ways',()=>{
  assert.equal(coast.eligible({highway:'secondary',motorcycle:'no'}),false);
@@ -70,9 +70,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-mode-spurs-v22')<html.indexOf('app.js?v=20261208-coast-mode-spurs-v22'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-mode-spurs-v22/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-mode-spurs-v22/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coast-tadanoumi-v23')<html.indexOf('app.js?v=20261208-coast-tadanoumi-v23'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-tadanoumi-v23/);
+ assert.match(sw,/coast-route.js\?v=20261208-coast-tadanoumi-v23/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
