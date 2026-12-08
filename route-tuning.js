@@ -48,7 +48,7 @@ function normalizePreferences(value){
 }
 function preferenceKey(value){
  const p=normalizePreferences(value);
- return 'base-options-v3:'+p.view+':'+p.ride+':'+(p.backroad?'1':'0')+':'+(p.coast?'1':'0')+':'+(p.ride==='cruise'?p.cruiseWidth:'standard');
+ return 'base-options-v4:'+p.view+':'+p.ride+':'+(p.backroad?'1':'0')+':'+(p.coast?'1':'0')+':'+(p.ride==='cruise'?p.cruiseWidth:'standard');
 }
 function tunePreferences(base,prefs,vehicle,mode=1){
  const p=normalizePreferences(prefs),kind=Number(vehicle),baseMode=Number(mode);
@@ -127,14 +127,16 @@ function tunePreferences(base,prefs,vehicle,mode=1){
   out=out.replace('    add traffic_route_bias ride_width_surface_bias',
    '    add traffic_route_bias\n        add ride_width_surface_bias additive_scenic_bias');
  }
- // Experimental waterfront PROXY: estimated_river_class does not identify
- // an actual coastline or guarantee sea views. Separate from road suitability.
+ // Stronger WATER-SIDE proxy, still not a measured coastline. The negative cost
+ // affects only edges with river/water proximity tags; road-access gates,
+ // unpaved/smoothness penalties and minimum costfactor remain untouched.
+ // Maritime detours require real shoreline geometry in a later feature.
  if(p.coast){
   const water=`assign additive_coastal_water_bias
-    switch estimated_river_class=6 -0.600
-        switch estimated_river_class=5 -0.450
-        switch estimated_river_class=4 -0.270
-        switch estimated_river_class=3 -0.120 0
+    switch estimated_river_class=6 -1.300
+        switch estimated_river_class=5 -0.950
+        switch estimated_river_class=4 -0.580
+        switch estimated_river_class=3 -0.260 0
 
 `;
   if(!out.includes('assign contextual_ride_bias\n'))throw Error('BRF水辺評価の組み込み先がありません');
@@ -278,10 +280,10 @@ function tuneFastTravelPreferences(base,prefs,vehicle){
  if(p.coast)bias.push({name:'fasttravel_water_hint_bias',src:
   'assign fasttravel_water_hint_bias =\n'+
   '  switch estimated_river_class=6 0\n'+
-  '  switch estimated_river_class=5 0.035\n'+
-  '  switch estimated_river_class=4 0.105\n'+
-  '  switch estimated_river_class=3 0.175\n'+
-  '  0.260\n\n'});
+  '  switch estimated_river_class=5 0.070\n'+
+  '  switch estimated_river_class=4 0.180\n'+
+  '  switch estimated_river_class=3 0.300\n'+
+  '  0.450\n\n'});
  if(p.view==='scenic')bias.push({name:'fasttravel_green_hint_bias',src:
   'assign fasttravel_green_hint_bias =\n'+
   '  switch estimated_forest_class=6 0\n'+
