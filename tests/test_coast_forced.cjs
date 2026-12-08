@@ -73,9 +73,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-outage-choice-v33')<html.indexOf('app.js?v=20261208-coast-outage-choice-v33'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-outage-choice-v33/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-outage-choice-v33/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coastal-corridor-v34')<html.indexOf('app.js?v=20261208-coastal-corridor-v34'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coastal-corridor-v34/);
+ assert.match(sw,/coast-route.js\?v=20261208-coastal-corridor-v34/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
@@ -210,18 +210,24 @@ test('manual coastal waypoints bypass all unavailable Overpass endpoints without
  assert.match(app,/if\(coastPlan&&!coastPlan\.manual&&/);
 });
 
-test('failed automatic coastline lookup offers an explicit ordinary route instead of silently replacing the coast',()=>{
+test('offline coastal corridor scores GPX roads without public Overpass',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const coastal=require('../coast-corridor.js');
+ const data=JSON.parse(fs.readFileSync(path.join(__dirname,'..','data','japan_coast_reference.json'),'utf8'));
+ const track=[[34.39,132.45],[34.2,132.22],[34.13,132.18],[34.05,132.15],[33.97,132.11],[33.92,132.07]];
+ const score=coastal.scoreTrack(track,data);
+ assert.ok(score.coastalKm>20);
+ assert.equal(score.classification,'coastal-corridor');
+ assert.equal(coastal.preferAlternate(score,score),false);
+});
+test('automatic coast routing begins with BRouter and never invokes Overpass',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
- const a=app.indexOf('   else if(p.coast){'),b=app.indexOf('   else await calculatePublicRoute(points,version);',a);
- assert.ok(a>=0&&b>a);
- const coastBranch=app.slice(a,b);
- assert.match(coastBranch,/BNaviCoastRoute\.plan\(points,fetch/);
- assert.match(coastBranch,/window\.confirm\(/);
- assert.match(coastBranch,/coastPlan=\{points:points\.map\(p=>p\.slice\(\)\),anchors:\[\]/);
- assert.match(coastBranch,/manual:true,fallback:true/);
- assert.match(coastBranch,/if\(!accepted\)/);
- assert.match(coastBranch,/calculatePublicRoute\(coastPlan\.points,version,coastPlan\)/);
- assert.match(app,/海岸線未照合・通常道路ルート（代替）/);
- assert.match(app,/海沿いONの自動経由は失敗/);
+ const start=app.indexOf('   else if(p.coast){'),end=app.indexOf('   else await calculatePublicRoute(points,version);',start);
+ const part=app.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(part,/const baseline=await BNaviPublicBrouter\.query\(points/);
+ assert.match(part,/BNaviCoastCorridor\.scoreTrack\(baseline\.track\.points,coastData\)/);
+ assert.doesNotMatch(part,/BNaviCoastRoute\.plan\(|window\.confirm\(/);
+ assert.match(part,/await calculatePublicRoute\(selectedPoints,version,coastPlan,selected\)/);
 });
