@@ -239,25 +239,49 @@
   // Extremely short source traces are not enough to prove continuity.
   return checked>=6&&mismatch/checked<=maxMismatchFraction;
  }
- const SERVERS=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];
+ // Public Overpass instances are best-effort. Prefer the actively documented
+ // Private.coffee endpoint; retain independent fallbacks for outages.
+ // A failed endpoint is cooled down briefly to avoid hammering a 502 server.
+ const SERVERS=[
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass-api.de/api/interpreter'
+ ];
+ const serverCooldown=new Map();
+ const COOLDOWN_MS=120000;
  async function retrieve(query,fetcher,stage){
-  let last='';
-  for(const endpoint of SERVERS){
+  const errors=[];
+  const now=Date.now();
+  const ready=SERVERS.filter(endpoint=>(serverCooldown.get(endpoint)||0)<=now);
+  // If every server recently failed, do not permanently lock out attempts.
+  const endpoints=ready.length?ready:[SERVERS.reduce((best,server)=>
+   (serverCooldown.get(server)||0)<(serverCooldown.get(best)||Infinity)?server:best,SERVERS[0])];
+  for(const endpoint of endpoints){
+   let failure='';
    try{
     const response=await fetcher(endpoint,{
      method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},
      body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(21000),
      cache:'no-store',credentials:'omit'
     });
-    if(!response.ok){last='HTTP '+response.status;continue;}
-    const json=await response.json();
-    if(!Array.isArray(json?.elements)||json.remark){last='OSMの検索制限';continue;}
-    return json;
+    if(!response.ok){
+     failure='HTTP '+response.status;
+     // Server errors, rate limiting and transient network failure merit a cooldown.
+     if(response.status>=500||response.status===429)serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
+    }else{
+     const json=await response.json();
+     if(Array.isArray(json?.elements)&&!json.remark)return json;
+     failure='OSMの検索制限または応答形式エラー';
+     serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
+    }
    }catch(error){
-    last=error?.name==='TimeoutError'||/timed out|abort/i.test(String(error?.message||error))?'応答時間切れ':String(error?.message||error);
+    failure=error?.name==='TimeoutError'||/timed out|abort/i.test(String(error?.message||error))?'応答時間切れ':String(error?.message||error);
+    serverCooldown.set(endpoint,Date.now()+COOLDOWN_MS);
    }
+   errors.push(new URL(endpoint).hostname+': '+failure);
   }
-  throw Error('海沿い経由：'+stage+'の取得に失敗（'+last+'）。公共OSMサーバーが混雑している可能性があるよ。');
+  throw Error('海沿い経由：'+stage+'の取得に失敗（'+errors.join(' / ')+
+   '）。公共OSM取得先が利用できません。時間をおいて再計算してね。');
  }
  async function queryOne(a,b,fetcher,onProgress=()=>{}){
   const key=a.map(round).join(',')+'|'+b.map(round).join(',');
