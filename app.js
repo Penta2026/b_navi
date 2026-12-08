@@ -582,8 +582,8 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
      const coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{if(version===routePlanVersion)setMessage(message);});
      if(version!==routePlanVersion)return;
      const accepted=window.confirm('🌊 海沿い経由：OSMの海岸線に近い道路から'+coastPlan.anchors.length+
-      'か所を検出したよ。\\n\\nこれらを必須経由地点としてルート計算する？' +
-      '\\n遠回りになる可能性があります。海が見えるか・走行可能かは未保証です。');
+      'か所を検出したよ。\n\nこれらを必須経由地点としてルート計算する？' +
+      '\n遠回りになる可能性があります。海が見えるか・走行可能かは未保証です。');
      if(version!==routePlanVersion)return;
      if(!accepted){setMessage('海沿い経由を取りやめたよ。通常ルートなら海沿いオプションをOFFにして再検索してね。');return;}
      await calculatePublicRoute(coastPlan.points,version,coastPlan);
