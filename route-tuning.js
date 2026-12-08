@@ -126,36 +126,18 @@ function tunePreferences(base,prefs,vehicle,mode=1){
         switch estimated_river_class=3 -0.060 0
 
 `;
+  // Scenic forests remain available; when coast is ON, rivers must not masquerade as the sea.
+  const scenicForRouting=p.coast?scenic.replace(/switch estimated_river_class=([3-6]) -[0-9.]+/g,'switch estimated_river_class=$1 0'):scenic;
   // Template literal avoids any implicit changes to the original town/forest/river tags.
   if(!out.includes('assign contextual_ride_bias\n')||!out.includes('    add traffic_route_bias ride_width_surface_bias'))throw Error('BRF景観評価を変更できません');
-  out=out.replace('assign contextual_ride_bias\n',scenic+'assign contextual_ride_bias\n');
+  out=out.replace('assign contextual_ride_bias\n',scenicForRouting+'assign contextual_ride_bias\n');
   out=out.replace('    add traffic_route_bias ride_width_surface_bias',
    '    add traffic_route_bias\n        add ride_width_surface_bias additive_scenic_bias');
  }
- // Stronger WATER-SIDE proxy, still not a measured coastline. The negative cost
- // affects only edges with river/water proximity tags; road-access gates,
- // unpaved/smoothness penalties and minimum costfactor remain untouched.
- // Maritime detours require real shoreline geometry in a later feature.
- if(p.coast){
-  const water=`assign additive_coastal_water_bias
-    switch estimated_river_class=6 -1.300
-        switch estimated_river_class=5 -0.950
-        switch estimated_river_class=4 -0.580
-        switch estimated_river_class=3 -0.260 0
-
-`;
-  if(!out.includes('assign contextual_ride_bias\n'))throw Error('BRF水辺評価の組み込み先がありません');
-  out=out.replace('assign contextual_ride_bias\n',water+'assign contextual_ride_bias\n');
-  if(p.view==='scenic'){
-   if(!out.includes('        add ride_width_surface_bias additive_scenic_bias'))throw Error('景観と水辺の評価を組み合わせられません');
-   out=out.replace('        add ride_width_surface_bias additive_scenic_bias',
-    '        add ride_width_surface_bias\n            add additive_scenic_bias additive_coastal_water_bias');
-  }else{
-   if(!out.includes('    add traffic_route_bias ride_width_surface_bias'))throw Error('水辺の評価を組み合わせられません');
-   out=out.replace('    add traffic_route_bias ride_width_surface_bias',
-    '    add traffic_route_bias\n        add ride_width_surface_bias additive_coastal_water_bias');
-  }
- }
+ // Coast routes are enforced using real coastline/road waypoints by
+ // BNaviCoastRoute. Do NOT reward estimated_river_class as an ocean proxy:
+ // it favors inland rivers/creeks and can create long residential doglegs.
+ // Base road suitability, restrictions and selected scenic preference remain.
  if(!out.includes('    max 1.01'))throw Error('BRFコスト下限を維持できません');
  return out;
 }
