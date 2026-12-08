@@ -1,0 +1,58 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const coast=require('../coast-route.js');
+function fixture(){
+ const start=[34.395,132.45],goal=[34.49,133.51],elements=[];
+ for(const [i,t] of [.25,.5,.75].entries()){
+  const lat=start[0]+(goal[0]-start[0])*t-.1,lon=start[1]+(goal[1]-start[1])*t;
+  elements.push({type:'way',id:100+i,tags:{natural:'coastline'},
+   geometry:[{lat,lon:lon-.02},{lat,lon},{lat,lon:lon+.02}]});
+  elements.push({type:'way',id:200+i,tags:{highway:'secondary'},
+   geometry:[{lat:lat+.002,lon:lon-.01},{lat:lat+.002,lon},{lat:lat+.002,lon:lon+.01}]});
+ }
+ return {start,goal,elements};
+}
+test('the forced coast planner inserts mandatory real shoreline road waypoints',async()=>{
+ const {start,goal,elements}=fixture();let queries=0;
+ const mock=async(url,options)=>{
+  queries++;
+  assert.match(url,/overpass.*interpreter/);
+  assert.match(options.body.toString(),/natural/);
+  return {ok:true,json:async()=>({elements})};
+ };
+ const plan=await coast.plan([start,goal],mock);
+ assert.equal(queries,1);
+ assert.equal(plan.anchors.length,3);
+ assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
+ assert.deepEqual(plan.source,'OpenStreetMap natural=coastline + highway');
+});
+test('coastline road search refuses forbidden access and ferry/service ways',()=>{
+ assert.equal(coast.eligible({highway:'secondary',motorcycle:'no'}),false);
+ assert.equal(coast.eligible({highway:'primary',motorroad:'yes'}),false);
+ assert.equal(coast.eligible({highway:'secondary',access:'private'}),false);
+ assert.equal(coast.eligible({highway:'service'}),false);
+ assert.equal(coast.eligible({highway:'secondary'}),true);
+});
+test('without actual coastline data no plausible sea route is invented',async()=>{
+ const {start,goal}=fixture();
+ await assert.rejects(coast.plan([start,goal],async()=>({ok:true,json:async()=>({elements:[]})})),/海岸線に近い走行道路/);
+});
+test('coastline query is based on actual OSM coastline, not a river hint',()=>{
+ const {start,goal}=fixture(),q=coast.requestQL(start,goal);
+ assert.match(q,/natural"="coastline/);
+ assert.match(q,/around\.coast:850/);
+ assert.doesNotMatch(q,/estimated_river_class/);
+});
+test('PWA coast mode is a script load before app, with a new cache revision',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const root=path.join(__dirname,'..');
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+ const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coast-force-v15')<html.indexOf('app.js?v=20261208-coast-force-v15'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-force-v15/);
+ assert.match(sw,/coast-route.js\?v=20261208-coast-force-v15/);
+ assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
+ assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
+});
