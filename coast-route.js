@@ -198,7 +198,7 @@
  // Check whether removing one automatic waypoint merely trims a local detour.
  // Compare sampled road-track geometry outside the anchor's local vicinity.
  // A substantial inland shortcut must NOT be accepted as a "spur fix".
- function preservesCoastalSpine(original,candidate,removedAnchor,{nearAnchorMeters=2400,maxShiftMeters=220,maxMismatchFraction=.08}={}){
+ function preservesCoastalSpine(original,candidate,removedAnchor,{nearAnchorMeters=600,maxShiftMeters=220,maxMismatchFraction=.08}={}){
   if(!Array.isArray(original)||!Array.isArray(candidate)||original.length<2||candidate.length<2)return false;
   if(!coordinates(removedAnchor))return false;
   const meters=(a,b)=>km(a,b)*1000;
