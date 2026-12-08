@@ -194,6 +194,51 @@
   }
   return result;
  }
+
+ // Check whether removing one automatic waypoint merely trims a local detour.
+ // Compare sampled road-track geometry outside the anchor's local vicinity.
+ // A substantial inland shortcut must NOT be accepted as a "spur fix".
+ function preservesCoastalSpine(original,candidate,removedAnchor,{nearAnchorMeters=2400,maxShiftMeters=220,maxMismatchFraction=.08}={}){
+  if(!Array.isArray(original)||!Array.isArray(candidate)||original.length<2||candidate.length<2)return false;
+  if(!coordinates(removedAnchor))return false;
+  const meters=(a,b)=>km(a,b)*1000;
+  if(meters(original[0],candidate[0])>150||meters(original.at(-1),candidate.at(-1))>150)return false;
+  const grid=new Map(),size=.004;
+  for(const p of candidate){
+   if(!Array.isArray(p)||!p.every(Number.isFinite))return false;
+   const x=Math.floor(p[0]/size),y=Math.floor(p[1]/size),key=x+','+y;
+   if(!grid.has(key))grid.set(key,[]);
+   grid.get(key).push(p);
+  }
+  // Use polyline segments, rather than mere vertices, to avoid penalizing
+  // differences in GPX point density on an otherwise identical road.
+  function distanceToCandidate(p){
+   let nearest=Infinity;
+   const latScale=111200,lonScale=111200*Math.cos(p[0]*rad);
+   for(let i=1;i<candidate.length;i++){
+    const a=candidate[i-1],b=candidate[i];
+    // Bounding check before projecting onto a line segment.
+    if(Math.abs(a[0]-p[0])>.007&&Math.abs(b[0]-p[0])>.007)continue;
+    if(Math.abs(a[1]-p[1])>.009&&Math.abs(b[1]-p[1])>.009)continue;
+    const ax=(a[1]-p[1])*lonScale,ay=(a[0]-p[0])*latScale;
+    const bx=(b[1]-p[1])*lonScale,by=(b[0]-p[0])*latScale;
+    const dx=bx-ax,dy=by-ay,t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));
+    nearest=Math.min(nearest,Math.hypot(ax+t*dx,ay+t*dy));
+    if(nearest<maxShiftMeters)break;
+   }
+   return nearest;
+  }
+  let checked=0,mismatch=0;
+  const stride=Math.max(1,Math.floor((original.length-1)/90));
+  for(let i=0;i<original.length;i+=stride){
+   const p=original[i];
+   if(meters(p,removedAnchor)<=nearAnchorMeters)continue;
+   checked++;
+   if(distanceToCandidate(p)>maxShiftMeters)mismatch++;
+  }
+  // Extremely short source traces are not enough to prove continuity.
+  return checked>=6&&mismatch/checked<=maxMismatchFraction;
+ }
  const SERVERS=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];
  async function retrieve(query,fetcher,stage){
   let last='';
@@ -301,5 +346,5 @@
   if(result.length>52)throw Error('自動経由地が多すぎます');
   return {points:result,anchors:added,source:'OpenStreetMap natural=coastline + highway',directKm:km(points[0],points.at(-1))};
  }
- return Object.freeze({plan,bundledPlan,bundledCorridor,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,spurWaypointIndices,km,eligible});
+ return Object.freeze({plan,bundledPlan,bundledCorridor,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,spurWaypointIndices,preservesCoastalSpine,km,eligible});
 });
