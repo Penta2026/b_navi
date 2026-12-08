@@ -29,7 +29,8 @@ test('the waterfront preference only adds an honest water-class proxy, not fabri
  assert.match(forestWater,/add additive_scenic_bias additive_coastal_water_bias/);
  assert.match(forestWater,/assign additive_scenic_bias\n/);
  assert.equal(immutable(normal),immutable(nearWater));
- assert.match(nearWater,/switch highway=traffic_signals 850\.000/);
+ assert.match(nearWater,/switch highway=traffic_signals 180\.000/);
+ assert.match(normal,/switch highway=traffic_signals 850\.000/);
  assert.match(nearWater,/switch access=no\|private 10000/);
  assert.match(nearWater,/switch motorcycle=no\|private 10000/);
  assert.match(nearWater,/switch toll=yes 10000/);
@@ -42,7 +43,7 @@ test('all vehicle classes and basic modes preserve routing legal gates with wate
   assert.equal(immutable(both),immutable(base));
   assert.match(both,/assign additive_coastal_water_bias/);
   assert.match(both,/assign additive_scenic_bias/);
-  assert.ok(both.includes('switch highway=traffic_signals 850.000'));
+  assert.ok(both.includes('switch highway=traffic_signals '+(m===0?'120':'180')+'.000'));
   assert.match(both,/switch highway=footway\|pedestrian\|steps\|bridleway\|construction\|proposed\|abandoned 10000|switch highway=footway\|pedestrian\|cycleway\|steps\|path\|bridleway\|construction\|proposed\|abandoned 10000/);
   assert.doesNotMatch(plain,/additive_coastal_water_bias/);
  }
@@ -82,4 +83,20 @@ test('BRouter receives two different complete profiles for coastline proxy ON/OF
  assert.equal(uploads,2);
  assert.doesNotMatch(bodies[0],/additive_coastal_water_bias/);
  assert.match(bodies[1],/additive_coastal_water_bias/);
+});
+
+test('coast on beginner reduces heavy signal avoidance across all vehicle classes',()=>{
+ for(let v=0;v<3;v++){
+  const base=read('profiles/bn_'+vehicles[v]+'_beginner.brf');
+  for(const view of ['normal','distance','scenic']){
+   for(const ride of ['normal','efficient']){
+    const coast=tune.tuneProfile(base,{preferences:{view,ride,coast:true}},v,0);
+    const inland=tune.tuneProfile(base,{preferences:{view,ride,coast:false}},v,0);
+    assert.match(coast,/switch highway=traffic_signals 120\.000/);
+    assert.match(inland,/switch highway=traffic_signals 850\.000/);
+    assert.match(coast,/switch motorcycle=no\|private 10000/);
+    assert.match(coast,/switch motorroad=yes 10000/);
+   }
+  }
+ }
 });
