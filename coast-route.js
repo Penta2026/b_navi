@@ -308,7 +308,11 @@
   // 安浦 and 須波 reference points are near stations, not confirmed coastal road
   // centre-lines. Screenshots showed out-and-back detours at those locations.
   // Keep only broader corridor gates until road-centre coordinates are verified.
-  const COASTAL_GATES=new Set(['熊野','安芸津','忠海']);
+  // 忠海's former town/station representative coordinate is not verified
+  // to lie on the R185 coastal carriageway. User route screenshots show a
+  // northbound detour near that point across several riding styles.
+  // Do not enforce an unverified station-like anchor as a coastal waypoint.
+  const COASTAL_GATES=new Set(['熊野','安芸津']);
   const picked=indices.map(z=>z.x).filter(x=>COASTAL_GATES.has(x.name))
    // Avoid a compulsory spur to an anchor immediately beside an endpoint.
    .filter(x=>km(x.point,west)>3&&km(x.point,eastEnd)>3);
