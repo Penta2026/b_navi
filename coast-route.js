@@ -153,6 +153,47 @@
    .filter(p=>km(p,a)>3&&km(p,b)>3)
    .filter((p,i,array)=>array.findIndex(q=>km(p,q)<4)===i);
  }
+
+ // Find automatic waypoints lying at the tip of a return-to-the-same-road spur.
+ // Never cut geometry from a BRouter track: a flagged waypoint must be REMOVED
+ // and the whole route recalculated by BRouter to keep legal road continuity.
+ function spurWaypointIndices(track,points,{maxDetourMeters=4000}={}){
+  if(!Array.isArray(track)||track.length<4||!Array.isArray(points)||points.length<3)return [];
+  const meters=(a,b)=>km(a,b)*1000;
+  const cumulative=[0];
+  for(let i=1;i<track.length;i++)cumulative.push(cumulative[i-1]+meters(track[i-1],track[i]));
+  const result=[];
+  for(let waypoint=1;waypoint<points.length-1;waypoint++){
+   const target=points[waypoint];
+   let peak=-1,nearest=Infinity;
+   for(let i=1;i<track.length-1;i++){
+    const distance=meters(track[i],target);
+    if(distance<nearest){nearest=distance;peak=i;}
+   }
+   if(peak<0||nearest>180)continue;
+   let found=false;
+   // Check for a real outward-and-return excursion around the anchor.
+   // Reject tiny GPS wiggles and unrelated full loops with no shared junction.
+   for(let j=peak-1;j>=0&&!found;j--){
+    const out=cumulative[peak]-cumulative[j];
+    if(out>maxDetourMeters)break;
+    if(out<90||meters(track[j],track[peak])<70)continue;
+    for(let k=peak+1;k<track.length;k++){
+     const back=cumulative[k]-cumulative[peak];
+     if(back>maxDetourMeters)break;
+     if(back<90)continue;
+     if(meters(track[j],track[k])>35)continue;
+     // The waypoint is in a spur away from an almost identical entry/exit.
+     // Requiring both legs to extend toward the anchor avoids detecting
+     // incidental nearby parallel streets or map trace jitter.
+     if(meters(track[peak],track[k])<70)continue;
+     found=true;break;
+    }
+   }
+   if(found)result.push(waypoint);
+  }
+  return result;
+ }
  const SERVERS=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];
  async function retrieve(query,fetcher,stage){
   let last='';
@@ -260,5 +301,5 @@
   if(result.length>52)throw Error('自動経由地が多すぎます');
   return {points:result,anchors:added,source:'OpenStreetMap natural=coastline + highway',directKm:km(points[0],points.at(-1))};
  }
- return Object.freeze({plan,bundledPlan,bundledCorridor,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,km,eligible});
+ return Object.freeze({plan,bundledPlan,bundledCorridor,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,spurWaypointIndices,km,eligible});
 });
