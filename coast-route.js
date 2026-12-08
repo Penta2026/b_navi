@@ -183,8 +183,56 @@
   if(cache.size>20)cache.delete(cache.keys().next().value);
   return anchors;
  }
+ // Bundled coastal corridor references prevent public Overpass outages from
+ // disabling an entire regional touring option. These are station/town
+ // reference coordinates near R185, NOT surveyed centerlines/road entrances.
+ // BRouter must snap each waypoint to a legally routed road.
+ const SAZANAMI=Object.freeze([
+  {name:'熊野',point:[34.335840,132.584733]},
+  {name:'安浦',point:[34.283927,132.744450]},
+  {name:'安芸津',point:[34.318008,132.818243]},
+  {name:'竹原',point:[34.339420,132.911003]},
+  {name:'忠海',point:[34.336663,132.991243]},
+  {name:'須波',point:[34.370167,133.083793]},
+  {name:'尾道',point:[34.404838,133.193008]},
+  {name:'松永',point:[34.450965,133.258920]}
+ ]);
+ function inCorridor(p){
+  return p[0]>=34.23&&p[0]<=34.75&&p[1]>=132.20&&p[1]<=133.95;
+ }
+ function bundledCorridor(a,b){
+  if(!inCorridor(a)||!inCorridor(b))return null;
+  const east=b[1]>a[1],west=east?a:b,eastEnd=east?b:a;
+  // A genuine west->east or east->west coast-bound journey in the
+  // Hiroshima/Onomichi/Fukuyama coastal belt, not arbitrary short trips.
+  if(eastEnd[1]-west[1]<.55||west[1]>.96+132||eastEnd[1]<133.13)return null;
+  const indices=SAZANAMI.map((x,i)=>({x,i})).filter(({x})=>
+   x.point[1]>west[1]+.065&&x.point[1]<eastEnd[1]-.065);
+  // At least two coastal references; no blanket sea-route claim otherwise.
+  if(indices.length<2)return null;
+  const picked=indices.map(z=>z.x).filter((x,i)=>{
+   // Reduce waypoint count without losing the R185 corridor character.
+   return ['熊野','安浦','安芸津','竹原','忠海','須波','尾道','松永'].includes(x.name);
+  });
+  return east?picked:picked.reverse();
+ }
+ function bundledPlan(points){
+  if(points.length!==2)return null;
+  const anchors=bundledCorridor(points[0],points[1]);
+  if(!anchors)return null;
+  return {
+   points:[points[0],...anchors.map(a=>a.point),points[1]],
+   anchors:anchors.map(a=>a.point),
+   anchorLabels:anchors.map(a=>a.name),
+   source:'Bundled R185 Sazanami corridor references (station/town vicinity)',
+   approximate:true,
+   directKm:km(points[0],points[1])
+  };
+ }
  async function plan(points,fetcher=fetch,onProgress=()=>{}){
   if(!Array.isArray(points)||points.length<2||points.some(p=>!coordinates(p)))throw Error('海沿い経由の出発地・目的地が不正です');
+  const local=bundledPlan(points);
+  if(local){onProgress('登録済みのR185さざなみ海道周辺の経由地点を照合中…');return local;}
   if(points.length>6)throw Error('海沿い経由の自動探索は経由地5件以下で試してね。');
   const result=[points[0]],added=[];
   for(let i=0;i<points.length-1;i++){
@@ -200,5 +248,5 @@
   if(result.length>52)throw Error('自動経由地が多すぎます');
   return {points:result,anchors:added,source:'OpenStreetMap natural=coastline + highway',directKm:km(points[0],points.at(-1))};
  }
- return Object.freeze({plan,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,km,eligible});
+ return Object.freeze({plan,bundledPlan,bundledCorridor,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,km,eligible});
 });
