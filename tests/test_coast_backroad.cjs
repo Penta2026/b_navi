@@ -18,22 +18,21 @@ test('the two independent switches are saved and normalized without forcing the 
  assert.notEqual(tune.key({preferences:{backroad:false,coast:true}},1),
                  tune.key({preferences:{backroad:true,coast:true}},1));
 });
-test('the waterfront preference only adds an honest water-class proxy, not fabricated sea/coastline data',()=>{
+test('coast relies on shoreline waypoints, never inland river attraction',()=>{
  const base=read('profiles/bn_125_general.brf');
  const normal=tune.tuneProfile(base,{preferences:{view:'distance',ride:'cruise',backroad:true,coast:false}},1,1);
- const nearWater=tune.tuneProfile(base,{preferences:{view:'distance',ride:'cruise',backroad:true,coast:true}},1,1);
- const forestWater=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true}},1,1);
- assert.doesNotMatch(normal,/additive_coastal_water_bias/);
- assert.match(nearWater,/assign additive_coastal_water_bias\n/);
- assert.match(nearWater,/switch estimated_river_class=6 -1\.300/);
- assert.match(forestWater,/add additive_scenic_bias additive_coastal_water_bias/);
- assert.match(forestWater,/assign additive_scenic_bias\n/);
- assert.equal(immutable(normal),immutable(nearWater));
- assert.match(nearWater,/switch highway=traffic_signals 180\.000/);
- assert.match(normal,/switch highway=traffic_signals 850\.000/);
- assert.match(nearWater,/switch access=no\|private 10000/);
- assert.match(nearWater,/switch motorcycle=no\|private 10000/);
- assert.match(nearWater,/switch toll=yes 10000/);
+ const coast=tune.tuneProfile(base,{preferences:{view:'distance',ride:'cruise',backroad:true,coast:true}},1,1);
+ const scenicCoast=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true}},1,1);
+ assert.doesNotMatch(coast,/additive_coastal_water_bias/);
+ assert.doesNotMatch(scenicCoast,/additive_coastal_water_bias/);
+ assert.doesNotMatch(scenicCoast,/switch estimated_river_class=[3-6] -/);
+ assert.match(scenicCoast,/assign additive_scenic_bias/);
+ assert.equal(immutable(normal),immutable(coast));
+ assert.match(normal,/switch highway=traffic_signals 850\\.000/);
+ assert.match(coast,/switch highway=traffic_signals 180\\.000/);
+ assert.match(coast,/switch access=no\\|private 10000/);
+ assert.match(coast,/switch motorcycle=no\\|private 10000/);
+ assert.match(coast,/switch toll=yes 10000/);
 });
 test('all vehicle classes and basic modes preserve routing legal gates with waterfront+backroad enabled',()=>{
  for(let v=0;v<3;v++)for(let m=0;m<3;m++){
@@ -41,7 +40,7 @@ test('all vehicle classes and basic modes preserve routing legal gates with wate
   const plain=tune.tuneProfile(base,{preferences:{view:'normal',ride:'normal',backroad:false,coast:false}},v,m);
   const both=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true}},v,m);
   assert.equal(immutable(both),immutable(base));
-  assert.match(both,/assign additive_coastal_water_bias/);
+  assert.doesNotMatch(both,/assign additive_coastal_water_bias/);
   assert.match(both,/assign additive_scenic_bias/);
   assert.ok(both.includes('switch highway=traffic_signals '+(m===0?'120':'180')+'.000'));
   assert.match(both,/switch highway=footway\|pedestrian\|steps\|bridleway\|construction\|proposed\|abandoned 10000|switch highway=footway\|pedestrian\|cycleway\|steps\|path\|bridleway\|construction\|proposed\|abandoned 10000/);
@@ -81,8 +80,9 @@ test('BRouter receives two different complete profiles for coastline proxy ON/OF
  await client.query(points,1,1,fetcher,null,b);
  await client.query(points,1,1,fetcher,null,a);
  assert.equal(uploads,2);
+ assert.notEqual(bodies[0],bodies[1]);
  assert.doesNotMatch(bodies[0],/additive_coastal_water_bias/);
- assert.match(bodies[1],/additive_coastal_water_bias/);
+ assert.doesNotMatch(bodies[1],/additive_coastal_water_bias/);
 });
 
 test('coast on beginner reduces heavy signal avoidance across all vehicle classes',()=>{
