@@ -27,7 +27,9 @@ const PREFERENCE_CHOICES=Object.freeze({
   ride:Object.freeze(['normal','cruise','efficient']),
   cruiseWidth:Object.freeze(['standard','two','onehalf','one'])
 });
-const SIGNAL_TRIAL_COST=850; // all three base modes, all vehicle classes (excluding fast travel)
+const SIGNAL_TRIAL_COST=850; // explicit signalUltra option only; never the default
+const SIGNAL_NORMAL_BEGINNER_COST=120;
+const SIGNAL_NORMAL_OTHER_COST=180;
 const BACKROAD_BIAS=Object.freeze({
   // Beginner: broad, clearly understandable backroads; avoid narrow lanes and extra turns.
   0:Object.freeze({trunk:1.00,primary:.60,secondary:.12,tertiary:-.03,unclassified:.12,residential:.70,lanes1:1.20,lanes15:.60,turn:30}),
@@ -43,19 +45,20 @@ function normalizePreferences(value){
   ride:PREFERENCE_CHOICES.ride.includes(raw.ride)?raw.ride:'normal',
   cruiseWidth:PREFERENCE_CHOICES.cruiseWidth.includes(raw.cruiseWidth)?raw.cruiseWidth:'standard',
   backroad:raw.backroad===true,
-  coast:raw.coast===true
+  coast:raw.coast===true,
+  signalUltra:raw.signalUltra===true
  };
 }
 function preferenceKey(value){
  const p=normalizePreferences(value);
- return 'base-options-v4:'+p.view+':'+p.ride+':'+(p.backroad?'1':'0')+':'+(p.coast?'1':'0')+':'+(p.ride==='cruise'?p.cruiseWidth:'standard');
+ return 'base-options-v5:'+p.view+':'+p.ride+':'+(p.backroad?'1':'0')+':'+(p.coast?'1':'0')+':'+(p.signalUltra?'ultra':'smart')+':'+(p.ride==='cruise'?p.cruiseWidth:'standard');
 }
 function tunePreferences(base,prefs,vehicle,mode=1){
  const p=normalizePreferences(prefs),kind=Number(vehicle),baseMode=Number(mode);
  if(![0,1,2].includes(kind))throw Error('車種の指定が不正です');
  if(![0,1,2].includes(baseMode))throw Error('基本モードの指定が不正です');
  let out='# B_Navi base-mode additive preferences: '+preferenceKey(p)+
-   ' / signal trial='+SIGNAL_TRIAL_COST+' / enjoyable detour target about +20%, not guaranteed\n'+base;
+   ' / signal preference='+(p.signalUltra?SIGNAL_TRIAL_COST:(baseMode===0?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST))+' / enjoyable detour target about +20%, not guaranteed\n'+base;
  const delta={trunk:0,primary:0,secondary:0,tertiary:0,unclassified:0,residential:0,lanes1:0,lanes15:0,turn:0};
  const apply=x=>{for(const [k,v] of Object.entries(x))delta[k]+=v;};
  if(p.backroad)apply(BACKROAD_BIAS[baseMode]);
@@ -105,13 +108,12 @@ function tunePreferences(base,prefs,vehicle,mode=1){
  if(nstart<0)throw Error('BRF信号評価が見つかりません');
  const head=out.slice(0,nstart);
  let nodes=out.slice(nstart);
- // Coast is an explicit touring corridor: avoiding each mapped traffic light
- // by an enormous penalty can produce large residential inland loops.
- // Keep signals legal; soften only the signal preference for coast routing.
- // Beginner should comfortably continue along a normal through-road.
- const coastSignalCost=p.coast?(baseMode===0?120:180):SIGNAL_TRIAL_COST;
+ // Smart routing is the default independent of coast. Excessive signal
+ // avoidance can cause massive inland detours. Ultra is an explicit choice.
+ const desiredSignalCost=p.signalUltra?SIGNAL_TRIAL_COST:
+    (baseMode===0?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST);
  nodes=replaceUnique(nodes,/^(\s*switch highway=traffic_signals\s+)([0-9]+(?:\.[0-9]+)?)(\s*)$/m,
-  'traffic_signals',n=>p.coast?coastSignalCost:Math.max(n,SIGNAL_TRIAL_COST));
+  'traffic_signals',()=>desiredSignalCost);
  out=head+nodes;
  if(p.view==='scenic'){
   const scenic=`assign additive_scenic_bias
