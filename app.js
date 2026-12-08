@@ -1493,8 +1493,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-bindAppUpdater();
-const BNAVI_RUNNING_VERSION='v35';
+const BNAVI_RUNNING_VERSION='v36';
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1518,7 +1517,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261208-runtime-refresh-v35');
+   url.searchParams.set('bnavi_build','20261208-preference-init-fix-v36');
    location.replace(url.href);
   }catch(error){
    updating=false;button.disabled=false;button.textContent='↻ 更新';
@@ -1536,4 +1535,5 @@ function bindAppUpdater(){
  }
 }
 
+bindAppUpdater();
 updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
