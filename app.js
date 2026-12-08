@@ -506,7 +506,7 @@ async function calculatePublicRoute(points,version,coastPlan=null){
  // Coast route is an explicit touring choice. Compare small automatic-via
  // detours for ALL tuning styles (distance, efficiency, scenic). Keep the
  // coastal spine and every user waypoint; never cut the returned GPX line.
- if(coastPlan&&typeof BNaviCoastRoute?.preservesCoastalSpine==='function'){
+ if(coastPlan&&!coastPlan.manual&&typeof BNaviCoastRoute?.preservesCoastalSpine==='function'){
   const length=track=>track.meters||track.points.slice(1).reduce((n,p,i)=>n+BNaviCoastRoute.km(track.points[i],p)*1000,0);
   // Limit extra public BRouter requests. Each accepted change is a new road
   // calculation, not a visual edit. Prefer retaining the working original.
@@ -556,7 +556,7 @@ async function calculatePublicRoute(points,version,coastPlan=null){
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。'+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
 }
 
