@@ -11,7 +11,6 @@
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
  'use strict';
- const ENDPOINT='https://overpass-api.de/api/interpreter';
  const cache=new Map();
  const rad=Math.PI/180;
  function km(a,b){
@@ -27,12 +26,49 @@
   const dlat=.225,dlon=.295/Math.max(.75,Math.cos(lat*rad));
   return [lat-dlat,lon-dlon,lat+dlat,lon+dlon].map(x=>x.toFixed(5)).join(',');
  }
+ // Two small bounded query stages replace expensive around.coast expansion.
  function requestQL(a,b){
-  // Keep this request small: only 3 coastline sampling windows and drivable classes.
   const stops=[.23,.50,.77].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
   const coast=stops.map(p=>'way["natural"="coastline"]('+bbox(p)+');').join('\n');
-  return '[out:json][timeout:22][maxsize:67108864];\n(' + coast +
-   ')->.coast;\nway(around.coast:850)["highway"~"^(primary|secondary|tertiary|unclassified)$"]->.roads;\n(.coast;.roads;);\nout geom;';
+  return '[out:json][timeout:17][maxsize:33554432];\n(' + coast +
+   ');\nout geom;';
+ }
+ function roadQL(coastPoints){
+  const windows=coastPoints.map(p=>
+   'way(around:1900,'+p[0].toFixed(5)+','+p[1].toFixed(5)+')["highway"~"^(primary|secondary|tertiary|unclassified)$"];');
+  return '[out:json][timeout:17][maxsize:33554432];\n('+windows.join('\n')+')'+';\nout geom;';
+ }
+ function sampleShore(shore,a,b){
+  const lonScale=111.2*Math.cos(((a[0]+b[0])/2)*rad);
+  const dx=(b[1]-a[1])*lonScale,dy=(b[0]-a[0])*111.2,den=dx*dx+dy*dy;
+  if(den<1)return [];
+  const candidates=[];
+  for(const way of shore){
+   if(way?.tags?.natural!=='coastline'||!Array.isArray(way.geometry))continue;
+   // OSM coastline is dense; stride the points to keep processing bounded.
+   const step=Math.max(1,Math.floor(way.geometry.length/400));
+   for(let i=0;i<way.geometry.length;i+=step){
+    const q=way.geometry[i];
+    if(!Number.isFinite(q.lat)||!Number.isFinite(q.lon))continue;
+    const x=(q.lon-a[1])*lonScale,y=(q.lat-a[0])*111.2;
+    const t=(x*dx+y*dy)/den;
+    if(t<.08||t>.93)continue;
+    const off=Math.abs(x*dy-y*dx)/Math.sqrt(den);
+    if(off>50)continue;
+    candidates.push({point:[round(q.lat),round(q.lon)],t,off});
+   }
+  }
+  const points=[];
+  for(const target of [.23,.50,.77]){
+   const near=candidates.filter(c=>Math.abs(c.t-target)<.18)
+    .sort((x,y)=>(Math.abs(x.t-target)*32+x.off*.7)-(Math.abs(y.t-target)*32+y.off*.7));
+   // Multiple samples along the same coast increase chances of finding a
+   // navigable road without querying enormous coastline buffers.
+   for(const pick of near.slice(0,50)){
+    if(points.every(p=>km(p,pick.point)>3)){points.push(pick.point);break;}
+   }
+  }
+  return points;
  }
  function gridKey(lat,lon){return Math.floor(lat/.025)+','+Math.floor(lon/.025)}
  function nearestCoastIndex(elements){
@@ -112,19 +148,37 @@
   if(anchors.length<2||km(anchors[0].point,anchors.at(-1).point)<14)return [];
   return anchors.map(x=>x.point);
  }
- async function queryOne(a,b,fetcher){
+ const SERVERS=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];
+ async function retrieve(query,fetcher,stage){
+  let last='';
+  for(const endpoint of SERVERS){
+   try{
+    const response=await fetcher(endpoint,{
+     method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},
+     body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(21000),
+     cache:'no-store',credentials:'omit'
+    });
+    if(!response.ok){last='HTTP '+response.status;continue;}
+    const json=await response.json();
+    if(!Array.isArray(json?.elements)||json.remark){last='OSMの検索制限';continue;}
+    return json;
+   }catch(error){
+    last=error?.name==='TimeoutError'||/timed out|abort/i.test(String(error?.message||error))?'応答時間切れ':String(error?.message||error);
+   }
+  }
+  throw Error('海沿い経由：'+stage+'の取得に失敗（'+last+'）。公共OSMサーバーが混雑している可能性があるよ。');
+ }
+ async function queryOne(a,b,fetcher,onProgress=()=>{}){
   const key=a.map(round).join(',')+'|'+b.map(round).join(',');
   if(cache.has(key))return cache.get(key);
-  const q=requestQL(a,b);
-  const response=await fetcher(ENDPOINT,{
-   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},
-   body:new URLSearchParams({data:q}),signal:AbortSignal.timeout(29000),
-   cache:'no-store',credentials:'omit'
-  });
-  if(!response.ok)throw Error('海岸線データを取得できません（OSM HTTP '+response.status+'）。通信状況を確認するか、時間をおいて再検索してね。');
-  const json=await response.json();
-  if(json?.remark||!Array.isArray(json?.elements))throw Error('海岸線データの取得が不完全でした。海沿い経由を確定できないよ。');
-  const anchors=anchorsFromCandidates(candidatesFromOSM(json,a,b),a,b);
+  const coast=await retrieve(requestQL(a,b),fetcher,'海岸線');
+  const shorePoints=sampleShore(coast.elements,a,b);
+  if(shorePoints.length<2)return [];
+  onProgress('海岸近くの一般道路を照合中…');
+  const roads=await retrieve(roadQL(shorePoints),fetcher,'海岸道路');
+  const anchors=anchorsFromCandidates(candidatesFromOSM({
+   elements:[...coast.elements,...roads.elements]
+  },a,b),a,b);
   cache.set(key,anchors);
   if(cache.size>20)cache.delete(cache.keys().next().value);
   return anchors;
@@ -138,7 +192,7 @@
    if(length>260)throw Error('1区間が260kmを超えます。海沿いの経由地点を追加して区切ってね。');
    if(length<20){result.push(b);continue;}
    onProgress('区間 '+(i+1)+'/'+(points.length-1)+'：OSMの実際の海岸線と沿岸道路を照合中…');
-   const via=await queryOne(a,b,fetcher);
+   const via=await queryOne(a,b,fetcher,onProgress);
    for(const p of via){result.push(p);added.push(p)}
    result.push(b);
   }
@@ -146,5 +200,5 @@
   if(result.length>52)throw Error('自動経由地が多すぎます');
   return {points:result,anchors:added,source:'OpenStreetMap natural=coastline + highway',directKm:km(points[0],points.at(-1))};
  }
- return Object.freeze({plan,requestQL,candidatesFromOSM,anchorsFromCandidates,km,eligible});
+ return Object.freeze({plan,requestQL,roadQL,sampleShore,candidatesFromOSM,anchorsFromCandidates,km,eligible});
 });
