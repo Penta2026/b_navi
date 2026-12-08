@@ -64,6 +64,7 @@ function updateCustomRouteUI(){
  $('route-backroad').checked=p.backroad;
  $('route-coast').checked=p.coast;
  $('route-signal-ultra').checked=p.signalUltra;
+ $('route-signal-ultra').disabled=selectedBaseMode()===3; // fast-travel uses a separate kinematic signal model
  $('route-biwako-bridge').checked=biwakoBridgeSelected;
  if(document.getElementById('route-preference-toggle'))updateRoutePreferenceCollapseUI();
 }
@@ -74,7 +75,7 @@ function preferenceSummary(){
  if(p.ride==='cruise'&&p.cruiseWidth!=='standard')parts.push(CRUISE_WIDTH_NAMES[p.cruiseWidth]);
  if(p.backroad)parts.push('裏道優先');
  if(p.coast)parts.push('海沿い経由（実海岸線・試験）');
- if(p.signalUltra)parts.push('信号超回避');
+ if(p.signalUltra&&selectedBaseMode()!==3)parts.push('信号超回避');
  if(biwakoBridgeSelected)parts.push('琵琶湖大橋を経由');
  return parts.length?parts.join(' ＋ '):'追加オプションなし';
 }
@@ -83,7 +84,7 @@ function updatePolicy(){
  const mode=selectedBaseMode();
  el.textContent=customEnabled?ROUTE_POLICIES[1]+' 保存済みの詳細設定を適用中。'
   :ROUTE_POLICIES[mode]+(mode>2
-   ?' 高速・有料優先のまま好みをソフト評価：'+preferenceSummary()+'。海沿い経由ON時はOSM海岸線近くの道路を必須経由にします。海の眺望・道路状況や高速を降りる地点は保証できません。'
+   ?' 高速・有料優先のまま好みをソフト評価（信号超回避はこのモードで対象外）：'+preferenceSummary()+'。海沿い経由ON時はOSM海岸線近くの道路を必須経由にします。海の眺望・道路状況や高速を降りる地点は保証できません。'
    :' 通常は道路の自然な流れを優先。信号超回避ON時だけ強い信号回避を適用。＋ '+preferenceSummary()+'。快走できる地域道なら距離約20％増も検討する試験方針（上限・時間短縮の保証なし）。公開BRouter向け。');
 }
 function updateModes(){
