@@ -281,7 +281,12 @@
  const SAZANAMI=Object.freeze([
   {name:'熊野',point:[34.335840,132.584733]},
   {name:'安浦',point:[34.283927,132.744450]},
-  {name:'安芸津',point:[34.318008,132.818243]},
+  // Verified from the user-supplied BRouter GPX: the old station reference
+  // [34.318008,132.818243] lies at the tip of a 1.8 km out-and-back branch
+  // (track indices ~1089..1160). This is on the EASTBOUND through-road
+  // immediately after the junction (GPX track point 1164), not the station.
+  // This is a GPX-supported ROAD point, not a verified sea-view location.
+  {name:'安芸津沿岸道路',point:[34.317131,132.814118]},
   {name:'竹原',point:[34.339420,132.911003]},
   {name:'忠海',point:[34.336663,132.991243]},
   {name:'須波',point:[34.370167,133.083793]},
@@ -312,7 +317,7 @@
   // to lie on the R185 coastal carriageway. User route screenshots show a
   // northbound detour near that point across several riding styles.
   // Do not enforce an unverified station-like anchor as a coastal waypoint.
-  const COASTAL_GATES=new Set(['熊野','安芸津']);
+  const COASTAL_GATES=new Set(['熊野','安芸津沿岸道路']);
   const picked=indices.map(z=>z.x).filter(x=>COASTAL_GATES.has(x.name))
    // Avoid a compulsory spur to an anchor immediately beside an endpoint.
    .filter(x=>km(x.point,west)>3&&km(x.point,eastEnd)>3);
