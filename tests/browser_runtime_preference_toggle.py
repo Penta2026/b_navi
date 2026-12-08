@@ -34,7 +34,7 @@ with sync_playwright() as playwright:
   }""")
   for script in scripts:
    page.add_script_tag(content=(ROOT/script.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v36',('runtime version did not initialize',width,errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v37',('runtime version did not initialize',width,errors)
   toggle=page.locator('#route-preference-toggle')
   panel=page.locator('#route-preference-body')
   assert toggle.get_attribute('aria-expanded')=='false',(width,errors)
@@ -50,7 +50,47 @@ with sync_playwright() as playwright:
   assert panel.is_hidden()
   toggle.click()
   assert panel.is_visible() and coast.is_checked()
+  # Full route clear must reset preferences even before any destination is set.
+  page.locator('#vehicle').select_option('2')
+  page.locator('#mode').select_option('1')
+  page.locator('input[name="route-view"][value="distance"]').check()
+  page.locator('input[name="route-ride"][value="cruise"]').check()
+  page.locator('#cruise-width-select').select_option('onehalf')
+  page.locator('#route-backroad').check()
+  page.locator('#route-signal-ultra').check()
+  assert page.locator('#route-coast').is_checked()
+  prior=page.evaluate("currentPreferences()")
+  assert prior['coast'] and prior['signalUltra'] and prior['backroad'] and prior['view']=='distance',prior
+  page.locator('#clear-route-plan').click()
+  dialog=page.locator('#route-clear-confirm-dialog')
+  assert dialog.evaluate('(node)=>node.open'),('clear confirmation missing',width,errors)
+  assert '追加オプション' in dialog.inner_text()
+  page.locator('#route-clear-dialog-cancel').click()
+  assert page.evaluate('currentPreferences()')==prior,('cancel mutated options',width,errors)
+  page.locator('#clear-route-plan').click()
+  page.locator('#route-clear-dialog-confirm').click()
+  page.wait_for_function("""() => {
+    const value=JSON.parse(localStorage.getItem('bnavi.pc.v1')||'null');
+    return !!value && value.routePreferences && !value.routePreferences.coast
+      && !value.routePreferences.signalUltra && !value.routePreferences.backroad
+      && value.routePreferences.view==='normal' && value.routePreferences.ride==='normal';
+  }""")
+  value=page.evaluate('currentPreferences()')
+  assert value=={'view':'normal','ride':'normal','cruiseWidth':'standard',
+                'backroad':False,'coast':False,'signalUltra':False},value
+  assert page.locator('#vehicle').input_value()=='2'
+  assert page.locator('#mode').input_value()=='1'
+  assert page.locator('#route-preference-body').is_hidden()
+  assert '追加オプションなし' in page.locator('#route-preference-collapsed-summary').inner_text()
+  toggle.click()
+  assert page.locator('#route-preference-body').is_visible()
+  assert not page.locator('#route-coast').is_checked()
+  assert not page.locator('#route-backroad').is_checked()
+  assert not page.locator('#route-signal-ultra').is_checked()
+  assert page.locator('input[name="route-view"][value="normal"]').is_checked()
+  assert page.locator('input[name="route-ride"][value="normal"]').is_checked()
+  assert page.locator('#cruise-width-select').input_value()=='standard'
   assert not errors,('JavaScript errors',width,errors)
-  print('PASS v36 app initialized and preference panel opened/closed/restored:',width)
+  print('PASS v37 preference toggle and confirmed full-clear reset:',width)
   page.close()
  browser.close()
