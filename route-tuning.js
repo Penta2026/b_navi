@@ -105,8 +105,13 @@ function tunePreferences(base,prefs,vehicle,mode=1){
  if(nstart<0)throw Error('BRF信号評価が見つかりません');
  const head=out.slice(0,nstart);
  let nodes=out.slice(nstart);
+ // Coast is an explicit touring corridor: avoiding each mapped traffic light
+ // by an enormous penalty can produce large residential inland loops.
+ // Keep signals legal; soften only the signal preference for coast routing.
+ // Beginner should comfortably continue along a normal through-road.
+ const coastSignalCost=p.coast?(baseMode===0?120:180):SIGNAL_TRIAL_COST;
  nodes=replaceUnique(nodes,/^(\s*switch highway=traffic_signals\s+)([0-9]+(?:\.[0-9]+)?)(\s*)$/m,
-  'traffic_signals',n=>Math.max(n,SIGNAL_TRIAL_COST));
+  'traffic_signals',n=>p.coast?coastSignalCost:Math.max(n,SIGNAL_TRIAL_COST));
  out=head+nodes;
  if(p.view==='scenic'){
   const scenic=`assign additive_scenic_bias
