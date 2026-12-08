@@ -209,3 +209,19 @@ test('manual coastal waypoints bypass all unavailable Overpass endpoints without
  const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','app.js'),'utf8');
  assert.match(app,/if\(coastPlan&&!coastPlan\.manual&&/);
 });
+
+test('failed automatic coastline lookup offers an explicit ordinary route instead of silently replacing the coast',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ const a=app.indexOf('   else if(p.coast){'),b=app.indexOf('   else await calculatePublicRoute(points,version);',a);
+ assert.ok(a>=0&&b>a);
+ const coastBranch=app.slice(a,b);
+ assert.match(coastBranch,/BNaviCoastRoute\.plan\(points,fetch/);
+ assert.match(coastBranch,/window\.confirm\(/);
+ assert.match(coastBranch,/coastPlan=\{points:points\.map\(p=>p\.slice\(\)\),anchors:\[\]/);
+ assert.match(coastBranch,/manual:true,fallback:true/);
+ assert.match(coastBranch,/if\(!accepted\)/);
+ assert.match(coastBranch,/calculatePublicRoute\(coastPlan\.points,version,coastPlan\)/);
+ assert.match(app,/海岸線未照合・通常道路ルート（代替）/);
+ assert.match(app,/海沿いONの自動経由は失敗/);
+});
