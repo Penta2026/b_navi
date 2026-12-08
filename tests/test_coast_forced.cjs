@@ -76,3 +76,14 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
+test('coast switch is explicit via intent: no detour consent or silent ordinary-route fallback',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ const start=app.indexOf('   else if(p.coast){');
+ const end=app.indexOf('   else await calculatePublicRoute(points,version);',start);
+ const coastBranch=app.slice(start,end);
+ assert.ok(start>=0&&end>start);
+ assert.match(coastBranch,/BNaviCoastRoute\.plan\(points,fetch/);
+ assert.match(coastBranch,/calculatePublicRoute\(coastPlan\.points,version,coastPlan\)/);
+ assert.doesNotMatch(coastBranch,/window\.confirm|calculatePublicRoute\(points,version\)/);
+});
