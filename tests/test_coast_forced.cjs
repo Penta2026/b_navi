@@ -70,9 +70,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-spurs-v21')<html.indexOf('app.js?v=20261208-coast-spurs-v21'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-spurs-v21/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-spurs-v21/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coast-mode-spurs-v22')<html.indexOf('app.js?v=20261208-coast-mode-spurs-v22'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-mode-spurs-v22/);
+ assert.match(sw,/coast-route.js\?v=20261208-coast-mode-spurs-v22/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
@@ -104,5 +104,27 @@ test('spurs are removed through BRouter re-query, never by cutting GPX geometry'
  assert.match(app,/BNaviCoastRoute\.spurWaypointIndices\(result\.track\.points,routedPoints\)/);
  assert.match(app,/const candidate=await BNaviPublicBrouter\.query\(candidatePoints/);
  assert.match(app,/routedPoints=candidatePoints/);
+ assert.match(app,/if\(coastPlan&&/);
+});
+
+test('coastal-spine validator accepts the same road with a short via spur removed',()=>{
+ const original=[];
+ for(let i=0;i<=20;i++){
+  original.push([34.3,132.70+i*.001]);
+  if(i===10)original.push([34.302,132.71],[34.3,132.71]);
+ }
+ const candidate=original.filter(p=>p[0]===34.3);
+ assert.equal(coast.preservesCoastalSpine(original,candidate,[34.302,132.71]),true);
+});
+test('coastal-spine validator refuses a different inland corridor',()=>{
+ const original=Array.from({length:31},(_,i)=>[34.3,132.7+i*.002]);
+ const inland=Array.from({length:31},(_,i)=>[34.32,132.7+i*.002]);
+ assert.equal(coast.preservesCoastalSpine(original,inland,[34.3,132.73]),false);
+});
+test('all tuning styles use the same road-level automatic waypoint comparisons',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
+ assert.match(app,/BNaviCoastRoute\.preservesCoastalSpine\(result\.track\.points,candidate\.track\.points,removedAnchor\)/);
+ assert.match(app,/const candidate=await BNaviPublicBrouter\.query\(candidatePoints/);
  assert.match(app,/if\(coastPlan&&/);
 });
