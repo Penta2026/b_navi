@@ -83,7 +83,7 @@
  </section>
  <section class="route-preference-help-section" aria-labelledby="route-help-coast">
   <h3 id="route-help-coast">🌊 海沿い経由（試験）</h3>
-  <p>裏道優先と別のスイッチ。両方ONにでき、景観・距離・走り心地も組み合わせられるよ。ON時は、収録済みの沿岸ルートがあればその参考地点を使い、なければOSMの実際の海岸線近くにある道路を探します。複数地点を必須経由地としてBRouterに渡します。海沿い道路が見つからなければ通常経路に黙って戻さず理由を表示します。海を見ながら走るための経由指定なので、遠回りの確認はしません。通信とOSMデータ取得が必要で、眺望や現地の走行条件は保証できません。</p>
+  <p>裏道優先と別のスイッチ。海沿いONでもまずBRouterで通常の道路経路を計算し、端末に収録した日本周辺の概略海岸線を使って沿岸近接区間を評価します。すでに海側の道路を十分に通るならそのまま採用。足りない場合は登録済みの道路上の経由候補がある地域だけ比較します。現段階では候補がない地域で海側へ強制変更はできず、ルート結果で沿岸評価を表示します。検索ごとの公共Overpass取得はしません。実際の海の眺望、交通条件、通行規制は現地で確認してください。</p>
  </section>
  <section class="route-preference-help-section" aria-labelledby="route-help-signal-ultra">
   <h3 id="route-help-signal-ultra">🚦 信号超回避</h3>
