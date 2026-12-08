@@ -146,7 +146,12 @@
   // Two real coastal road anchors must be found; don't pass off one coastal
   // point or a river-class proxy as a sustained sea-side itinerary.
   if(anchors.length<2||km(anchors[0].point,anchors.at(-1).point)<14)return [];
-  return anchors.map(x=>x.point);
+  // Nationwide rule: roadside candidates are *via* points, not station
+  // destinations. Avoid compulsory micro-detours near either endpoint and
+  // collapse nearly coincident anchors. BRouter still validates every leg.
+  return anchors.map(x=>x.point)
+   .filter(p=>km(p,a)>3&&km(p,b)>3)
+   .filter((p,i,array)=>array.findIndex(q=>km(p,q)<4)===i);
  }
  const SERVERS=['https://overpass.kumi.systems/api/interpreter','https://overpass-api.de/api/interpreter'];
  async function retrieve(query,fetcher,stage){
