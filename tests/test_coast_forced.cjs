@@ -43,9 +43,11 @@ test('Hiroshima to Kasaoka can use bundled R185 corridor without live Overpass',
  assert.ok(!plan.anchorLabels.includes('松永'));
  assert.ok(!plan.anchorLabels.includes('忠海'));
  assert.ok(!plan.anchorLabels.includes('須波'));
- assert.deepEqual(plan.anchorLabels,['熊野','安芸津']);
+ assert.deepEqual(plan.anchorLabels,['熊野','安芸津沿岸道路']);
+ assert.deepEqual(plan.anchors[1],[34.317131,132.814118]);
+ assert.ok(coast.km(plan.anchors[1],[34.318008,132.818243])>.3);
  const reverse=await coast.plan([goal,start],async()=>{throw Error('Public OSM is down')});
- assert.deepEqual(reverse.anchorLabels,['安芸津','熊野']);
+ assert.deepEqual(reverse.anchorLabels,['安芸津沿岸道路','熊野']);
 });
 test('coastline road search refuses forbidden access and ferry/service ways',()=>{
  assert.equal(coast.eligible({highway:'secondary',motorcycle:'no'}),false);
@@ -70,9 +72,9 @@ test('PWA coast mode is a script load before app, with a new cache revision',()=
  const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coast-no-river-v25')<html.indexOf('app.js?v=20261208-coast-no-river-v25'));
- assert.match(sw,/bnavi-pc-pwa-20261208-coast-no-river-v25/);
- assert.match(sw,/coast-route.js\?v=20261208-coast-no-river-v25/);
+ assert.ok(html.indexOf('coast-route.js?v=20261208-coast-akitsu-gpx-v26')<html.indexOf('app.js?v=20261208-coast-akitsu-gpx-v26'));
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-akitsu-gpx-v26/);
+ assert.match(sw,/coast-route.js\?v=20261208-coast-akitsu-gpx-v26/);
  assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
  assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
 });
