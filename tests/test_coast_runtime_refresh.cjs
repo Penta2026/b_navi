@@ -10,7 +10,7 @@ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const refresh=fs.readFileSync(path.join(root,'refresh.html'),'utf8');
 const corridor=require('../coast-corridor.js');
 const data=require('../data/japan_coast_reference.json');
-const build='20261208-runtime-refresh-v35';
+const build='20261208-preference-init-fix-v36';
 
 function coastBranch(){
  const first=app.indexOf('   else if(p.coast){');
@@ -35,7 +35,7 @@ async function runWith({offlineCoast=false}={}){
 test('running build is distinguishable from old app and the new app has a safe refresh button',()=>{
  assert.match(html,/id="bnavi-runtime-build"/);
  assert.match(html,/id="bnavi-refresh-app"/);
- assert.match(app,/BNAVI_RUNNING_VERSION='v35'/);
+ assert.match(app,/BNAVI_RUNNING_VERSION='v36'/);
  assert.match(app,/bnavi_runtime_build|bnavi-runtime-build/);
  assert.match(app,/caches\.keys\(\)/);
  assert.match(app,/startsWith\('bnavi-pc-pwa-'\)/);
@@ -71,4 +71,16 @@ test('coastal scoring is a coarse estimate, never promises a sea view',()=>{
  assert.ok(result.coastalKm>0);
  assert.ok(result.fraction<=1);
  assert.equal(corridor.preferAlternate(result,result),false);
+});
+
+test('runtime updater is initialized after the version constant, before preferences bind',()=>{
+ const versionAt=app.indexOf("const BNAVI_RUNNING_VERSION='v36'");
+ const updaterAt=app.indexOf('function bindAppUpdater(){');
+ const callAt=app.lastIndexOf('bindAppUpdater();');
+ const bindPrefAt=app.lastIndexOf('bindRoutePreferenceToggle();');
+ assert.ok(versionAt>=0&&updaterAt>versionAt&&callAt>updaterAt&&bindPrefAt>callAt,
+  'build constant must exist before executing updater and before binding option controls');
+ assert.equal((app.match(/bindAppUpdater\(\);/g)||[]).length,1);
+ assert.match(html,/id="route-preference-toggle"/);
+ assert.match(html,/id="route-preference-body"/);
 });
