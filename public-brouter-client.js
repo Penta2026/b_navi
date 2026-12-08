@@ -74,7 +74,12 @@ async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1)
  const p=await netFetch(url,{cache:'no-store'});if(!p.ok)throw Error('走行プロファイルを取得できません HTTP '+p.status);
  const baseline=await p.text();if(!baseline.includes('---context:way')||!baseline.includes('---context:node'))throw Error('プロファイルが不正です');
  const brf=custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
- const resp=await publicFetch(netFetch,SERVER+'/profile',{method:'POST',headers:{'Content-Type':'text/plain'},body:brf,signal:AbortSignal.timeout(30000),credentials:'omit'});
+ let resp;
+ try{
+  resp=await publicFetch(netFetch,SERVER+'/profile',{method:'POST',headers:{'Content-Type':'text/plain'},body:brf,signal:AbortSignal.timeout(30000),credentials:'omit'});
+ }catch(error){
+  throw Error('公開BRouterの走行プロファイル送信で通信エラー（'+(error?.name==='TimeoutError'?'30秒で時間切れ':String(error?.message||error))+')。海沿い経由地の問題とは限りません。');
+ }
  const body=await resp.text();if(!resp.ok)throw errorFromResponse(resp,body,'走行プロファイル登録');
  let obj;try{obj=JSON.parse(body)}catch{obj=body}
  const options=[obj?.profileId,obj?.id,obj?.profile,obj?.name,obj?.profileName,typeof obj==='string'?obj:null];
@@ -116,7 +121,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',points.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
  return publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});};
  progress('route','公開BRouter：道路ルートを計算中…');
- let r=await calc();if(!r.ok&&[400,404].includes(r.status)){IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');r=await calc()}
+ let r;
+ try{r=await calc()}
+ catch(error){throw Error('公開BRouterの道路経路計算で通信エラー（'+(error?.name==='TimeoutError'?'90秒で時間切れ':String(error?.message||error))+')。経由地を生成した後の通信段階で失敗しました。')}
+ if(!r.ok&&[400,404].includes(r.status)){IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');try{r=await calc()}catch(error){throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}}
  if(!r.ok)throw errorFromResponse(r,await r.text(),'経路計算');
  const track=trackFromGeoJSON(await r.json());
  const farMeters=(p,q)=>{const rad=Math.PI/180,dlat=(p[0]-q[0])*rad,dlon=(p[1]-q[1])*rad,a=Math.sin(dlat/2)**2+Math.cos(p[0]*rad)*Math.cos(q[0]*rad)*Math.sin(dlon/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,a)))};
