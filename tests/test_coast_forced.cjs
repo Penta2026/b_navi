@@ -148,6 +148,6 @@ test('public Overpass HTTP 502 switches to another host and preserves coastline 
  assert.ok(hosts.some(host=>host!=='overpass.private.coffee'));
 });
 test('all Overpass servers failing returns an identifiable sea-data error',async()=>{
- const a=[34.3,132.5],b=[34.5,133.6];
+ const a=[35.1,135.1],b=[35.3,136.1];
  await assert.rejects(coast.plan([a,b],async()=>({ok:false,status:502})),/海沿い経由：海岸線の取得に失敗.*HTTP 502/);
 });
