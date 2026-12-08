@@ -52,7 +52,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.equal((html.match(/id="route-backroad"/g)||[]).length,1);
  assert.equal((html.match(/id="route-coast"/g)||[]).length,1);
  assert.match(html,/id="route-special-options"|class="route-special-options"/);
- assert.match(html,/海岸線そのものや実際に海が見えるかは判定できません/);
+ assert.match(html,/OSMの実際の海岸線近くにある道路を探し/);
  assert.match(app,/\$\('route-backroad'\)\.checked=p\.backroad/);
  assert.match(app,/\$\('route-coast'\)\.checked=p\.coast/);
  assert.match(app,/coast:\$\('route-coast'\)\.checked/);
@@ -61,7 +61,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.match(app,/backroad:x\?\.backroad===true,coast:x\?\.coast===true/);
  assert.match(app,/const nonDefaultOptions=[^\n]*\|\|p\.coast/);
  assert.match(css,/\.route-special-options\{display:grid/);
- assert.match(sw,/bnavi-pc-pwa-20261208-water-edge-v14/);
+ assert.match(sw,/bnavi-pc-pwa-20261208-coast-force-v15/);
 });
 test('BRouter receives two different complete profiles for coastline proxy ON/OFF and does not accidentally share one',async()=>{
  global.location={href:'https://penta2026.github.io/b_navi/'};
