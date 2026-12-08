@@ -22,21 +22,23 @@
  const round=n=>Number(n.toFixed(5));
  function bbox(p){
   const lat=Number(p[0]),lon=Number(p[1]);
-  // ~50 km N/S x ~55 km E/W near Japan, limiting public server load.
-  const dlat=.225,dlon=.295/Math.max(.75,Math.cos(lat*rad));
+  // Small ~14 km N/S x ~14 km E/W windows, rather than the former
+  // ~50 x 55 km boxes that timed out on densely mapped coastal cities.
+  // This is only a sampling corridor, NOT complete nationwide coverage.
+  const dlat=.065,dlon=.065/Math.max(.60,Math.cos(lat*rad));
   return [lat-dlat,lon-dlon,lat+dlat,lon+dlon].map(x=>x.toFixed(5)).join(',');
  }
  // Two small bounded query stages replace expensive around.coast expansion.
  function requestQL(a,b){
   const stops=[.23,.50,.77].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
   const coast=stops.map(p=>'way["natural"="coastline"]('+bbox(p)+');').join('\n');
-  return '[out:json][timeout:17][maxsize:33554432];\n(' + coast +
+  return '[out:json][timeout:13][maxsize:16777216];\n(' + coast +
    ');\nout geom;';
  }
  function roadQL(coastPoints){
   const windows=coastPoints.map(p=>
    'way(around:1900,'+p[0].toFixed(5)+','+p[1].toFixed(5)+')["highway"~"^(primary|secondary|tertiary|unclassified)$"];');
-  return '[out:json][timeout:17][maxsize:33554432];\n('+windows.join('\n')+')'+';\nout geom;';
+  return '[out:json][timeout:13][maxsize:16777216];\n('+windows.join('\n')+')'+';\nout geom;';
  }
  function sampleShore(shore,a,b){
   const lonScale=111.2*Math.cos(((a[0]+b[0])/2)*rad);
