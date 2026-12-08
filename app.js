@@ -579,33 +579,13 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
    }
    else if(p.coast){
      if(typeof BNaviCoastRoute==='undefined')throw Error('海岸線経由モジュールを読み込めません。B_Naviを更新してね。');
-     let coastPlan;
-     try{
-      coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{if(version===routePlanVersion)setMessage(message);});
-     }catch(error){
-      if(version!==routePlanVersion)return;
-      const reason=String(error?.message||error);
-      // Public coastline services can fail; only switch to an ordinary
-      // route after explicit consent. Never mislabel the result as coastal.
-      const fallback=window.confirm('🌊 海沿い経由を準備できませんでした。\n'+reason+
-       '\n\n海沿いの必須経由地を使わず、通常ルートとして検索する？\nキャンセルなら計算を中止します。');
-      if(version!==routePlanVersion)return;
-      if(!fallback){setMessage('海沿い経由の計算を中止したよ。');return;}
-      setMessage('海沿い経由は取得できなかったため、通常ルートに切り替えて計算中…');
-      await calculatePublicRoute(points,version);
-      return;
-     }
+     // 🌊 is an explicit route-via intent, not a request for a detour warning.
+     // Never silently substitute an ordinary route when shore data is unavailable.
+     const coastPlan=await BNaviCoastRoute.plan(points,fetch,message=>{
+      if(version===routePlanVersion)setMessage(message);
+     });
      if(version!==routePlanVersion)return;
-     const reference=coastPlan.approximate===true;
-     const label=reference?'R185さざなみ海道周辺の登録地点':'OSM海岸線付近の道路';
-     const details=reference?
-      '\n登録地点は駅・町付近の参考座標で、道路や入口の正確な位置ではありません。BRouterで実際の走行可能道路に接続して計算します。':
-      '\nOSMから取得した道路候補です。';
-     const accepted=window.confirm('🌊 海沿い経由：'+label+'から'+coastPlan.anchors.length+
-      'か所の経由候補を選んだよ。\n\nこれらを必須経由地点としてルート計算する？'+details+
-      '\n遠回りや道路上への補正が生じます。現地規制・眺望は未確認です。');
-     if(version!==routePlanVersion)return;
-     if(!accepted){setMessage('海沿い経由を取りやめたよ。通常ルートなら海沿いオプションをOFFにして再検索してね。');return;}
+     setMessage('🌊 海岸道路を経由してルート計算中…');
      await calculatePublicRoute(coastPlan.points,version,coastPlan);
    }
    else await calculatePublicRoute(points,version);
