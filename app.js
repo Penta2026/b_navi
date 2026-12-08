@@ -63,6 +63,7 @@ function updateCustomRouteUI(){
  $('cruise-width-select').value=p.cruiseWidth;
  $('route-backroad').checked=p.backroad;
  $('route-coast').checked=p.coast;
+ $('route-signal-ultra').checked=p.signalUltra;
  $('route-biwako-bridge').checked=biwakoBridgeSelected;
  if(document.getElementById('route-preference-toggle'))updateRoutePreferenceCollapseUI();
 }
@@ -73,6 +74,7 @@ function preferenceSummary(){
  if(p.ride==='cruise'&&p.cruiseWidth!=='standard')parts.push(CRUISE_WIDTH_NAMES[p.cruiseWidth]);
  if(p.backroad)parts.push('裏道優先');
  if(p.coast)parts.push('海沿い経由（実海岸線・試験）');
+ if(p.signalUltra)parts.push('信号超回避');
  if(biwakoBridgeSelected)parts.push('琵琶湖大橋を経由');
  return parts.length?parts.join(' ＋ '):'追加オプションなし';
 }
@@ -82,7 +84,7 @@ function updatePolicy(){
  el.textContent=customEnabled?ROUTE_POLICIES[1]+' 保存済みの詳細設定を適用中。'
   :ROUTE_POLICIES[mode]+(mode>2
    ?' 高速・有料優先のまま好みをソフト評価：'+preferenceSummary()+'。海沿い経由ON時はOSM海岸線近くの道路を必須経由にします。海の眺望・道路状況や高速を降りる地点は保証できません。'
-   :' 信号回避は全モード共通で強化。＋ '+preferenceSummary()+'。快走できる地域道なら距離約20％増も検討する試験方針（上限・時間短縮の保証なし）。公開BRouter向け。');
+   :' 通常は道路の自然な流れを優先。信号超回避ON時だけ強い信号回避を適用。＋ '+preferenceSummary()+'。快走できる地域道なら距離約20％増も検討する試験方針（上限・時間短縮の保証なし）。公開BRouter向け。');
 }
 function updateModes(){
  const i=Number($('vehicle').value),sel=$('mode'),prev=sel.value;
@@ -154,6 +156,10 @@ function bindCustomRouteUI(){
  $('route-coast').addEventListener('change',()=>{
   routePreferences=BNaviRouteTuning.normalizePreferences({...routePreferences,coast:$('route-coast').checked});
   invalidateDisplayedRoute('海沿い経由');updateCustomRouteUI();updatePolicy();persist();
+ });
+ $('route-signal-ultra').addEventListener('change',()=>{
+  routePreferences=BNaviRouteTuning.normalizePreferences({...routePreferences,signalUltra:$('route-signal-ultra').checked});
+  invalidateDisplayedRoute('信号超回避');updateCustomRouteUI();updatePolicy();persist();
  });
  $('route-biwako-bridge').addEventListener('change',()=>{
   biwakoBridgeSelected=$('route-biwako-bridge').checked;
@@ -590,7 +596,7 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
  const wantsOptions=preferencesActive();
  const p=currentPreferences();
  const isFast=state.activeRoutingMode===3;
- const nonDefaultOptions=p.view!=='normal'||p.ride!=='normal'||p.backroad||p.coast;
+ const nonDefaultOptions=p.view!=='normal'||p.ride!=='normal'||p.backroad||p.coast||p.signalUltra;
  if(!usePublicBrouter()&&nonDefaultOptions&&!customEnabled)throw Error('追加オプションは公開BRouterでのみ利用できます。専用Java API接続を解除してね。');
  const useExtraPreferences=wantsOptions&&usePublicBrouter()&&(!isFast||nonDefaultOptions);
  state.customRouting=customEnabled||useExtraPreferences;
@@ -1347,9 +1353,9 @@ function storedRouteMismatch(data,vehicle,mode,currentPrefs){
  if(Number.isInteger(data.activeRoutingMode)&&data.activeRoutingMode!==mode)
   return '前回の保存ルートは別の走り方で計算したもの。現在の設定では表示せず、ルート検索で再計算してね。';
  if(mode<=2&&currentPrefs){
-  const base=x=>({view:x?.view||'normal',ride:x?.ride||'normal',backroad:x?.backroad===true,coast:x?.coast===true});
+  const base=x=>({view:x?.view||'normal',ride:x?.ride||'normal',backroad:x?.backroad===true,coast:x?.coast===true,signalUltra:x?.signalUltra===true});
   const selected=base(currentPrefs),old=base(data.activeRouteTuning?.preferences);
-  if(selected.view!==old.view||selected.ride!==old.ride||selected.backroad!==old.backroad)
+  if(selected.view!==old.view||selected.ride!==old.ride||selected.backroad!==old.backroad||selected.coast!==old.coast||selected.signalUltra!==old.signalUltra)
    return '前回の保存ルートは異なる好みのオプションで計算したもの。現在の設定でルート検索してね。';
  }
  return null;
