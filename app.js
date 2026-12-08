@@ -1493,4 +1493,47 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).catch(()=>{});restoreOfflineRoute();
+bindAppUpdater();
+const BNAVI_RUNNING_VERSION='v35';
+function bindAppUpdater(){
+ const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
+ if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
+ if(!button)return;
+ const activeJourney=()=>state.navActive||(typeof freeRideInProgress==='function'&&freeRideInProgress());
+ let updating=false;
+ button.addEventListener('click',async()=>{
+  if(updating)return;
+  if(activeJourney()&&!window.confirm('現在の走行や案内を中断してB_Naviを更新する？'))return;
+  if(navigator.onLine===false){setMessage('オフラインでは最新版を取得できません。通信できるときに更新してね。',true);return;}
+  updating=true;button.disabled=true;button.textContent='更新中…';
+  try{
+   // Drop ONLY the app shell. Never delete offline map tiles, GPX inbox,
+   // route records, or saved user preferences.
+   if('serviceWorker' in navigator){
+    const reg=await navigator.serviceWorker.getRegistration();
+    if(reg)await reg.update();
+   }
+   if(typeof caches!=='undefined'){
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
+   }
+   const url=new URL(location.href);
+   url.searchParams.set('bnavi_build','20261208-runtime-refresh-v35');
+   location.replace(url.href);
+  }catch(error){
+   updating=false;button.disabled=false;button.textContent='↻ 更新';
+   setMessage('B_Naviの更新を確認できませんでした：'+String(error?.message||error),true);
+  }
+ });
+ if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   // Do not interrupt navigation or an ongoing route calculation.
+   button.textContent='↻ 新版あり';
+   button.title='新しいB_Naviが利用できます。タップして最新版へ更新';
+  });
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+   .then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+ }
+}
+
+updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
