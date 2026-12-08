@@ -151,3 +151,14 @@ test('all Overpass servers failing returns an identifiable sea-data error',async
  const a=[35.1,135.1],b=[35.3,136.1];
  await assert.rejects(coast.plan([a,b],async()=>({ok:false,status:502})),/海沿い経由：海岸線の取得に失敗.*HTTP 502/);
 });
+
+test('nationwide coastline samples use small bounded windows instead of 50-km rectangles',()=>{
+ const q=coast.requestQL([34.40,132.45],[33.95,132.35]);
+ const boxes=[...q.matchAll(/coastline"\]\(([-0-9.,]+)\)/g)].map(x=>x[1].split(',').map(Number));
+ assert.equal(boxes.length,3);
+ for(const [south,west,north,east] of boxes){
+  assert.ok(north-south<0.14,'coast query latitude window should be bounded');
+  assert.ok(east-west<0.20,'coast query longitude window should be bounded');
+ }
+ assert.match(q,/timeout:13/);
+});
