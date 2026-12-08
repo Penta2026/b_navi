@@ -1,0 +1,150 @@
+/* B_Navi coastline-enforced routing (trial, live OSM Overpass).
+ * Uses real natural=coastline geometry and nearby OSM road geometry, not river hints.
+ * The resulting points are mandatory BRouter waypoints, NOT fabricated road links.
+ * BRouter alone decides legal routability; no shortcuts over the sea are drawn.
+ * Public Overpass is best effort, rate limited and not a production SLA.
+ */
+(function(root,factory){
+ 'use strict';
+ const api=factory();
+ root.BNaviCoastRoute=api;
+ if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof globalThis!=='undefined'?globalThis:this,function(){
+ 'use strict';
+ const ENDPOINT='https://overpass-api.de/api/interpreter';
+ const cache=new Map();
+ const rad=Math.PI/180;
+ function km(a,b){
+  const dlat=(b[0]-a[0])*rad,dlon=(b[1]-a[1])*rad;
+  const x=Math.sin(dlat/2)**2+Math.cos(a[0]*rad)*Math.cos(b[0]*rad)*Math.sin(dlon/2)**2;
+  return 12742*Math.asin(Math.min(1,Math.sqrt(x)));
+ }
+ function coordinates(p){return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=20&&p[0]<=46&&p[1]>=122&&p[1]<=154}
+ const round=n=>Number(n.toFixed(5));
+ function bbox(p){
+  const lat=Number(p[0]),lon=Number(p[1]);
+  // ~50 km N/S x ~55 km E/W near Japan, limiting public server load.
+  const dlat=.225,dlon=.295/Math.max(.75,Math.cos(lat*rad));
+  return [lat-dlat,lon-dlon,lat+dlat,lon+dlon].map(x=>x.toFixed(5)).join(',');
+ }
+ function requestQL(a,b){
+  // Keep this request small: only 3 coastline sampling windows and drivable classes.
+  const stops=[.23,.50,.77].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);
+  const coast=stops.map(p=>'way["natural"="coastline"]('+bbox(p)+');').join('\n');
+  return '[out:json][timeout:22][maxsize:67108864];\n(' + coast +
+   ')->.coast;\nway(around.coast:850)["highway"~"^(primary|secondary|tertiary|unclassified)$"]->.roads;\n(.coast;.roads;);\nout geom;';
+ }
+ function gridKey(lat,lon){return Math.floor(lat/.025)+','+Math.floor(lon/.025)}
+ function nearestCoastIndex(elements){
+  const grid=new Map();
+  for(const way of elements){
+   if(way?.tags?.natural!=='coastline'||!Array.isArray(way.geometry))continue;
+   for(const p of way.geometry){
+    if(!Number.isFinite(p.lat)||!Number.isFinite(p.lon))continue;
+    const key=gridKey(p.lat,p.lon);
+    if(!grid.has(key))grid.set(key,[]);
+    grid.get(key).push([p.lat,p.lon]);
+   }
+  }
+  return grid;
+ }
+ function nearShore(point,grid){
+  const x=Math.floor(point[0]/.025),y=Math.floor(point[1]/.025);
+  let best=Infinity;
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   for(const q of grid.get((x+i)+','+(y+j))||[]){
+    // Cheap local metric, already inside a ~3 km grid neighborhood.
+    const dlat=(point[0]-q[0])*111200;
+    const dlon=(point[1]-q[1])*111200*Math.cos(point[0]*rad);
+    best=Math.min(best,Math.hypot(dlat,dlon));
+   }
+  }
+  return best;
+ }
+ function eligible(tags={}){
+  if(!['primary','secondary','tertiary','unclassified'].includes(tags.highway))return false;
+  for(const key of ['access','vehicle','motor_vehicle','motorcycle'])
+   if(['no','private'].includes(tags[key]))return false;
+  if(tags.motorroad==='yes'||tags.toll==='yes'||tags.route==='ferry'||tags.surface==='unpaved')return false;
+  return true;
+ }
+ function candidatesFromOSM(data,a,b){
+  const elements=Array.isArray(data?.elements)?data.elements:[];
+  const shore=nearestCoastIndex(elements);
+  if(!shore.size)return [];
+  const latScale=111.2,lonScale=111.2*Math.cos(((a[0]+b[0])/2)*rad);
+  const dx=(b[1]-a[1])*lonScale,dy=(b[0]-a[0])*latScale,den=dx*dx+dy*dy;
+  if(den<1)return [];
+  const points=[];
+  for(const way of elements){
+   if(!eligible(way?.tags)||!Array.isArray(way.geometry))continue;
+   let best=null;
+   for(const node of way.geometry){
+    if(!Number.isFinite(node.lat)||!Number.isFinite(node.lon))continue;
+    const p=[node.lat,node.lon],water=nearShore(p,shore);
+    if(water>800)continue;
+    const px=(p[1]-a[1])*lonScale,py=(p[0]-a[0])*latScale;
+    const t=(px*dx+py*dy)/den;
+    const offset=Math.abs(px*dy-py*dx)/Math.sqrt(den);
+    // Do not visit coastline behind the start or far beyond the destination.
+    if(t<.10||t>.90||offset>48)continue;
+    const grade={secondary:0,tertiary:.15,primary:.45,unclassified:.9}[way.tags.highway];
+    const score=water/950+grade+offset/80;
+    if(!best||score<best.score)best={point:[round(node.lat),round(node.lon)],t,offset,score,water,highway:way.tags.highway};
+   }
+   if(best)points.push(best);
+  }
+  return points.sort((a,b)=>a.t-b.t);
+ }
+ function anchorsFromCandidates(candidates,a,b){
+  const targets=[.24,.50,.76];
+  const anchors=[];
+  for(const target of targets){
+   const pool=candidates.filter(c=>Math.abs(c.t-target)<.19&&
+     anchors.every(x=>km(x.point,c.point)>8));
+   pool.sort((x,y)=>
+    (Math.abs(x.t-target)*4+x.score)-(Math.abs(y.t-target)*4+y.score));
+   if(pool[0])anchors.push(pool[0]);
+  }
+  anchors.sort((x,y)=>x.t-y.t);
+  // Two real coastal road anchors must be found; don't pass off one coastal
+  // point or a river-class proxy as a sustained sea-side itinerary.
+  if(anchors.length<2||km(anchors[0].point,anchors.at(-1).point)<14)return [];
+  return anchors.map(x=>x.point);
+ }
+ async function queryOne(a,b,fetcher){
+  const key=a.map(round).join(',')+'|'+b.map(round).join(',');
+  if(cache.has(key))return cache.get(key);
+  const q=requestQL(a,b);
+  const response=await fetcher(ENDPOINT,{
+   method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','Accept':'application/json'},
+   body:new URLSearchParams({data:q}),signal:AbortSignal.timeout(29000),
+   cache:'no-store',credentials:'omit'
+  });
+  if(!response.ok)throw Error('海岸線データを取得できません（OSM HTTP '+response.status+'）。通信状況を確認するか、時間をおいて再検索してね。');
+  const json=await response.json();
+  if(json?.remark||!Array.isArray(json?.elements))throw Error('海岸線データの取得が不完全でした。海沿い経由を確定できないよ。');
+  const anchors=anchorsFromCandidates(candidatesFromOSM(json,a,b),a,b);
+  cache.set(key,anchors);
+  if(cache.size>20)cache.delete(cache.keys().next().value);
+  return anchors;
+ }
+ async function plan(points,fetcher=fetch,onProgress=()=>{}){
+  if(!Array.isArray(points)||points.length<2||points.some(p=>!coordinates(p)))throw Error('海沿い経由の出発地・目的地が不正です');
+  if(points.length>6)throw Error('海沿い経由の自動探索は経由地5件以下で試してね。');
+  const result=[points[0]],added=[];
+  for(let i=0;i<points.length-1;i++){
+   const a=points[i],b=points[i+1],length=km(a,b);
+   if(length>260)throw Error('1区間が260kmを超えます。海沿いの経由地点を追加して区切ってね。');
+   if(length<20){result.push(b);continue;}
+   onProgress('区間 '+(i+1)+'/'+(points.length-1)+'：OSMの実際の海岸線と沿岸道路を照合中…');
+   const via=await queryOne(a,b,fetcher);
+   for(const p of via){result.push(p);added.push(p)}
+   result.push(b);
+  }
+  if(added.length<2)throw Error('海岸線に近い走行道路を十分に見つけられませんでした。海沿いルートを偽装せず停止したよ。沿岸付近の経由地点を指定するか、通常検索を使ってね。');
+  if(result.length>52)throw Error('自動経由地が多すぎます');
+  return {points:result,anchors:added,source:'OpenStreetMap natural=coastline + highway',directKm:km(points[0],points.at(-1))};
+ }
+ return Object.freeze({plan,requestQL,candidatesFromOSM,anchorsFromCandidates,km,eligible});
+});
