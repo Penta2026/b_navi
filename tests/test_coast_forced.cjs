@@ -67,30 +67,26 @@ test('coastline query is based on actual OSM coastline, not a river hint',()=>{
  assert.match(coast.roadQL([[34.3,132.7]]),/around:1900/);
  assert.doesNotMatch(q,/estimated_river_class/);
 });
-test('PWA coast mode is a script load before app, with a new cache revision',()=>{
+test('PWA loads the offline coast corridor before app and caches static reference data',()=>{
  const fs=require('node:fs'),path=require('node:path');
- const root=path.join(__dirname,'..');
- const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-route.js?v=20261208-coastal-corridor-v34')<html.indexOf('app.js?v=20261208-coastal-corridor-v34'));
+ assert.ok(html.indexOf('coast-corridor.js?v=20261208-coastal-corridor-v34')<html.indexOf('app.js?v=20261208-coastal-corridor-v34'));
+ assert.match(sw,/data\/japan_coast_reference\.json/);
  assert.match(sw,/bnavi-pc-pwa-20261208-coastal-corridor-v34/);
- assert.match(sw,/coast-route.js\?v=20261208-coastal-corridor-v34/);
- assert.match(app,/BNaviCoastRoute\.plan\(points,fetch/);
- assert.match(app,/calculatePublicRoute\(coastPlan.points,version,coastPlan\)/);
+ assert.match(app,/BNaviCoastCorridor\.scoreTrack\(baseline\.track\.points,coastData\)/);
 });
-test('coast switch is explicit via intent: no detour consent or silent ordinary-route fallback',()=>{
+test('coast mode never asks permission for distance detour or calls public Overpass',()=>{
  const fs=require('node:fs'),path=require('node:path');
  const app=fs.readFileSync(path.join(__dirname,'..','app.js'),'utf8');
- const start=app.indexOf('   else if(p.coast){');
- const end=app.indexOf('   else await calculatePublicRoute(points,version);',start);
- const coastBranch=app.slice(start,end);
+ const start=app.indexOf('   else if(p.coast){'),end=app.indexOf('   else await calculatePublicRoute(points,version);',start);
+ const branch=app.slice(start,end);
  assert.ok(start>=0&&end>start);
- assert.match(coastBranch,/BNaviCoastRoute\.plan\(points,fetch/);
- assert.match(coastBranch,/calculatePublicRoute\(coastPlan\.points,version,coastPlan\)/);
- assert.doesNotMatch(coastBranch,/window\.confirm|calculatePublicRoute\(points,version\)/);
+ assert.match(branch,/const baseline=await BNaviPublicBrouter\.query\(points/);
+ assert.doesNotMatch(branch,/window\.confirm|BNaviCoastRoute\.plan\(/);
+ assert.match(branch,/await calculatePublicRoute\(selectedPoints,version,coastPlan,selected\)/);
 });
-
 test('coast spine: detect an out-and-back spur at an auto waypoint',()=>{
  const track=[[34.3,132.7],[34.3,132.702],[34.301,132.704],[34.3025,132.704],[34.301,132.704],[34.301,132.707],[34.301,132.71]];
  const points=[track[0],track[3],track.at(-1)];
