@@ -25,7 +25,7 @@ test('the waterfront preference only adds an honest water-class proxy, not fabri
  const forestWater=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true}},1,1);
  assert.doesNotMatch(normal,/additive_coastal_water_bias/);
  assert.match(nearWater,/assign additive_coastal_water_bias\n/);
- assert.match(nearWater,/switch estimated_river_class=6 -0\.600/);
+ assert.match(nearWater,/switch estimated_river_class=6 -1\.300/);
  assert.match(forestWater,/add additive_scenic_bias additive_coastal_water_bias/);
  assert.match(forestWater,/assign additive_scenic_bias\n/);
  assert.equal(immutable(normal),immutable(nearWater));
@@ -61,7 +61,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.match(app,/backroad:x\?\.backroad===true,coast:x\?\.coast===true/);
  assert.match(app,/const nonDefaultOptions=[^\n]*\|\|p\.coast/);
  assert.match(css,/\.route-special-options\{display:grid/);
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(sw,/bnavi-pc-pwa-20261208-water-edge-v14/);
 });
 test('BRouter receives two different complete profiles for coastline proxy ON/OFF and does not accidentally share one',async()=>{
  global.location={href:'https://penta2026.github.io/b_navi/'};
