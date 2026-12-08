@@ -10,7 +10,7 @@ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const refresh=fs.readFileSync(path.join(root,'refresh.html'),'utf8');
 const corridor=require('../coast-corridor.js');
 const data=require('../data/japan_coast_reference.json');
-const build='20261208-preference-init-fix-v36';
+const build='20261208-route-clear-options-v37';
 
 function coastBranch(){
  const first=app.indexOf('   else if(p.coast){');
@@ -35,7 +35,7 @@ async function runWith({offlineCoast=false}={}){
 test('running build is distinguishable from old app and the new app has a safe refresh button',()=>{
  assert.match(html,/id="bnavi-runtime-build"/);
  assert.match(html,/id="bnavi-refresh-app"/);
- assert.match(app,/BNAVI_RUNNING_VERSION='v36'/);
+ assert.match(app,/BNAVI_RUNNING_VERSION='v37'/);
  assert.match(app,/bnavi_runtime_build|bnavi-runtime-build/);
  assert.match(app,/caches\.keys\(\)/);
  assert.match(app,/startsWith\('bnavi-pc-pwa-'\)/);
@@ -74,7 +74,7 @@ test('coastal scoring is a coarse estimate, never promises a sea view',()=>{
 });
 
 test('runtime updater is initialized after the version constant, before preferences bind',()=>{
- const versionAt=app.indexOf("const BNAVI_RUNNING_VERSION='v36'");
+ const versionAt=app.indexOf("const BNAVI_RUNNING_VERSION='v37'");
  const updaterAt=app.indexOf('function bindAppUpdater(){');
  const callAt=app.lastIndexOf('bindAppUpdater();');
  const bindPrefAt=app.lastIndexOf('bindRoutePreferenceToggle();');
@@ -83,4 +83,29 @@ test('runtime updater is initialized after the version constant, before preferen
  assert.equal((app.match(/bindAppUpdater\(\);/g)||[]).length,1);
  assert.match(html,/id="route-preference-toggle"/);
  assert.match(html,/id="route-preference-body"/);
+});
+
+test('confirmed full route clear resets active preferences, current tuning and stored default',()=>{
+ const start=app.indexOf('async function clearFullRoutePlan(){');
+ const end=app.indexOf('function bindFullRouteClear(){',start);
+ assert.ok(start>=0&&end>start);
+ const body=app.slice(start,end);
+ for(const needle of [
+  "routePreferences=BNaviRouteTuning.normalizePreferences(null)",
+  "biwakoBridgeSelected=false",
+  "customEnabled=false",
+  "tuningByVehicle[vehicle]=BNaviRouteTuning.normalize(null,vehicle)",
+  "storeTuning()",
+  "updateTuningUI()",
+  "updateCustomRouteUI()",
+  "updatePolicy()",
+  "persist()"
+ ])assert.ok(body.includes(needle),'missing option reset: '+needle);
+ assert.match(body,/const optionBody=\$\('route-preference-body'\)/);
+ assert.match(app,/function hasSelectedRouteOptions\(\)/);
+ assert.match(html,/id="clear-route-plan"/);
+ assert.match(html,/追加オプションを初期化/);
+ assert.match(html,/名前付き設定/);
+ assert.ok(!body.includes('persistPresets('));
+ assert.ok(!body.includes('BNaviMyRouteLibrary.drop('));
 });
