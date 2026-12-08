@@ -131,3 +131,23 @@ test('all tuning styles use the same road-level automatic waypoint comparisons',
  assert.match(app,/const candidate=await BNaviPublicBrouter\.query\(candidatePoints/);
  assert.match(app,/if\(coastPlan&&/);
 });
+
+test('public Overpass HTTP 502 switches to another host and preserves coastline via calculation',async()=>{
+ const {start,goal,elements}=fixture();let requests=0,failures=0,hosts=[];
+ const fake=async(url,options)=>{
+  requests++;hosts.push(new URL(url).hostname);
+  if(url.includes('private.coffee')&&requests===1){failures++;return {ok:false,status:502};}
+  const query=options.body.toString();
+  return {ok:true,json:async()=>({elements:query.includes('natural')?
+   elements.filter(e=>e.tags.natural==='coastline'):
+   elements.filter(e=>e.tags.highway)})};
+ };
+ const plan=await coast.plan([start,goal],fake);
+ assert.equal(failures,1);
+ assert.equal(plan.anchors.length,3);
+ assert.ok(hosts.some(host=>host!=='overpass.private.coffee'));
+});
+test('all Overpass servers failing returns an identifiable sea-data error',async()=>{
+ const a=[34.3,132.5],b=[34.5,133.6];
+ await assert.rejects(coast.plan([a,b],async()=>({ok:false,status:502})),/海沿い経由：海岸線の取得に失敗.*HTTP 502/);
+});
