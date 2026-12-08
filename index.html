@@ -44,9 +44,10 @@
  <div class="route-special-options" role="group" aria-label="特別な希望">
   <label class="route-backroad-toggle"><input id="route-backroad" type="checkbox"><span><strong>🛤️ 裏道優先</strong><small>ビギナー・一般・探索に合わせて裏道の性格が変わる</small></span></label>
   <label class="route-backroad-toggle"><input id="route-coast" type="checkbox"><span><strong>🌊 海沿い経由（試験）</strong><small>海岸道路を経由地として指定して探索。遠回りの確認なし</small></span></label>
+  <label class="route-backroad-toggle"><input id="route-signal-ultra" type="checkbox"><span><strong>🚦 信号超回避</strong><small>信号回避コスト850。大きな迂回もあり得る遊びのモード</small></span></label>
   <input id="route-biwako-bridge" type="checkbox" hidden aria-hidden="true" tabindex="-1">
  </div>
- <p class="smallprint">全基本モードで登録済み信号を強く回避。一般は「20％程度遠回りしても気持ちよく流れる道」を調整の目標にするよ。これは距離上限や時間短縮の保証ではありません。</p>
+ <p class="smallprint">普段は信号より道の流れを重視して不必要な迂回を抑えるよ。信号を強く避けたいときだけ「信号超回避」をON。実際の所要時間や信号ゼロは保証できません。</p>
  </div>
 </fieldset>
 <dialog id="route-preference-help-dialog" class="route-preference-help-dialog" aria-labelledby="route-preference-help-title" aria-describedby="route-preference-help-intro">
@@ -84,9 +85,13 @@
   <h3 id="route-help-coast">🌊 海沿い経由（試験）</h3>
   <p>裏道優先と別のスイッチ。両方ONにでき、景観・距離・走り心地も組み合わせられるよ。ON時は、収録済みの沿岸ルートがあればその参考地点を使い、なければOSMの実際の海岸線近くにある道路を探します。複数地点を必須経由地としてBRouterに渡します。海沿い道路が見つからなければ通常経路に黙って戻さず理由を表示します。海を見ながら走るための経由指定なので、遠回りの確認はしません。通信とOSMデータ取得が必要で、眺望や現地の走行条件は保証できません。</p>
  </section>
+ <section class="route-preference-help-section" aria-labelledby="route-help-signal-ultra">
+  <h3 id="route-help-signal-ultra">🚦 信号超回避</h3>
+  <p>普段は登録信号の回避コストをビギナー120、一般・探索180にして自然な道路の流れを優先。ONのときだけ850まで強化するよ。海沿い経由・裏道優先とも併用可能。大きく遠回りする場合があり、実際の信号数や所要時間の保証ではありません。</p>
+ </section>
  <section class="route-preference-help-section" aria-labelledby="route-help-common">
   <h3 id="route-help-common">🚦 共通のルール</h3>
-  <p>ビギナー・一般・探索では、地図に登録されている信号を強く避ける試験設定だよ。通行禁止などの車両制約はどのオプションでも守るよ。</p>
+  <p>ビギナー・一般・探索では通常、信号の回避を控えめにして道の流れを優先するよ。「信号超回避」ON時は登録されている信号を強く避けるよ。通行禁止などの車両制約はどのオプションでも守るよ。</p>
   <p>渋滞・実際の走行時間は取得していないので、必ず速い道や信号ゼロの道になるわけではないよ。「約20％の遠回りでも走りやすければ評価する」は調整目標で、距離の上限ではないよ。</p>
  </section>
  <p class="route-preference-help-note">※ 126cc以上のファストトラベルは独立したモードのまま、追加オプションを併用できるよ。高速・有料道路を優先しながら一般道の快走・裏道や水辺の傾向をソフト評価する試験機能。途中のICで降りる保証や海の見える道路の判定ではありません。</p>
