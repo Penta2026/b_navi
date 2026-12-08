@@ -162,3 +162,38 @@ test('nationwide coastline samples use small bounded windows instead of 50-km re
  }
  assert.match(q,/timeout:13/);
 });
+
+test('HTML/XML 200 responses fail over without leaking JSON SyntaxError to users',async()=>{
+ const {start,goal,elements}=fixture();
+ let calls=0;
+ const fake=async(url,options)=>{
+  calls++;
+  if(calls===1)return {ok:true,json:async()=>{throw new SyntaxError('Unexpected token <')}};
+  const q=options.body.toString();
+  return {ok:true,json:async()=>({elements:q.includes('natural')?
+   elements.filter(x=>x.tags.natural==='coastline'):
+   elements.filter(x=>x.tags.highway)})};
+ };
+ const plan=await coast.plan([start,goal],fake);
+ assert.equal(plan.anchors.length,3);
+ assert.ok(calls>=3);
+});
+test('previously successful coastal candidates can be reused without Overpass',async()=>{
+ const {start,goal,elements}=fixture();
+ const old=global.localStorage,storage=new Map();
+ global.localStorage={getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v)};
+ try{
+  const a=[start[0]+.001,start[1]+.001],b=[goal[0]+.001,goal[1]+.001];
+  const first=await coast.plan([a,b],async(url,options)=>{
+   const q=options.body.toString();
+   return {ok:true,json:async()=>({elements:q.includes('natural')?
+    elements.filter(x=>x.tags.natural==='coastline'):
+    elements.filter(x=>x.tags.highway)})};
+  });
+  assert.ok(storage.has('bnavi.coastAnchors.v1'));
+  const second=await coast.plan([a,b],async()=>{throw Error('Offline')});
+  assert.deepEqual(second.anchors,first.anchors);
+ }finally{
+  if(old===undefined)delete global.localStorage;else global.localStorage=old;
+ }
+});
