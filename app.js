@@ -1353,9 +1353,9 @@ function storedRouteMismatch(data,vehicle,mode,currentPrefs){
  if(Number.isInteger(data.activeRoutingMode)&&data.activeRoutingMode!==mode)
   return '前回の保存ルートは別の走り方で計算したもの。現在の設定では表示せず、ルート検索で再計算してね。';
  if(mode<=2&&currentPrefs){
-  const base=x=>({view:x?.view||'normal',ride:x?.ride||'normal',backroad:x?.backroad===true,coast:x?.coast===true,signalUltra:x?.signalUltra===true});
+  const base=x=>({view:x?.view||'normal',ride:x?.ride||'normal',cruiseWidth:x?.cruiseWidth||'standard',backroad:x?.backroad===true,coast:x?.coast===true,signalUltra:x?.signalUltra===true});
   const selected=base(currentPrefs),old=base(data.activeRouteTuning?.preferences);
-  if(selected.view!==old.view||selected.ride!==old.ride||selected.backroad!==old.backroad||selected.coast!==old.coast||selected.signalUltra!==old.signalUltra)
+  if(selected.view!==old.view||selected.ride!==old.ride||selected.cruiseWidth!==old.cruiseWidth||selected.backroad!==old.backroad||selected.coast!==old.coast||selected.signalUltra!==old.signalUltra)
    return '前回の保存ルートは異なる好みのオプションで計算したもの。現在の設定でルート検索してね。';
  }
  return null;
