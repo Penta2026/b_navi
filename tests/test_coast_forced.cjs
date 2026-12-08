@@ -197,3 +197,15 @@ test('previously successful coastal candidates can be reused without Overpass',a
   if(old===undefined)delete global.localStorage;else global.localStorage=old;
  }
 });
+
+test('manual coastal waypoints bypass all unavailable Overpass endpoints without removing user via',async()=>{
+ const points=[[34.4,132.45],[34.3,132.7],[34.2,132.9]];
+ let calls=0;
+ const plan=await coast.plan(points,async()=>{calls++;throw Error('public Overpass offline')});
+ assert.equal(calls,0);
+ assert.equal(plan.manual,true);
+ assert.deepEqual(plan.points,points);
+ assert.deepEqual(plan.anchors,[]);
+ const app=require('node:fs').readFileSync(require('node:path').join(__dirname,'..','app.js'),'utf8');
+ assert.match(app,/if\(coastPlan&&!coastPlan\.manual&&/);
+});
