@@ -81,7 +81,7 @@ function updatePolicy(){
  const mode=selectedBaseMode();
  el.textContent=customEnabled?ROUTE_POLICIES[1]+' 保存済みの詳細設定を適用中。'
   :ROUTE_POLICIES[mode]+(mode>2
-   ?' 高速・有料優先のまま好みをソフト評価：'+preferenceSummary()+'。海沿いは水辺の推定評価で、海の眺望や高速を降りる地点は保証できません。'
+   ?' 高速・有料優先のまま好みをソフト評価：'+preferenceSummary()+'。海沿い経由ON時はOSM海岸線近くの道路を必須経由にします。海の眺望・道路状況や高速を降りる地点は保証できません。'
    :' 信号回避は全モード共通で強化。＋ '+preferenceSummary()+'。快走できる地域道なら距離約20％増も検討する試験方針（上限・時間短縮の保証なし）。公開BRouter向け。');
 }
 function updateModes(){
@@ -153,7 +153,7 @@ function bindCustomRouteUI(){
  });
  $('route-coast').addEventListener('change',()=>{
   routePreferences=BNaviRouteTuning.normalizePreferences({...routePreferences,coast:$('route-coast').checked});
-  invalidateDisplayedRoute('海沿い優先');updateCustomRouteUI();updatePolicy();persist();
+  invalidateDisplayedRoute('海沿い経由');updateCustomRouteUI();updatePolicy();persist();
  });
  $('route-biwako-bridge').addEventListener('change',()=>{
   biwakoBridgeSelected=$('route-biwako-bridge').checked;
