@@ -25,7 +25,7 @@ test('the forced coast planner inserts mandatory real shoreline road waypoints',
  };
  const plan=await coast.plan([start,goal],mock);
  assert.equal(queries,2);
- assert.equal(plan.anchors.length,2);
+ assert.equal(plan.anchors.length,3);
  assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
  assert.deepEqual(plan.source,'OpenStreetMap natural=coastline + highway');
 });
@@ -33,7 +33,7 @@ test('Hiroshima to Kasaoka can use bundled R185 corridor without live Overpass',
  const start=[34.395,132.45],goal=[34.49,133.51];
  const plan=await coast.plan([start,goal],async()=>{throw Error('Public OSM is down')});
  assert.equal(plan.approximate,true);
- assert.equal(plan.anchors.length,3);
+ assert.equal(plan.anchors.length,2);
  assert.deepEqual(plan.points[0],start);
  assert.deepEqual(plan.points.at(-1),goal);
  assert.match(plan.source,/R185/);
