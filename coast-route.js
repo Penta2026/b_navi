@@ -214,7 +214,10 @@
   // The former 竹原/尾道/松永 station-centre waypoints could force inland
   // city-centre detours even when the coastal through-road is preferable.
   // These are still approximate references, NOT surveyed road centre-lines.
-  const COASTAL_GATES=new Set(['熊野','安浦','安芸津','忠海','須波']);
+  // 安浦 and 須波 reference points are near stations, not confirmed coastal road
+  // centre-lines. Screenshots showed out-and-back detours at those locations.
+  // Keep only broader corridor gates until road-centre coordinates are verified.
+  const COASTAL_GATES=new Set(['熊野','安芸津','忠海']);
   const picked=indices.map(z=>z.x).filter(x=>COASTAL_GATES.has(x.name))
    // Avoid a compulsory spur to an anchor immediately beside an endpoint.
    .filter(x=>km(x.point,west)>3&&km(x.point,eastEnd)>3);
