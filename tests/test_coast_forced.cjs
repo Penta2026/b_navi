@@ -3,7 +3,7 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const coast=require('../coast-route.js');
 function fixture(){
- const start=[34.395,132.45],goal=[34.49,133.51],elements=[];
+ const start=[35.395,135.45],goal=[35.49,136.51],elements=[];
  for(const [i,t] of [.25,.5,.75].entries()){
   const lat=start[0]+(goal[0]-start[0])*t-.1,lon=start[1]+(goal[1]-start[1])*t;
   elements.push({type:'way',id:100+i,tags:{natural:'coastline'},
@@ -28,6 +28,18 @@ test('the forced coast planner inserts mandatory real shoreline road waypoints',
  assert.equal(plan.anchors.length,3);
  assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
  assert.deepEqual(plan.source,'OpenStreetMap natural=coastline + highway');
+});
+test('Hiroshima to Kasaoka can use bundled R185 corridor without live Overpass',async()=>{
+ const start=[34.395,132.45],goal=[34.49,133.51];
+ const plan=await coast.plan([start,goal],async()=>{throw Error('Public OSM is down')});
+ assert.equal(plan.approximate,true);
+ assert.ok(plan.anchors.length>=5);
+ assert.deepEqual(plan.points[0],start);
+ assert.deepEqual(plan.points.at(-1),goal);
+ assert.match(plan.source,/R185/);
+ assert.ok(plan.anchorLabels.includes('安浦'));
+ assert.ok(plan.anchorLabels.includes('竹原'));
+ assert.ok(plan.anchorLabels.includes('須波'));
 });
 test('coastline road search refuses forbidden access and ferry/service ways',()=>{
  assert.equal(coast.eligible({highway:'secondary',motorcycle:'no'}),false);
