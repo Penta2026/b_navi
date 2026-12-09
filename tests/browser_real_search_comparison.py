@@ -39,6 +39,14 @@ with sync_playwright() as playwright:
   updateModes();
  }""")
  for n in range(3):
+  if n:
+   page.locator('#clear-route-plan').click()
+   page.locator('#route-clear-dialog-confirm').click()
+   assert page.evaluate('routeComparisonHistory.length')==n, 'route clear discarded comparisons'
+   page.evaluate("""() => {
+    document.querySelector('#start').value='34.40000,132.45000';
+    document.querySelector('#goal').value='33.92000,132.07000';
+   }""")
   page.evaluate(f"""() => {{document.querySelector('#mode').value=String({n});updatePolicy();}}""")
   page.evaluate("calculate()")
   obs=page.evaluate("""() => ({
@@ -50,5 +58,6 @@ with sync_playwright() as playwright:
   })""")
   print('AFTER search',n,obs,flush=True)
   assert obs['comparing']==n+1,obs
+  assert not obs['panelHidden'],obs
  assert not errors,errors
  browser.close()
