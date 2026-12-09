@@ -88,6 +88,33 @@ with sync_playwright() as playwright:
   assert page.evaluate('routeComparisonHistory.length')==0
   assert page.locator('#route-compare-panel').is_visible()
   assert 'まだ候補がありません' in page.locator('#route-compare-list').inner_text()
+  # Large (unsampled) GPX geometry must be restored with original cue offsets.
+  page.evaluate("""() => {
+    document.querySelector('#start').value='34.40,132.45';
+    document.querySelector('#goal').value='33.92,132.07';
+    const large=Array.from({length:7200},(_,i)=>[34.4-i*.00005,132.45-i*.00004]);
+    const small=[[34.4,132.45],[34.2,132.22],[33.92,132.07]];
+    const gpx='<gpx xmlns="http://www.topografix.com/GPX/1/1"><rte><rtept lat="34.1" lon="132.1"><desc>右折</desc><extensions><offset>6500</offset></extensions></rtept></rte></gpx>';
+    routeView('normal',[{type:'road',points:large,color:'#06799b',width:5}],gpx,'long',{keepView:true});
+    rememberComparedRoute();
+    routeView('normal',[{type:'road',points:small,color:'#06799b',width:5}],gpx,'short',{keepView:true});
+    rememberComparedRoute();
+  }""")
+  checks=page.evaluate("""() => ({
+    history:routeComparisonHistory.length,
+    full:routeComparisonHistory[0].sections[0].points.length,
+    map:state.routes[0].points.length,
+    preview:map.paths.filter(x=>x.type==='compare').map(x=>x.points.length)
+  })""")
+  assert checks['history']==2 and checks['full']==7200,checks
+  assert checks['preview'] and max(checks['preview'])<=1401,checks
+  page.locator('.route-compare-item button').first.click()
+  restored=page.evaluate("""() => ({
+    gpsLength:state.gpsPoints.length,
+    offset:state.turnCues[0]?.offset,
+    storedLength:routeComparisonHistory[0].sections[0].points.length
+  })""")
+  assert restored=={'gpsLength':7200,'offset':6500,'storedLength':7200},restored
   assert not errors,('page JavaScript errors',width,errors)
   print('PASS route comparison and one-route guidance, viewport',width)
   page.close()
