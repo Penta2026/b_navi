@@ -509,8 +509,14 @@ body.navigation-active #track-panel,body.free-ride-active #track-panel{display:n
 /* Temporary route comparison: overview rows never alter riding GPX. */
 .route-compare-panel{margin-top:12px;border:1px solid #cbdee7;border-radius:12px;padding:12px;background:#f7fbfd}
 .route-compare-panel[hidden]{display:none!important}
-.route-compare-title{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#214a5b}
+.route-compare-title{display:flex;align-items:center;gap:8px;color:#214a5b;cursor:pointer;list-style:none;user-select:none;min-height:30px}
+.route-compare-title::-webkit-details-marker{display:none}
+.route-compare-title::before{content:'▸';display:inline-block;color:#44758a;font-size:15px;transition:transform .15s ease}
+.route-compare-panel[open]>.route-compare-title::before{transform:rotate(90deg)}
+.route-compare-title .tag{margin-left:auto}
 .route-compare-title strong{font-size:14px}
+.route-compare-title:focus-visible{outline:2px solid #057b9d;outline-offset:3px;border-radius:4px}
+.route-compare-panel:not([open]){padding-bottom:12px}
 .route-compare-overlay-label{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:12px;line-height:1.5;cursor:pointer}
 .route-compare-overlay-label input{flex:none;min-width:18px;min-height:18px;margin:0}
 .route-compare-list{display:grid;gap:8px;margin:9px 0}
