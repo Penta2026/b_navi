@@ -31,7 +31,7 @@ with sync_playwright() as playwright:
   }""")
   for name in scripts:
    page.add_script_tag(content=(ROOT/name.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v40',('startup failed',errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v41',('startup failed',errors)
   page.evaluate("""() => {
     document.getElementById('start').value='34.40,132.45';
     document.getElementById('goal').value='33.92,132.07';
