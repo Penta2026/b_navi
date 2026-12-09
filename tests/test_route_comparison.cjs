@@ -57,7 +57,8 @@ test('distance comparison uses real route distances, not network calculation tim
  assert.equal(C.distanceDifference(82,80),'+2.0 km（+3%）');
 });
 test('app records only successful calculated normal routes, not reroutes or imported GPX',()=>{
- assert.match(app,/if\(state\.routeType==='normal'&&state\.currentGpx&&state\.routes\.length\)rememberComparedRoute\(\)/);
+ assert.match(app,/if\(state\.routeType==='normal'&&state\.currentGpx&&state\.routes\.length\)rememberComparedRoute\(version\)/);
+ assert.match(app,/if\(version===routePlanVersion\)rememberComparedRoute\(version\)/);
  assert.match(app,/function selectComparedRoute\(id\)/);
  assert.match(app,/routeView\('normal',selected\.sections,selected\.mainGpx,/);
  assert.match(app,/\{keepView:true\}\);\s*state\.biwakoBridgeActive=/);
