@@ -14,6 +14,7 @@ const state={shimanamiPlanPoints:[],shimanamiWebBuilt:false,navActive:false,navP
 let routeComparisonHistory=[];
 let routeComparisonActiveId=null;
 let routeComparisonCounter=0;
+let routeComparisonRecordedVersion=-1;
 let routeComparisonVersion=0;
 let routeComparisonPathCache=null;
 // A single tap is for map inspection only: it must never move S, G, or waypoints.
@@ -309,35 +310,48 @@ function routeComparisonLabel(){
  if(state.via.length)opts.push('経由'+state.via.length+'件');
  return name+(opts.length?'・'+opts.join('＋'):'');
 }
-function rememberComparedRoute(){
- if(typeof BNaviRouteCompare==='undefined'||state.routeType!=='normal'||!state.currentGpx||
-    !state.routes.some(x=>x.type==='road'&&x.points?.length>1))return;
- const start=$('start').value.trim(),goal=$('goal').value.trim();
- if(!start||!goal)return;
- const vehicle=Number($('vehicle').value),mode=state.activeRoutingMode;
- const sections=offlinePayload().sections;
- const entry={
-  id:'comparison-'+(++routeComparisonCounter),type:'normal',
-  start,goal,vehicle,mode,via:state.via.slice(),
-  preferences:currentPreferences(),customEnabled,
-  editTuning:tuningNow(),tuning:BNaviRouteTuning.normalize(state.activeRouteTuning,vehicle),
-  customRouting:state.customRouting,biwakoBridge:biwakoBridgeSelected,
-  sections,mainGpx:state.currentGpx,
-  distanceKm:sections.filter(x=>x.type==='road').reduce((sum,x)=>sum+distance(x.points),0),
-  label:routeComparisonLabel(),createdAt:new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),
-  color:BNaviRouteCompare.COLORS[(routeComparisonCounter-1)%BNaviRouteCompare.COLORS.length]
- };
- const updated=BNaviRouteCompare.insert(routeComparisonHistory,entry);
- routeComparisonHistory=updated.entries;
- routeComparisonActiveId=entry.id;
- routeComparisonVersion++;
- routeComparisonPathCache=null;
- renderRouteComparison();
- refreshMap();
+function rememberComparedRoute(version=null){
+ if(version!==null&&routeComparisonRecordedVersion===version)return;
+ if(state.routeType!=='normal'||!state.currentGpx||
+   !state.routes.some(x=>x.type==='road'&&x.points?.length>1))return;
+ const status=$('route-compare-status');
+ try{
+  if(typeof BNaviRouteCompare==='undefined')throw Error('ルート比較モジュールが読み込まれていません');
+  const start=$('start').value.trim(),goal=$('goal').value.trim();
+  if(!start||!goal)throw Error('出発地・目的地の座標が未設定です');
+  const vehicle=Number($('vehicle').value),mode=state.activeRoutingMode;
+  const sections=offlinePayload().sections;
+  const entry={
+   id:'comparison-'+(++routeComparisonCounter),type:'normal',
+   start,goal,vehicle,mode,via:state.via.slice(),
+   preferences:currentPreferences(),customEnabled,
+   editTuning:tuningNow(),tuning:BNaviRouteTuning.normalize(state.activeRouteTuning,vehicle),
+   customRouting:state.customRouting,biwakoBridge:biwakoBridgeSelected,
+   sections,mainGpx:state.currentGpx,
+   distanceKm:sections.filter(x=>x.type==='road').reduce((sum,x)=>sum+distance(x.points),0),
+   label:routeComparisonLabel(),createdAt:new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}),
+   color:BNaviRouteCompare.COLORS[(routeComparisonCounter-1)%BNaviRouteCompare.COLORS.length]
+  };
+  if(!BNaviRouteCompare.valid(entry))throw Error('比較用の道路座標を保存できません');
+  const updated=BNaviRouteCompare.insert(routeComparisonHistory,entry);
+  if(!updated.inserted)throw Error('比較用ルートの登録ができません');
+  routeComparisonHistory=updated.entries;
+  routeComparisonActiveId=entry.id;
+  if(version!==null)routeComparisonRecordedVersion=version;
+  routeComparisonVersion++;
+  routeComparisonPathCache=null;
+  if(status)status.textContent='計算したルートを比較用に'+routeComparisonHistory.length+'件保持中。';
+  renderRouteComparison();
+  refreshMap();
+ }catch(error){
+  if(status)status.textContent='比較候補に追加できませんでした：'+String(error?.message||error);
+  renderRouteComparison();
+  // Comparison failure must not destroy an otherwise usable navigation route.
+ }
 }
 function routeComparisonMapPaths(){
  const live=state.routes;
- if(!$('route-compare-overlay')?.checked||routeComparisonHistory.length<2||
+ if(!live.length||!$('route-compare-overlay')?.checked||routeComparisonHistory.length<2||
    BNaviRouteCompare.key(routeComparisonHistory[0])!==routeComparisonKey())return live;
  const signature=routeComparisonVersion+'|'+routeComparisonActiveId+'|'+Boolean(live.length);
  if(routeComparisonPathCache?.source===live&&routeComparisonPathCache.signature===signature)
@@ -350,12 +364,24 @@ function routeComparisonMapPaths(){
 function renderRouteComparison(){
  const panel=$('route-compare-panel'),list=$('route-compare-list'),count=$('route-compare-count');
  if(!panel||!list)return;
- panel.hidden=!routeComparisonHistory.length;
+ panel.hidden=false;
  count.textContent=routeComparisonHistory.length+'件';
- const activeKey=routeComparisonKey();
- const compatible=routeComparisonHistory.filter(x=>BNaviRouteCompare.key(x)===activeKey);
- const min=Math.min(...compatible.map(x=>x.distanceKm));
  list.replaceChildren();
+ if(typeof BNaviRouteCompare==='undefined'){
+  $('route-compare-status').textContent='比較プログラムを読み込めませんでした。アプリを更新してね。';
+  return;
+ }
+ if(!routeComparisonHistory.length){
+  const empty=document.createElement('p');empty.className='smallprint';
+  empty.textContent='まだ候補がありません。通常ルートを検索するとここに追加されるよ。';
+  list.append(empty);
+ }
+ const activeKey=$('start').value.trim()&&$('goal').value.trim()
+  ?routeComparisonKey():routeComparisonHistory.length
+   ?BNaviRouteCompare.key(routeComparisonHistory.at(-1)):null;
+ const compatible=routeComparisonHistory.filter(x=>BNaviRouteCompare.key(x)===activeKey);
+ const min=compatible.length?Math.min(...compatible.map(x=>x.distanceKm)):Infinity;
+ $('route-compare-clear').disabled=!routeComparisonHistory.length;
  for(const row of routeComparisonHistory){
   const item=document.createElement('div');item.className='route-compare-item';
   const title=document.createElement('div');title.className='route-compare-item-title';
@@ -379,8 +405,10 @@ function renderRouteComparison(){
  }
 }
 function clearRouteComparison(){
- routeComparisonHistory=[];routeComparisonActiveId=null;routeComparisonVersion++;
- routeComparisonPathCache=null;renderRouteComparison();refreshMap();
+ routeComparisonHistory=[];routeComparisonActiveId=null;routeComparisonRecordedVersion=-1;
+ routeComparisonVersion++;routeComparisonPathCache=null;
+ $('route-compare-status').textContent='比較候補はまだありません。';
+ renderRouteComparison();refreshMap();
 }
 function selectComparedRoute(id){
  if(state.navActive||freeRideInProgress()||$('calculate').disabled){
@@ -529,7 +557,7 @@ function hasSelectedRouteOptions(){
 function hasRoutePlan(){
  return Boolean($('start').value.trim()||$('goal').value.trim()||state.via.length||
   state.routeType||state.routes.length||$('calculate').disabled||
-  hasSelectedRouteOptions()||routeComparisonHistory.length);
+  hasSelectedRouteOptions());
 }
 function requestFullRouteClear(){
  if(freeRideInProgress()){
@@ -558,7 +586,10 @@ async function clearFullRoutePlan(){
  $('start').value='';$('goal').value='';state.via=[];
  state.activeTargets=[];state.targetIndex=0;state.lastInputHash='';
  state.activeRouteTuning=null;state.customRouting=false;
- clearRouteComparison();
+ // Keep comparison history across full route clears: the user clears their
+ // options BETWEEN trial calculations, then compares all completed routes.
+ routeComparisonActiveId=null;routeComparisonRecordedVersion=-1;
+ routeComparisonVersion++;routeComparisonPathCache=null;renderRouteComparison();
  // Only clear active route preferences and this vehicle's unsaved slider
  // editing state; do not delete named presets, My Routes or other vehicles.
  routePreferences=BNaviRouteTuning.normalizePreferences(null);
@@ -574,7 +605,7 @@ async function clearFullRoutePlan(){
  updateCustomRouteUI();updatePolicy();
  renderVia();updatePointSummaries();setPick('start');refreshMap();persist();
  $('calculate').disabled=false;
- setMessage('ルートと追加オプションをクリアしたよ。次の出発地と目的地を選んでね。');
+ setMessage('ルートと追加オプションをクリアしたよ。比較候補は残してあるので、条件を変えて次のルートを計算してね。');
  try{
   await BNaviOfflineRouteStore.clear();
   if(version===routePlanVersion)$('offline-status').textContent='一時保存ルートをクリアしました。マイルートの保存データは残っています。';
@@ -723,6 +754,7 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:coastPlan?.prechecked?'沿岸コリドー評価済み道路ルート（景観未保証）':coastPlan?.fallback?'海岸線未照合・通常道路ルート（代替）':biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
    'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
+ if(version===routePlanVersion)rememberComparedRoute(version);
 }
 
 function apiRoot(){
@@ -859,7 +891,7 @@ async function calculate(){const version=++routePlanVersion;const btn=$('calcula
    btn.disabled=false;
    // Keep snapshots from successfully calculated ordinary road routes only.
    // Reroutes, imported GPX, bridge/walk previews and manual detours are not candidates.
-   if(state.routeType==='normal'&&state.currentGpx&&state.routes.length)rememberComparedRoute();
+   if(state.routeType==='normal'&&state.currentGpx&&state.routes.length)rememberComparedRoute(version);
   }
  }}
 function decodeBase64Utf8(x){const bytes=Uint8Array.from(atob(x),c=>c.charCodeAt(0));return new TextDecoder().decode(bytes);}
@@ -1665,7 +1697,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v38';
+const BNAVI_RUNNING_VERSION='v39';
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1689,7 +1721,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261209-route-compare-v38');
+   url.searchParams.set('bnavi_build','20261209-route-compare-fix-v39');
    location.replace(url.href);
   }catch(error){
    updating=false;button.disabled=false;button.textContent='↻ 更新';
