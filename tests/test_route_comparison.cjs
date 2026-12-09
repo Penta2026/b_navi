@@ -68,8 +68,8 @@ test('app records only successful calculated normal routes, not reroutes or impo
  assert.match(app,/document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:routeComparisonMapPaths\(\)/);
 });
 test('PWA loads comparison module before application and caches same build',()=>{
- const ver='20261209-route-compare-fix-v39';
- assert.match(app,/BNAVI_RUNNING_VERSION='v39'/);
+ const ver='20261209-compare-fold-v40';
+ assert.match(app,/BNAVI_RUNNING_VERSION='v40'/);
  assert.ok(html.indexOf('route-comparison.js?v='+ver)<html.indexOf('app.js?v='+ver));
  assert.match(sw,new RegExp('route-comparison\\.js\\?v='+ver));
  assert.match(sw,new RegExp('bnavi-pc-pwa-'+ver));
@@ -77,6 +77,10 @@ test('PWA loads comparison module before application and caches same build',()=>
  assert.match(html,/id="route-compare-overlay"/);
  assert.match(html,/id="route-compare-clear"/);
  assert.match(html,/id="route-compare-status"/);
+ assert.match(html,/<details id="route-compare-panel" class="route-compare-panel">/);
+ assert.match(html,/<summary class="route-compare-title">/);
+ assert.match(html,/<span id="route-compare-count"/);
+ assert.doesNotMatch(html,/<details id="route-compare-panel"[^>]+ open/);
  assert.doesNotMatch(html,/<div id="route-compare-panel" class="route-compare-panel" hidden>/);
 });
 
