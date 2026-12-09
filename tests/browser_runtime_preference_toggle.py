@@ -34,7 +34,7 @@ with sync_playwright() as playwright:
   }""")
   for script in scripts:
    page.add_script_tag(content=(ROOT/script.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v37',('runtime version did not initialize',width,errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v38',('runtime version did not initialize',width,errors)
   toggle=page.locator('#route-preference-toggle')
   panel=page.locator('#route-preference-body')
   assert toggle.get_attribute('aria-expanded')=='false',(width,errors)
@@ -91,6 +91,6 @@ with sync_playwright() as playwright:
   assert page.locator('input[name="route-ride"][value="normal"]').is_checked()
   assert page.locator('#cruise-width-select').input_value()=='standard'
   assert not errors,('JavaScript errors',width,errors)
-  print('PASS v37 preference toggle and confirmed full-clear reset:',width)
+  print('PASS v38 preference toggle and confirmed full-clear reset:',width)
   page.close()
  browser.close()
