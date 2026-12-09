@@ -34,6 +34,14 @@
   if(diff<.05)return '最短候補';
   return '+'+diff.toFixed(1)+' km（+'+Math.round(diff/min*100)+'%）';
  }
+ // Rendering may sample geometry, but archived navigation geometry stays FULL.
+ function mapSample(points,max=1400){
+  if(points.length<=max)return points;
+  const step=Math.ceil((points.length-1)/(max-1));
+  const sampled=points.filter((_,i)=>i%step===0);
+  if(sampled.at(-1)!==points.at(-1))sampled.push(points.at(-1));
+  return sampled;
+ }
  // Draw paths for comparison ONLY. These lines do not have cues, GPX or navigation state.
  function previewPaths(entries,activeId,hasCurrent){
   const out=[];
@@ -41,7 +49,7 @@
    if(hasCurrent&&row.id===activeId)continue;
    for(const sec of row.sections||[]){
     if(sec.type!=='road'||!Array.isArray(sec.points)||sec.points.length<2)continue;
-    out.push({type:'compare',points:sec.points,color:row.color||COLORS[0],width:3,dash:'8 6',opacity:.80});
+    out.push({type:'compare',points:mapSample(sec.points),color:row.color||COLORS[0],width:3,dash:'8 6',opacity:.80});
    }
   }
   return out;
