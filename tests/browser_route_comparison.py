@@ -31,7 +31,7 @@ with sync_playwright() as playwright:
   }""")
   for name in scripts:
    page.add_script_tag(content=(ROOT/name.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v38',('startup failed',errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v39',('startup failed',errors)
   page.evaluate("""() => {
     document.getElementById('start').value='34.40,132.45';
     document.getElementById('goal').value='33.92,132.07';
@@ -80,8 +80,14 @@ with sync_playwright() as playwright:
   assert page.evaluate('routeComparisonHistory.length')==2
   page.locator('#clear-route-plan').click()
   page.locator('#route-clear-dialog-confirm').click()
+  assert page.evaluate('routeComparisonHistory.length')==2
+  assert page.locator('#route-compare-panel').is_visible()
+  assert page.locator('.route-compare-item').count()==2
+  assert page.evaluate('state.routes.length')==0
+  page.locator('#route-compare-clear').click()
   assert page.evaluate('routeComparisonHistory.length')==0
-  assert page.locator('#route-compare-panel').is_hidden()
+  assert page.locator('#route-compare-panel').is_visible()
+  assert 'まだ候補がありません' in page.locator('#route-compare-list').inner_text()
   assert not errors,('page JavaScript errors',width,errors)
   print('PASS route comparison and one-route guidance, viewport',width)
   page.close()
