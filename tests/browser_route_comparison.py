@@ -31,7 +31,7 @@ with sync_playwright() as playwright:
   }""")
   for name in scripts:
    page.add_script_tag(content=(ROOT/name.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v39',('startup failed',errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v40',('startup failed',errors)
   page.evaluate("""() => {
     document.getElementById('start').value='34.40,132.45';
     document.getElementById('goal').value='33.92,132.07';
@@ -52,6 +52,21 @@ with sync_playwright() as playwright:
   }""")
   assert page.locator('#route-compare-panel').is_visible()
   assert page.locator('.route-compare-item').count()==2
+  panel=page.locator('#route-compare-panel')
+  title=panel.locator('summary')
+  assert not panel.evaluate('(el)=>el.open')
+  assert '2件' in title.inner_text()
+  assert page.locator('#route-compare-list').is_hidden()
+  # Collapsing the comparison UI must not erase any route or map overlay.
+  assert page.evaluate('map.paths.length')==2
+  title.click()
+  assert panel.evaluate('(el)=>el.open')
+  assert page.locator('#route-compare-list').is_visible()
+  title.click()
+  assert not panel.evaluate('(el)=>el.open')
+  assert page.evaluate('routeComparisonHistory.length')==2
+  assert page.evaluate('map.paths.length')==2
+  title.click()
   overlay=page.evaluate("""() => ({
    paths:map.paths.map(p=>({type:p.type,dash:p.dash,hasGpx:'gpx' in p,hasCues:'cues' in p})),
    active:routeComparisonActiveId,
@@ -84,10 +99,15 @@ with sync_playwright() as playwright:
   assert page.locator('#route-compare-panel').is_visible()
   assert page.locator('.route-compare-item').count()==2
   assert page.evaluate('state.routes.length')==0
+  assert panel.evaluate('(el)=>el.open')
   page.locator('#route-compare-clear').click()
   assert page.evaluate('routeComparisonHistory.length')==0
   assert page.locator('#route-compare-panel').is_visible()
   assert 'まだ候補がありません' in page.locator('#route-compare-list').inner_text()
+  title.click()
+  assert not panel.evaluate('(el)=>el.open')
+  assert '0件' in title.inner_text()
+  title.click()
   # Large (unsampled) GPX geometry must be restored with original cue offsets.
   page.evaluate("""() => {
     document.querySelector('#start').value='34.40,132.45';
