@@ -79,3 +79,16 @@ test('PWA loads comparison module before application and caches same build',()=>
  assert.match(html,/id="route-compare-status"/);
  assert.doesNotMatch(html,/<div id="route-compare-panel" class="route-compare-panel" hidden>/);
 });
+
+test('large alternative previews are simplified without changing stored guidance geometry',()=>{
+ const road=sample(1);
+ road.sections[0].points=Array.from({length:9000},(_,i)=>[34.4-i*.00003,132.45-i*.00002]);
+ const source=road.sections[0].points;
+ const preview=C.previewPaths([road],'not-active',true);
+ assert.equal(preview.length,1);
+ assert.ok(preview[0].points.length<=1401,preview[0].points.length);
+ assert.equal(source.length,9000);
+ assert.deepEqual(preview[0].points[0],source[0]);
+ assert.deepEqual(preview[0].points.at(-1),source.at(-1));
+ assert.match(app,/sections\[0\]=\{\.\.\.sections\[0\],points:state\.gpsPoints\.map\(p=>p\.slice\(\)\)\}/);
+});
