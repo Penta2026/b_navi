@@ -10,7 +10,7 @@ const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const refresh=fs.readFileSync(path.join(root,'refresh.html'),'utf8');
 const corridor=require('../coast-corridor.js');
 const data=require('../data/japan_coast_reference.json');
-const build='20261209-route-compare-fix-v39';
+const build='20261209-compare-fold-v40';
 
 function coastBranch(){
  const first=app.indexOf('   else if(p.coast){');
@@ -35,7 +35,7 @@ async function runWith({offlineCoast=false}={}){
 test('running build is distinguishable from old app and the new app has a safe refresh button',()=>{
  assert.match(html,/id="bnavi-runtime-build"/);
  assert.match(html,/id="bnavi-refresh-app"/);
- assert.match(app,/BNAVI_RUNNING_VERSION='v39'/);
+ assert.match(app,/BNAVI_RUNNING_VERSION='v40'/);
  assert.match(app,/bnavi_runtime_build|bnavi-runtime-build/);
  assert.match(app,/caches\.keys\(\)/);
  assert.match(app,/startsWith\('bnavi-pc-pwa-'\)/);
@@ -74,7 +74,7 @@ test('coastal scoring is a coarse estimate, never promises a sea view',()=>{
 });
 
 test('runtime updater is initialized after the version constant, before preferences bind',()=>{
- const versionAt=app.indexOf("const BNAVI_RUNNING_VERSION='v39'");
+ const versionAt=app.indexOf("const BNAVI_RUNNING_VERSION='v40'");
  const updaterAt=app.indexOf('function bindAppUpdater(){');
  const callAt=app.lastIndexOf('bindAppUpdater();');
  const bindPrefAt=app.lastIndexOf('bindRoutePreferenceToggle();');
