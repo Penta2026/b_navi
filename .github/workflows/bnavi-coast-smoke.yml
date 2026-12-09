@@ -11,6 +11,10 @@ on:
       - 'refresh.html'
       - 'tests/test_coast_runtime_refresh.cjs'
       - 'tests/browser_runtime_preference_toggle.py'
+      - 'route-comparison.js'
+      - 'style.css'
+      - 'tests/test_route_comparison.cjs'
+      - 'tests/browser_route_comparison.py'
       - '.github/workflows/bnavi-coast-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -30,8 +34,8 @@ jobs:
           node --check app.js
           node --check coast-corridor.js
           node --check sw.js
-      - name: Verify v36 coastal route startup and refresh
-        run: node --test tests/test_coast_runtime_refresh.cjs
+      - name: Verify current coastal route startup and refresh
+        run: node --test tests/test_coast_runtime_refresh.cjs tests/test_route_comparison.cjs
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -42,4 +46,6 @@ jobs:
           python -m pip install 'playwright==1.58.0'
           python -m playwright install chromium
       - name: Browser test actual option panel controls at desktop and mobile sizes
-        run: python tests/browser_runtime_preference_toggle.py
+        run: |
+          python tests/browser_runtime_preference_toggle.py
+          python tests/browser_route_comparison.py
