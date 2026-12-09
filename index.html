@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#102a3b"><meta name="description" content="B_Navi バイク向けルート検索・音声ナビ">
 <link rel="manifest" href="./manifest.webmanifest?v=pop-icon-20261124"><link rel="icon" type="image/png" href="./icon-192.png?v=pop-icon-20261124"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png?v=pop-icon-20261124">
-<link rel="stylesheet" href="./style.css?v=20261201-position-guidance-v13"><title>B_Navi | スマホナビ</title>
+<link rel="stylesheet" href="./style.css?v=20261209-route-compare-v38"><title>B_Navi | スマホナビ</title>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.11.2/dist/maplibre-gl.css"></head><body>
 <header class="topbar"><div class="brand"><span class="brand-icon">↗</span><div><strong>B_Navi</strong><small>オンライン探索・オフライン案内 / <span id="bnavi-runtime-build">読込中…</span></small></div></div><div class="topright"><span id="server-status" class="serverpill">エンジン確認中…</span><button class="plain" type="button" id="bnavi-refresh-app" title="更新プログラムを確認し、最新のB_Naviを再読み込み" aria-label="最新版へ更新">↻ 更新</button><button class="plain settings-trigger" id="settings-btn" type="button" aria-label="設定を開く">⚙ 設定</button><button class="plain" id="help-btn" type="button">使い方</button></div></header>
 <nav class="mobile-toolbar" aria-label="ナビ操作"><button type="button" id="mobile-route" class="tool-active">☷ ルート</button><button type="button" id="mobile-search">⌕ 検索</button><button type="button" id="mobile-faves">☆ お気に入り</button><button type="button" id="mobile-map">▧ 地図</button><button type="button" id="mobile-ride">🏍 走行</button></nav><div id="layout">
@@ -143,7 +143,7 @@
  </details><div id="gpx-import-status" class="smallprint" role="status">GPXファイルを選んで読み込めるよ。</div><div id="gpx-itinerary-panel" class="gpx-itinerary-panel" hidden><strong>中継地点の順序</strong><ol id="gpx-itinerary-list"></ol><button type="button" class="primary" id="gpx-itinerary-calculate">この順番でルートを再計算</button><p class="smallprint">読み込みだけでは道路計算しません。B_Naviの排気量・走り方を確認してから、上の「ルート検索」またはこのボタンを押してね。</p></div><div id="route-segments" class="segments"></div>
 <div id="route-compare-panel" class="route-compare-panel" hidden>
  <div class="route-compare-title"><strong>🎨 ルート比較</strong><span id="route-compare-count" class="tag soft">0件</span></div>
- <p class="smallprint">同じ出発地・目的地・排気量で計算した直近5候補を比較。同じ経路なら設定を変えても線が重なります。表示する線と実際に案内するルートは別です。</p>
+ <p class="smallprint">同じ出発地・目的地・排気量で計算した直近5候補を比較。同じ経路なら設定を変えても線が重なります。採用中は青い実線、ほかの候補は色別の破線。実際に案内するのは採用中の1本だけです。</p>
  <label class="route-compare-overlay-label"><input id="route-compare-overlay" type="checkbox" checked><span>ほかの候補を地図に色分けして重ねる（破線）</span></label>
  <div id="route-compare-list" class="route-compare-list"></div>
  <div class="actionrow"><button id="route-compare-clear" type="button" class="secondary">比較候補だけ消す</button></div>
