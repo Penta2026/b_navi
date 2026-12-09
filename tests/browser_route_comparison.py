@@ -53,13 +53,13 @@ with sync_playwright() as playwright:
   assert page.locator('#route-compare-panel').is_visible()
   assert page.locator('.route-compare-item').count()==2
   overlay=page.evaluate("""() => ({
-   paths:map.paths.map(p=>({type:p.type,dash:p.dash,gpx:p.gpx})),
+   paths:map.paths.map(p=>({type:p.type,dash:p.dash,hasGpx:'gpx' in p,hasCues:'cues' in p})),
    active:routeComparisonActiveId,
    count:routeComparisonHistory.length
   })""")
   assert overlay['count']==2 and len(overlay['paths'])==2,overlay
   assert overlay['paths'][0]['type']=='compare'
-  assert 'gpx' not in overlay['paths'][0]
+  assert not overlay['paths'][0]['hasGpx'] and not overlay['paths'][0]['hasCues']
   assert overlay['paths'][1]['type']=='road'
   page.locator('#route-compare-overlay').uncheck()
   assert page.evaluate('map.paths.length')==1
