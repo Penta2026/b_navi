@@ -43,7 +43,7 @@ async function refreshApp(){
   }
   statusEl.textContent='B_Naviを開いています…';
   const target=new URL('./',location.href);
-  target.searchParams.set('bnavi_build','20261208-route-clear-options-v37');
+  target.searchParams.set('bnavi_build','20261209-route-compare-v38');
   location.replace(target.href);
  }catch(error){
   statusEl.textContent='更新できませんでした：'+String(error?.message||error);
