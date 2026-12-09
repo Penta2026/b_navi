@@ -1,0 +1,77 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const C=require('../route-comparison.js');
+const root=path.join(__dirname,'..');
+const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
+const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
+function sample(i=0,{start='34.40000,132.45000',goal='33.92000,132.07000',vehicle=1}={}){
+ return {id:'compare-'+i,type:'normal',start,goal,vehicle,mode:i%3,preferences:{coast:i%2===0},
+  customEnabled:false,via:[],tuning:null,biwakoBridge:false,
+  sections:[{type:'road',points:[[34.4,132.45],[34.2-i*.001,132.24],[33.92,132.07]],gpx:'<?xml version="1.0"?><gpx/>'}],
+  distanceKm:80+i,color:C.COLORS[i%C.COLORS.length]};
+}
+test('compare keeps up to five recent road results with the same S/G and vehicle',()=>{
+ let list=[];
+ for(let i=0;i<8;i++)list=C.insert(list,sample(i)).entries;
+ assert.equal(list.length,5);
+ assert.equal(list[0].id,'compare-3');
+ assert.equal(list.at(-1).id,'compare-7');
+ list=C.insert(list,sample(8,{goal:'34.00000,133.20000'})).entries;
+ assert.equal(list.length,1);
+ assert.equal(list[0].id,'compare-8');
+});
+test('compare does not overwrite a repeated identical option and path',()=>{
+ const x=sample(1),y={...sample(1),id:'new-result'};
+ let list=C.insert([],x).entries;
+ list=C.insert(list,y).entries;
+ assert.equal(list.length,1);
+ assert.equal(list[0].id,'new-result');
+ list=C.insert(list,sample(2)).entries;
+ assert.equal(list.length,2);
+});
+test('comparison visualization strips guidance and excludes walk or bridge reference lines',()=>{
+ const x=sample(1),y=sample(2);
+ x.sections.push({type:'bridge',points:[[34.3,132.2],[34.4,132.3]],gpx:'NEVER_RIDE'});
+ const copied=JSON.stringify([x,y]);
+ const paths=C.previewPaths([x,y],y.id,true);
+ assert.equal(paths.length,1);
+ assert.equal(paths[0].type,'compare');
+ assert.ok(paths[0].dash);
+ assert.equal('gpx' in paths[0],false);
+ assert.equal('cues' in paths[0],false);
+ assert.equal(JSON.stringify([x,y]),copied);
+ assert.equal(C.previewPaths([x,y],null,false).length,2);
+});
+test('comparing non-road reference-only routes is refused',()=>{
+ const x=sample(1);x.type='shimanami';
+ assert.equal(C.insert([],x).entries.length,0);
+ const y=sample(1);y.sections=[{type:'walk',points:[[34,132],[34.1,132.1]]}];
+ assert.equal(C.insert([],y).entries.length,0);
+});
+test('distance comparison uses real route distances, not network calculation time',()=>{
+ assert.equal(C.distanceDifference(78,78),'最短候補');
+ assert.equal(C.distanceDifference(82,80),'+2.0 km（+3%）');
+});
+test('app records only successful calculated normal routes, not reroutes or imported GPX',()=>{
+ assert.match(app,/if\(state\.routeType==='normal'&&state\.currentGpx&&state\.routes\.length\)rememberComparedRoute\(\)/);
+ assert.match(app,/function selectComparedRoute\(id\)/);
+ assert.match(app,/routeView\('normal',selected\.sections,selected\.mainGpx,/);
+ assert.match(app,/\{keepView:true\}\);\s*state\.biwakoBridgeActive=/);
+ assert.match(app,/function clearRouteComparison\(\)/);
+ assert.match(app,/clearRouteComparison\(\);\s*\/\/ Only clear active route preferences/);
+ assert.match(app,/document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:routeComparisonMapPaths\(\)/);
+});
+test('PWA loads comparison module before application and caches same build',()=>{
+ const ver='20261209-route-compare-v38';
+ assert.match(app,/BNAVI_RUNNING_VERSION='v38'/);
+ assert.ok(html.indexOf('route-comparison.js?v='+ver)<html.indexOf('app.js?v='+ver));
+ assert.match(sw,new RegExp('route-comparison\\.js\\?v='+ver));
+ assert.match(sw,new RegExp('bnavi-pc-pwa-'+ver));
+ assert.match(html,/id="route-compare-list"/);
+ assert.match(html,/id="route-compare-overlay"/);
+ assert.match(html,/id="route-compare-clear"/);
+});
