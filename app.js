@@ -359,7 +359,7 @@ function renderRouteComparison(){
  for(const row of routeComparisonHistory){
   const item=document.createElement('div');item.className='route-compare-item';
   const title=document.createElement('div');title.className='route-compare-item-title';
-  const swatch=document.createElement('span');swatch.className='route-compare-swatch';swatch.style.background=row.color;
+  const swatch=document.createElement('span');swatch.className='route-compare-swatch';swatch.style.background=routeComparisonActiveId===row.id&&state.routeType==='normal'&&state.routes.length?'#06799b':row.color;
   const name=document.createElement('strong');name.textContent=row.label;
   title.append(swatch,name);
   const kmText=document.createElement('span');kmText.className='route-compare-km';
@@ -410,6 +410,7 @@ function selectComparedRoute(id){
  routeComparisonVersion++;routeComparisonPathCache=null;
  routeView('normal',selected.sections,selected.mainGpx,
   '比較候補を採用したよ。実際に案内するのは選択したこの1本だけです。再計算はしていません。',{keepView:true});
+ state.biwakoBridgeActive=!!selected.biwakoBridge;
  renderRouteComparison();refreshMap();fitResult();
 }
 function bindRouteComparison(){
