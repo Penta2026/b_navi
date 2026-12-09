@@ -15,6 +15,7 @@ on:
       - 'style.css'
       - 'tests/test_route_comparison.cjs'
       - 'tests/browser_route_comparison.py'
+      - 'tests/browser_real_search_comparison.py'
       - '.github/workflows/bnavi-coast-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -49,3 +50,4 @@ jobs:
         run: |
           python tests/browser_runtime_preference_toggle.py
           python tests/browser_route_comparison.py
+          python tests/browser_real_search_comparison.py
