@@ -1,0 +1,24 @@
+name: B_Navi Public Page Health
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/live_page_health.py'
+      - '.github/workflows/bnavi-live-page-health.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-page:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium
+        run: |
+          python -m pip install 'playwright==1.58.0'
+          python -m playwright install chromium
+      - name: Check served GitHub Pages and actual in-browser interactions
+        run: python tests/live_page_health.py
