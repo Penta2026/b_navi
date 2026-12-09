@@ -504,3 +504,21 @@ body.navigation-active #track-panel,body.free-ride-active #track-panel{display:n
 .position-google-actions a{border:1px solid #b6cfd7;background:#fff;color:#17647b}
 .position-google-actions button{border:1px solid #91bccb;background:#edf8fb;color:#145a70}
 @media(max-width:480px){.position-google-actions{grid-template-columns:1fr}}
+
+
+/* Temporary route comparison: overview rows never alter riding GPX. */
+.route-compare-panel{margin-top:12px;border:1px solid #cbdee7;border-radius:12px;padding:12px;background:#f7fbfd}
+.route-compare-panel[hidden]{display:none!important}
+.route-compare-title{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#214a5b}
+.route-compare-title strong{font-size:14px}
+.route-compare-overlay-label{display:flex;align-items:flex-start;gap:8px;margin:8px 0;font-size:12px;line-height:1.5;cursor:pointer}
+.route-compare-overlay-label input{flex:none;min-width:18px;min-height:18px;margin:0}
+.route-compare-list{display:grid;gap:8px;margin:9px 0}
+.route-compare-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;border:1px solid #d7e4e9;border-radius:9px;padding:9px;background:#fff}
+.route-compare-item-title{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.route-compare-item-title strong{font-weight:650}
+.route-compare-swatch{flex:none;width:13px;height:13px;border-radius:4px;border:1px solid #0002}
+.route-compare-km{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.route-compare-detail{font-size:11px;color:#5b7481;grid-column:1 / -1}
+.route-compare-item button{grid-column:1 / -1;justify-self:start;padding:6px 12px;min-height:34px}
+.route-compare-item button:disabled{opacity:.65}
