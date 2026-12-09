@@ -321,6 +321,10 @@ function rememberComparedRoute(version=null){
   if(!start||!goal)throw Error('出発地・目的地の座標が未設定です');
   const vehicle=Number($('vehicle').value),mode=state.activeRoutingMode;
   const sections=offlinePayload().sections;
+  // Map paths are simplified for rendering. Save the ORIGINAL unsampled
+  // navigation track so GPX turn offsets still match after adopting a route.
+  if(sections[0]?.type==='road'&&state.gpsPoints?.length>1)
+   sections[0]={...sections[0],points:state.gpsPoints.map(p=>p.slice())};
   const entry={
    id:'comparison-'+(++routeComparisonCounter),type:'normal',
    start,goal,vehicle,mode,via:state.via.slice(),
