@@ -62,16 +62,19 @@ test('app records only successful calculated normal routes, not reroutes or impo
  assert.match(app,/routeView\('normal',selected\.sections,selected\.mainGpx,/);
  assert.match(app,/\{keepView:true\}\);\s*state\.biwakoBridgeActive=/);
  assert.match(app,/function clearRouteComparison\(\)/);
- assert.match(app,/clearRouteComparison\(\);\s*\/\/ Only clear active route preferences/);
+ assert.match(app,/routeComparisonActiveId=null;routeComparisonRecordedVersion=-1;/);
+ assert.match(app,/Keep comparison history across full route clears/);
  assert.match(app,/document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:routeComparisonMapPaths\(\)/);
 });
 test('PWA loads comparison module before application and caches same build',()=>{
- const ver='20261209-route-compare-v38';
- assert.match(app,/BNAVI_RUNNING_VERSION='v38'/);
+ const ver='20261209-route-compare-fix-v39';
+ assert.match(app,/BNAVI_RUNNING_VERSION='v39'/);
  assert.ok(html.indexOf('route-comparison.js?v='+ver)<html.indexOf('app.js?v='+ver));
  assert.match(sw,new RegExp('route-comparison\\.js\\?v='+ver));
  assert.match(sw,new RegExp('bnavi-pc-pwa-'+ver));
  assert.match(html,/id="route-compare-list"/);
  assert.match(html,/id="route-compare-overlay"/);
  assert.match(html,/id="route-compare-clear"/);
+ assert.match(html,/id="route-compare-status"/);
+ assert.doesNotMatch(html,/<div id="route-compare-panel" class="route-compare-panel" hidden>/);
 });
