@@ -12,4 +12,9 @@ jobs:
         with:
           node-version: '22'
       - run: node --check exploration-core.js && node --check exploration-map.js && node --check track-recorder.js && node --check map-core.js && node --check app.js && node --check sw.js
-      - run: node --test tests/exploration-core.test.cjs
+      - run: node --test tests/exploration-core.test.cjs tests/test_base_composable_preferences.cjs tests/test_control_row.cjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - run: python tests/browser_map_point_menu.py

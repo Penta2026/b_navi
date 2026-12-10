@@ -23,7 +23,9 @@ test('new service worker cache name activates the new markup and CSS', () => {
  const sw=read('sw.js');
  assert.match(sw,/const CACHE='bnavi-pc-pwa-[^']+'/);
  assert.match(sw,/'.\/index.html'/);
- assert.match(sw,/'.\/style.css'/);
+ const html=read('index.html');
+ const css=html.match(/href="(\.\/style\.css(?:\?[^\"]*)?)"/)[1];
+ assert.ok(sw.includes("'"+css+"'"),css);
 });
 
 test('GPS notification below all six map buttons',()=>{

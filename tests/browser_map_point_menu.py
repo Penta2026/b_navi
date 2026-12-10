@@ -10,7 +10,8 @@ html=(ROOT/'index.html').read_text()
 names=re.findall(r'<script src="\./([^"]+)" defer></script>',html)
 html=re.sub(r'<script\s+src="\./[^"]+"\s+defer></script>','',html)
 html=re.sub(r'<script\s+type="module"\s+src="\./[^"]+"\s*></script>','',html)
-html=html.replace('<link rel="stylesheet" href="./style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
+html=re.sub(r'<link rel="stylesheet" href="\./style\.css(?:\?[^"]*)?">',lambda _: '<style>'+(ROOT/'style.css').read_text()+'</style>',html)
+assert '<style>' in html, 'local stylesheet must be loaded'
 
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])

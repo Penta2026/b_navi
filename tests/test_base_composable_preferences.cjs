@@ -16,17 +16,17 @@ const immutable=src=>{
  assert.ok(start>=0&&end>start);
  return src.slice(start,end).replace(/^[^\n]*\n/,'');
 };
-test('18 preference keys, no invalid choices, and normal preferences still raise signal cost',()=>{
+test('18 preference keys, no invalid choices, and normal preferences retain smart signal cost',()=>{
  const base=read('profiles/bn_125_general.brf');
  const keys=new Set();
  for(const view of choices.view)for(const ride of choices.ride)for(const backroad of choices.backroad){
   const raw={preferences:{view,ride,backroad}};
   keys.add(t.key(raw,1));
   assert.equal(t.isDefault(raw,1),false);
-  assert.equal(signal(t.tuneProfile(base,raw,1)),850);
+  assert.equal(signal(t.tuneProfile(base,raw,1)),180);
  }
  assert.equal(keys.size,18);
- assert.deepEqual(t.normalizePreferences({view:'bogus',ride:'bogus',backroad:'true'}),{view:'normal',ride:'normal',backroad:false,coast:false});
+ assert.deepEqual(t.normalizePreferences({view:'bogus',ride:'bogus',backroad:'true'}),{view:'normal',ride:'normal',cruiseWidth:'standard',backroad:false,coast:false,signalUltra:false});
  assert.equal(t.tuneProfile(base,null,1),base); // preserve public API for older stored routes
  assert.equal(t.SIGNAL_TRIAL_COST,850);
 });
@@ -38,7 +38,8 @@ for(const [v,kind] of ['50','125','big'].entries())for(const [mode,n] of ['begin
   const legalGates=immutable(base);
   for(const view of choices.view)for(const ride of choices.ride)for(const backroad of choices.backroad){
    const output=t.tuneProfile(base,{preferences:{view,ride,backroad}},v,mode);
-   assert.equal(signal(output),850);
+   assert.equal(signal(output),mode===0?120:180);
+   assert.equal(signal(t.tuneProfile(base,{preferences:{view,ride,backroad,signalUltra:true}},v,mode)),850);
    assert.notEqual(output,base);
    assert.equal(immutable(output),legalGates);
    assert.match(output,/max 1\.01/);
@@ -62,7 +63,7 @@ test('scenic and distance, cruise and efficiency select distinct profile costs',
  assert.ok(!other({view:'distance'}).includes('assign additive_scenic_bias'));
  assert.ok(trunk(other({view:'distance'}))<trunk(other({view:'normal'})));
  assert.ok(lane(other({ride:'cruise'}))>lane(other({ride:'efficient'})));
- assert.equal(signal(other({view:'distance',ride:'efficient',backroad:true})),850);
+ assert.equal(signal(other({view:'distance',ride:'efficient',backroad:true})),180);
 });
 test('126cc+ fast-travel remains a standalone, untouched base profile',()=>{
  assert.equal(client.profileName(2,3),'bn_big_fasttravel_priority');
