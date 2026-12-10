@@ -33,6 +33,7 @@
   }
  }
  function start(which){
+  if(window.BNaviExplore?.isBrowsing())return;
   if(which!=='free')return; // Standalone radar has been removed: radar requires active voice guidance.
   if(state.navActive){status('音声案内中は地図上部の📡でレーダーに切り替えてね。');panel.hidden=false;return;}
   if(mode==='free'){stop();return}

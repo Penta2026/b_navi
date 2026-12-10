@@ -28,6 +28,7 @@
    requestAnimationFrame(()=>{sheet.scrollTop=sheet.scrollHeight;});
  };
  function toggleSheet(open){
+   if(open&&window.BNaviExplore?.isBrowsing())return;
    if(open)closePlaces();
    sheet.classList.toggle('sheet-open',open);
    syncToolbar();
@@ -44,6 +45,7 @@
  placeDialog.addEventListener('close',syncToolbar);
  function safeShowModal(dialog){if(!dialog)return;try{if(dialog.open)dialog.close();dialog.showModal()}catch{dialog.setAttribute('open','open')}}
  function showPlaces(tab){
+   if(window.BNaviExplore?.isBrowsing())return;
    // Mobile search is non-modal so the same bottom tab remains tappable.
    // Keep the dialog DOM alive while hidden: queries and results are preserved.
    if(isMobile()&&placeDialog.open&&currentPlaceTab===tab){closePlaces();return;}
@@ -66,6 +68,7 @@
  function favorites(){try{const x=JSON.parse(localStorage.getItem('bnavi.favorites.v1')||'[]');return Array.isArray(x)?x.filter(f=>f&&typeof f.name==='string'&&typeof f.coord==='string').slice(0,300):[]}catch{return []}}
  function saveFavorites(data){try{localStorage.setItem('bnavi.favorites.v1',JSON.stringify(data));return true}catch{alert('端末への保存に失敗したよ。空き容量やブラウザの設定を確認してね。');return false}}
  function selectPlace(name,coord,meta={}){
+  if(window.BNaviExplore?.isBrowsing())return;
   // Hand-picked map coordinates are intentional; only provider search hits
   // receive automatic source-quality classification.
   const hasSearchSource=Boolean(meta.source||meta.locationClass||meta.precision||meta.osmKey||meta.positionQuality);
@@ -459,6 +462,7 @@
  }
 
  function applySelected(kind){
+   if(window.BNaviExplore?.isBrowsing())return;
    if(!picked)return;
    // Address-area centroids are not facility entrances. Explicit approval is
    // required; there is no per-user GPS correction database.
@@ -548,6 +552,7 @@
  }
 
  async function runSearch(q,forcedAddress=false){
+   if(window.BNaviExplore?.isBrowsing())return;
    if(searchBusy||!q)return;
    cancelSuggestions();
    const ext=$('online-map-search');if(ext)ext.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);

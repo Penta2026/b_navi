@@ -456,11 +456,14 @@ function bindRouteComparison(){
 }
 
 function getMarkers(){const markers=[];try{const p=inputPoint('start');if(p)markers.push({point:p,label:'出発',symbol:'S',color:'#15955f'});}catch{}state.via.forEach((str,i)=>{try{markers.push({point:parsePoint(str),label:'経由'+(i+1),symbol:String((i+1)%10),color:'#df9237'});}catch{}});try{const p=inputPoint('goal');if(p)markers.push({point:p,label:'目的地',symbol:'G',color:'#cc4f57'});}catch{}return markers;}
+window.BNaviCanBrowseExploration=()=>!state.navActive&&!freeRideInProgress()&&!state.demoTimer&&!$('calculate').disabled;
+window.BNaviApplyExplorationMode=on=>{if(on)state.followGps=false;refreshMap();};
 function refreshMap(){
  // Free ride hides ONLY the planned route geometry, never its data or markers.
  // Preserve S/G, via, GPX and the current route for normal navigation after a ride.
- const paths=document.body.classList.contains('free-ride-active')?[]:routeComparisonMapPaths();
- map.setData(paths,getMarkers(),state.location);
+ const browse=window.BNaviExplore?.isBrowsing();
+ const paths=browse||document.body.classList.contains('free-ride-active')?[]:routeComparisonMapPaths();
+ map.setData(paths,browse?[]:getMarkers(),state.location);
 }
 function persist(){try{localStorage.setItem('bnavi.pc.v1',JSON.stringify({start:$('start').value,goal:$('goal').value,via:state.via,vehicle:$('vehicle').value,mode:$('mode').value,customEnabled,routePreferences:currentPreferences()}));}catch{}}
 function restore(){try{
@@ -773,7 +776,7 @@ $('route-api-save').addEventListener('click',()=>{try{const raw=$('route-api-bas
 $('route-api-clear').addEventListener('click',()=>{localStorage.removeItem(API_CONFIG_KEY);updateApiSettings();refreshServer()});
 updateApiSettings();
 async function postApi(path,points){const form=new URLSearchParams({vehicle:$('vehicle').value,mode:String(state.activeRoutingMode??routingMode()),points:points.map(fmt).join('|')});const response=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});const text=await response.text();if(!response.ok)throw new Error(text.slice(0,300));return {response,text};}
-async function calculate(){const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
+async function calculate(){if(window.BNaviExplore?.isBrowsing())return;const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
  const userPoints=getRequestPoints();
  state.activeRoutingVehicle=Number($('vehicle').value);state.activeRoutingMode=routingMode();
   // Search-time geographic screening; actual bridge crossing is verified after routing.
@@ -1448,6 +1451,7 @@ function syncNavigationButtons(){const allowed=canVoiceNavigate();for(const id o
  syncNavigationHud();
 }
 function startVoiceGuidance(){
+ if(window.BNaviExplore?.isBrowsing())return;
  if(state.routeType==='shimanami'&&Number($('vehicle').value)===2){
   $('nav-status').textContent='126cc以上では原付用の橋参考線を走行案内に利用できません。車種に合うルートを検索してね。';return;
  }
@@ -1523,6 +1527,7 @@ function showGpsMessage(message,ms=0){const el=$('map-gps-message');el.textConte
 // Single tap retains the existing GPS-follow behavior.
 let lastLocationTapAt=0,locationSelectionPending=false;
 function selectCurrentGpsPoint(){
+ if(window.BNaviExplore?.isBrowsing())return;
  if(locationSelectionPending)return;
  if(!window.isSecureContext||!navigator.geolocation){
   showGpsMessage('現在地の地点登録には、HTTPSと位置情報の許可が必要だよ。',4000);return;
