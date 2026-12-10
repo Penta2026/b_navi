@@ -110,7 +110,7 @@ class MapCore{
   fit(points){const p=points.filter(v=>Array.isArray(v)&&v.length===2&&v.every(Number.isFinite));if(!p.length)return;let north=Math.max(...p.map(x=>x[0])),south=Math.min(...p.map(x=>x[0])),east=Math.max(...p.map(x=>x[1])),west=Math.min(...p.map(x=>x[1]));const w=Math.max(100,this.el.clientWidth-110),h=Math.max(120,this.el.clientHeight-110);let zoom=3;for(let z=18;z>=3;z--){const a=project(north,west,z),b=project(south,east,z);if(b.x-a.x<=w&&b.y-a.y<=h){zoom=z;break;}}const u=project(north,west,zoom),v=project(south,east,zoom),mid=unproject((u.x+v.x)/2,(u.y+v.y)/2,zoom);this.center(mid.lat,mid.lon,zoom);}
   setData(paths,markers,gps){if(this.paths!==paths)this._pathCache=null;this.paths=paths||[];this.markers=markers||[];this.gps=gps||null;this.schedule();}
   schedule(){if(this.raf)return;this.raf=requestAnimationFrame(()=>{this.raf=0;this.render();});}
-  render(){const w=this.el.clientWidth,h=this.el.clientHeight;if(w<1||h<1)return;const z=this.zoom,c=project(this.lat,this.lon,z),tlx=c.x-w/2,tly=c.y-h/2;this.svg.setAttribute('viewBox',`0 0 ${w} ${h}`);this.onMapFrame?.(this);
+  render(){const w=this.el.clientWidth,h=this.el.clientHeight;if(w<1||h<1)return;const z=this.zoom,c=project(this.lat,this.lon,z),tlx=c.x-w/2,tly=c.y-h/2;this.svg.setAttribute('viewBox',`0 0 ${w} ${h}`);this.onMapFrame?.(this);window.BNaviExplore?.frame(this);
    // Only request raster tiles within the rotated viewport, plus a small drag buffer.
    // The old diagonal overscan loaded many unnecessary OSM tiles on phones.
    const radians=this.bearing*DEG,cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians));
