@@ -1,0 +1,15 @@
+name: Exploration v42 checks
+on:
+  push:
+    branches: [exploration-v42]
+  workflow_dispatch:
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check exploration-core.js && node --check exploration-map.js && node --check track-recorder.js && node --check map-core.js && node --check app.js && node --check sw.js
+      - run: node --test tests/exploration-core.test.cjs
