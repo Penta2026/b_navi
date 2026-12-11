@@ -19,3 +19,4 @@ Phase 10.4: integration tests with mocked external routing, ordered progress on 
 Release UI: single terrain selector (mountain/coast/river), default coast, retired DIG-only backroad and signal overrides. Guide options unchanged.
 v49: add default automatic terrain (no explicit terrain bias), preserve terrain when restoring saved routes; skip optional terrain discovery in automatic mode.
 Phase 11: session-only DIG style comparisons keyed by identical ordered points, vehicle and preferences. Compare selected candidates, toggle colored layers, restore one for existing validated adoption. No extra routing requests. Unknown terrain explicitly unassessed.
+v51: compare up to 12 calculated style/terrain pairs in one session; terrain changes do not invalidate comparison, other preferences do. Restore both style and terrain before adoption.
