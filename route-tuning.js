@@ -53,12 +53,12 @@ function preferenceKey(value){
  const p=normalizePreferences(value);
  return 'base-options-v5:'+p.view+':'+p.ride+':'+(p.backroad?'1':'0')+':'+(p.coast?'1':'0')+':'+(p.signalUltra?'ultra':'smart')+':'+(p.ride==='cruise'?p.cruiseWidth:'standard');
 }
-function tunePreferences(base,prefs,vehicle,mode=1){
+function tunePreferences(base,prefs,vehicle,mode=1,dig=false){
  const p=normalizePreferences(prefs),kind=Number(vehicle),baseMode=Number(mode);
  if(![0,1,2].includes(kind))throw Error('車種の指定が不正です');
  if(![0,1,2].includes(baseMode))throw Error('基本モードの指定が不正です');
  let out='# B_Navi base-mode additive preferences: '+preferenceKey(p)+
-   ' / signal preference='+(p.signalUltra?SIGNAL_TRIAL_COST:(baseMode===0?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST))+' / enjoyable detour target about +20%, not guaranteed\n'+base;
+   ' / signal preference='+(p.signalUltra?SIGNAL_TRIAL_COST:(baseMode===0&&!dig?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST))+' / enjoyable detour target about +20%, not guaranteed\n'+base;
  const delta={trunk:0,primary:0,secondary:0,tertiary:0,unclassified:0,residential:0,lanes1:0,lanes15:0,turn:0};
  const apply=x=>{for(const [k,v] of Object.entries(x))delta[k]+=v;};
  if(p.backroad)apply(BACKROAD_BIAS[baseMode]);
@@ -111,7 +111,7 @@ function tunePreferences(base,prefs,vehicle,mode=1){
  // Smart routing is the default independent of coast. Excessive signal
  // avoidance can cause massive inland detours. Ultra is an explicit choice.
  const desiredSignalCost=p.signalUltra?SIGNAL_TRIAL_COST:
-    (baseMode===0?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST);
+    (baseMode===0&&!dig?SIGNAL_NORMAL_BEGINNER_COST:SIGNAL_NORMAL_OTHER_COST);
  nodes=replaceUnique(nodes,/^(\s*switch highway=traffic_signals\s+)([0-9]+(?:\.[0-9]+)?)(\s*)$/m,
   'traffic_signals',()=>desiredSignalCost);
  out=head+nodes;
@@ -390,7 +390,25 @@ function tuneProfile(base,raw,vehicle,mode=1){
  if(!/max 1\.01/.test(out))throw Error('基本BRFのコスト下限ガードが見つかりません');
  return allowRequestedBiwakoToll(out,v,mode);
 }
-const api={DEFAULT,LIMIT,STEP,STYLE_SPECS,PREFERENCE_CHOICES,SIGNAL_TRIAL_COST,BACKROAD_BIAS,normalizePreferences,normalize,isDefault,key,tuneFastTravelPreferences,tuneProfile};
+function tuneDigPreferences(base,prefs,vehicle,style){
+ const modes={smart:0,adventure:2,luxury:1};if(!Object.hasOwn(modes,style))throw Error('ディグスタイルが不正です');
+ const p=normalizePreferences(prefs);let src=base;
+ // Luxury already has scenic bias; reuse the same expression anchor and
+ // keep the original forest reward. Scenic ON increases it via additive bias.
+ if(src.includes('assign dig_scenic_bias')){
+  if(p.coast)src=src.replace(/(switch estimated_river_class=[3-6] )-[0-9.]+/g,(_,prefix)=>prefix+'0');
+  if(p.view==='scenic'){
+   const anchor='    add traffic_route_bias\n        add ride_width_surface_bias dig_scenic_bias';
+   if(!src.includes(anchor))throw Error('DIG景観式が不正です');
+   src=src.replace(anchor,'    add traffic_route_bias ride_width_surface_bias');
+   src=tunePreferences(src,p,vehicle,modes[style],true);
+   src=src.replace('add ride_width_surface_bias additive_scenic_bias','add ride_width_surface_bias\n            add additive_scenic_bias dig_scenic_bias');
+   return src;
+  }
+ }
+ return tunePreferences(src,p,vehicle,modes[style],true);
+}
+const api={tuneDigPreferences,DEFAULT,LIMIT,STEP,STYLE_SPECS,PREFERENCE_CHOICES,SIGNAL_TRIAL_COST,BACKROAD_BIAS,normalizePreferences,normalize,isDefault,key,tuneFastTravelPreferences,tuneProfile};
 root.BNaviRouteTuning=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

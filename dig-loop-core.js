@@ -45,8 +45,22 @@ function applyDistanceBudget(baselineMeters,candidates){
  accepted.sort((a,b)=>bucket(a)-bucket(b)||Number(a.distanceBand==='extended')-Number(b.distanceBand==='extended')||a.overlap.ratio-b.overlap.ratio||a.meters-b.meters||a.alternative-b.alternative);
  return {accepted,rejected,maxMeters,baselineMeters,policy:DISTANCE_POLICY};
 }
-async function generate({points,vehicle,style,query,onProgress=()=>{},isCurrent=()=>true}){const stops=validateLoop(points);if(![0,1,2].includes(vehicle)||!['smart','adventure','luxury'].includes(style)||typeof query!=='function')throw Error('ディグ条件が不正です');const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};const candidates=[],errors=[];const request=async (kind,alternative)=>{check();onProgress(kind==='baseline'?'基準周遊距離を計算中':'ディグ候補 '+(alternative+1)+' を計算中');const result=await query(stops,vehicle,style,kind,alternative);check();return {...result,kind,alternative,meters:verifyTrack(result.track,stops)}};
+function coastalVariant(points,bundled){
+ if(typeof bundled!=='function')return null;const out=[points[0]];let added=0;
+ for(let i=1;i<points.length;i++){const anchors=bundled(points[i-1],points[i])||[];if(!added&&anchors.length&&points.length+anchors.length<=52){out.push(...anchors.map(a=>a.point));added+=anchors.length}out.push(points[i])}return added?out:null;
+}
+function preferCoastal(candidates){
+ // Explicit coast choice can trade up to 10 overlap percentage points
+ // for meaningful extra coastal distance; never override the distance cap.
+ if(!candidates.length)return candidates;const best=candidates[0];
+ if(!best.coast)return candidates;
+ const eligible=candidates.filter(c=>c.coast&&c.overlap.ratio<=best.overlap.ratio+.10&&c.coast.coastalKm>=best.coast.coastalKm+5&&c.coast.fraction>=best.coast.fraction+.03);
+ eligible.sort((a,b)=>b.coast.coastalKm-a.coast.coastalKm||a.overlap.ratio-b.overlap.ratio);
+ const first=eligible[0];return first?[first,...candidates.filter(c=>c!==first)]:candidates;
+}
+async function generate({points,vehicle,style,query,onProgress=()=>{},isCurrent=()=>true,coastScore=null,coastalPoints=null}){const stops=validateLoop(points);if(![0,1,2].includes(vehicle)||!['smart','adventure','luxury'].includes(style)||typeof query!=='function')throw Error('ディグ条件が不正です');const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};const candidates=[],errors=[];const request=async (kind,alternative,requested=stops)=>{check();onProgress(kind==='baseline'?'基準周遊距離を計算中':'ディグ候補 '+(alternative+1)+' を計算中');const result=await query(requested,vehicle,style,kind,alternative);check();return {...result,kind,alternative,meters:verifyTrack(result.track,requested)}};
 const baseline=await request('baseline',0);for(const alt of [0,1,2]){try{const x=await request('dig',alt);if(!candidates.some(y=>JSON.stringify(y.track.points)===JSON.stringify(x.track.points)))candidates.push(x)}catch(e){check();errors.push({alternative:alt,message:String(e.message||e)});if(/HTTP (403|429|502|503)|通信エラー/.test(String(e.message)))break}}
-if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));const budget=applyDistanceBudget(baseline.meters,rankCandidates(candidates));return {baseline:{...baseline,overlap:overlap(baseline.track.points)},candidates:budget.accepted,rejected:budget.rejected,maxMeters:budget.maxMeters,policy:budget.policy,errors};}
-const api={meters,length,validateLoop,verifyTrack,overlap,rankCandidates,DISTANCE_POLICY,applyDistanceBudget,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(coastalPoints&&candidates.length&&!errors.some(e=>/HTTP (403|429|502|503)|通信エラー/.test(e.message))){try{const x=await request('dig',0,coastalPoints);if(!candidates.some(y=>JSON.stringify(y.track.points)===JSON.stringify(x.track.points)))candidates.push(x)}catch(e){check();errors.push({alternative:0,message:String(e.message||e)})}}
+if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));const budget=applyDistanceBudget(baseline.meters,rankCandidates(candidates));return {baseline:{...baseline,overlap:overlap(baseline.track.points)},candidates:coastScore?preferCoastal(budget.accepted.map(c=>({...c,coast:coastScore(c.track.points)}))):budget.accepted,rejected:budget.rejected,maxMeters:budget.maxMeters,policy:budget.policy,errors};}
+const api={meters,length,validateLoop,verifyTrack,overlap,rankCandidates,DISTANCE_POLICY,applyDistanceBudget,coastalVariant,preferCoastal,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

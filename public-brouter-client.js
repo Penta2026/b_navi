@@ -74,7 +74,8 @@ async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1)
  const url=new URL('./profiles/'+name+'.brf',location.href);
  const p=await netFetch(url,{cache:'no-store'});if(!p.ok)throw Error('走行プロファイルを取得できません HTTP '+p.status);
  const baseline=await p.text();if(!baseline.includes('---context:way')||!baseline.includes('---context:node'))throw Error('プロファイルが不正です');
- const brf=custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
+ const digStyle=name.match(/_dig_(smart|adventure|luxury)$/)?.[1];
+ const brf=digStyle&&custom?tuner.tuneDigPreferences(baseline,custom.preferences,vehicle,digStyle):custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
  let resp;
  try{
   resp=await publicFetch(netFetch,SERVER+'/profile',{method:'POST',headers:{'Content-Type':'text/plain'},body:brf,signal:AbortSignal.timeout(30000),credentials:'omit'});
@@ -107,10 +108,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const started=Date.now();const progress=(phase,message)=>{if(typeof onProgress==='function')onProgress({phase,message,elapsedMs:Date.now()-started})};
  if(!Array.isArray(points)||points.length<2||points.length>52||points.some(p=>!validPoint(p)))throw Error('経路地点が不正です');
  const profile=requestOptions?.digStyle!==undefined?digProfileName(vehicle,requestOptions.digStyle):profileName(vehicle,mode);
- if(requestOptions?.digStyle!==undefined&&custom)throw Error('ディグ追加オプションは未実装です');
+ if(requestOptions?.digStyle!==undefined&&custom&&(!custom.preferences||Object.keys(custom).some(k=>k!=='preferences')))throw Error('ディグ追加オプション以外の調整は未対応です');
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
- const cacheKey=isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v1:'+tuner.key(custom,vehicle):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
