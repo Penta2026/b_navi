@@ -48,19 +48,19 @@ function anchorsForStage(stage,elements,router,nearest,vehicle,style,terrain=nul
  candidates.sort((a,b)=>(a.side===side?0:1)-(b.side===side?0:1)||a.score-b.score);
  return candidates.length?[candidates[0].point]:[];
 }
-async function generate({points,vehicle,style,router,geometry,refs,query,bridgePreview,onProgress=()=>{},isCurrent=()=>true,perimeterElements=[],nearestCoast=null,terrain=null,preferences=null}){
+async function generate({points,vehicle,style,router,geometry,refs,query,bridgePreview,onProgress=()=>{},isCurrent=()=>true,perimeterElements=[],nearestCoast=null,terrain=null,preferences=null,autoMix=false}){
  const stops=C.validateLoop(points);if(![0,1].includes(vehicle))throw Error('しまなみディグは原付・125cc以下の試験対応です。大型の島渡りは案内モードを利用してね。');
  if(!router.needsSpecialJourney(stops,vehicle))throw Error('島渡りを含む拠点・経由地を指定してね。');
  const stages=router.plan(stops,vehicle,geometry,refs),roadCount=stages.filter(s=>s.type==='road').length;
  if(roadCount>18)throw Error('島内道路区間が多すぎます。経由地を減らして試してね。');
- const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};
- const run=async(kind,alt)=>summarize(await router.compose(stops,vehicle,1,{geometry,refs,bridgePreview,onProgress:s=>{check();onProgress((kind==='baseline'?'基準':'島内ディグ')+' 道路 '+s.index+'/'+s.total)},query:async(p,v,m,stage)=>{check();const anchors=kind==='dig'&&alt===1&&nearestCoast?anchorsForStage(stage,perimeterElements,router,nearestCoast,v,style,terrain,preferences):[];const requested=anchors.length&&p.length===2?[p[0],...anchors,p[1]]:p;const r=await query(requested,v,style,kind,anchors.length?0:alt,stage);if(anchors.some(q=>!r.track?.points?.some(z=>C.meters(q,z)<=100)))throw Error('外周道路の経由位置を確認できません');check();return r}}));
+ const T=root.BNaviDigTerrain, mix=autoMix?T.mixPlan(stages):new Map();const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};
+ const run=async(kind,alt)=>summarize(await router.compose(stops,vehicle,1,{geometry,refs,bridgePreview,onProgress:s=>{check();onProgress((kind==='baseline'?'基準':'島内ディグ')+' 道路 '+s.index+'/'+s.total)},query:async(p,v,m,stage)=>{check();const choice=kind==='dig'&&alt>=1&&mix.size?T.mixChoice(mix,stage,alt===2):'auto';const selected=autoMix?T.mixPreferences(choice):preferences;const anchors=kind==='dig'&&alt>=1&&nearestCoast&&(!autoMix||choice!=='auto')?anchorsForStage(stage,perimeterElements,router,nearestCoast,v,style,terrain,selected):[];const requested=anchors.length&&p.length===2?[p[0],...anchors,p[1]]:p;const r=await query(requested,v,style,kind,anchors.length?0:Math.min(alt,1),stage,choice);if(anchors.some(q=>!r.track?.points?.some(z=>C.meters(q,z)<=100)))throw Error('外周道路の経由位置を確認できません');check();return r}}));
  const baseline=await run('baseline',0);check();
  const candidates=[],errors=[];
  // Use one DIG pass and at most one alternative pass; avoid simultaneous public requests.
- for(const alt of [0,1]){try{const r=await run('dig',alt);if(!candidates.some(c=>JSON.stringify(c.sections.map(s=>s.points))===JSON.stringify(r.sections.map(s=>s.points))))candidates.push({...r,alternative:alt})}catch(e){check();errors.push(String(e.message||e));if(/HTTP (403|429|502|503)|通信エラー/.test(String(e.message)))break}}
+ for(const alt of (mix.size?[0,1,2]:[0,1])){try{const r=await run('dig',alt);if(!candidates.some(c=>JSON.stringify(c.sections.map(s=>s.points))===JSON.stringify(r.sections.map(s=>s.points))))candidates.push({...r,alternative:alt,mix:alt>=1&&mix.size?T.mixScore(r.sections,stages,mix,terrain,alt===2):null,mixAttempt:alt>=1&&mix.size? (alt===1?'山→海':'海→山'):null})}catch(e){check();errors.push(String(e.message||e));if(/HTTP (403|429|502|503)|通信エラー/.test(String(e.message)))break}}
  if(!candidates.length)throw Error('島内ディグ候補なし：'+(errors[0]||'道路経路未確認'));
- const budget=C.applyDistanceBudget(baseline.meters,candidates);return {baseline,candidates:terrain&&preferences?root.BNaviDigTerrain.rank(budget.accepted.map(c=>({...c,terrain:root.BNaviDigTerrain.score(c.sections,terrain,preferences,.5)}))):budget.accepted,rejected:budget.rejected,maxMeters:budget.maxMeters,errors};
+ const budget=C.applyDistanceBudget(baseline.meters,candidates);return {baseline,candidates:autoMix?T.rankMix(budget.accepted):terrain&&preferences?root.BNaviDigTerrain.rank(budget.accepted.map(c=>({...c,terrain:root.BNaviDigTerrain.score(c.sections,terrain,preferences,.5)}))):budget.accepted,rejected:budget.rejected,maxMeters:budget.maxMeters,errors};
 }
 const api={roadOverlap,summarize,perimeterQuery,anchorsForStage,generate};root.BNaviDigShimanami=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
