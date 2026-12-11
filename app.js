@@ -1706,18 +1706,21 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v46-dev2';
+const BNAVI_RUNNING_VERSION='v46-dev3';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
+const DIG_STYLE_NOTES={smart:'走りやすい道路・流れの良さを優先',adventure:'狭い地方道や裏道を積極的に探索',luxury:'森林・水辺などの景観推定を優先'};
+function readDigStyle(){try{const d=JSON.parse(localStorage.getItem('bnavi.dig-style.v1')||'null');return {vehicle:['0','1','2'].includes(d?.vehicle)?d.vehicle:'1',style:Object.hasOwn(DIG_STYLE_NOTES,d?.style)?d.style:'smart'}}catch{return {vehicle:'1',style:'smart'}}}
 let guideDraft=null;
 function readDigDraft(){try{const d=JSON.parse(localStorage.getItem(DIG_DRAFT_KEY)||'null');return {start:typeof d?.start==='string'?d.start:'',via:Array.isArray(d?.via)?d.via.filter(x=>typeof x==='string').slice(0,50):[]}}catch{return {start:'',via:[]}}}
 function digPoints(){const base=$('start').value.trim();if(!base)throw Error('拠点を登録してね。');if(!state.via.length)throw Error('経由地を1つ以上登録してね。');if(state.via.length>50)throw Error('経由地は50件までだよ。');const p=parsePoint(base),via=state.via.map(parsePoint);if(via.some(q=>q[0]===p[0]&&q[1]===p[1]))throw Error('拠点とは異なる経由地を登録してね。');return [p,...via,p.slice()]}
 function bindJourneyMode(){const button=$('journey-mode-toggle');if(!button)return;
+const saveStyle=()=>{const vehicle=$('dig-vehicle').value,style=$('dig-style').value;$('dig-style-note').textContent=DIG_STYLE_NOTES[style]||'';try{localStorage.setItem('bnavi.dig-style.v1',JSON.stringify({vehicle,style}))}catch{}};const initialStyle=readDigStyle();$('dig-vehicle').value=initialStyle.vehicle;$('dig-style').value=initialStyle.style;for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',saveStyle);saveStyle();
 const saveDraft=()=>{try{localStorage.setItem(DIG_DRAFT_KEY,JSON.stringify({start:$('start').value,via:state.via.slice()}))}catch{}};
 const updateInputStatus=()=>{if(journeyMode!=='dig')return;const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
-const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング（開発中）':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
-window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints};
+const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング（開発中）':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
+window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
 button.addEventListener('click',()=>{if(state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
@@ -1748,7 +1751,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-phase2-v46');
+   url.searchParams.set('bnavi_build','20261211-dig-phase3-v46');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){

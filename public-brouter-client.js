@@ -50,6 +50,7 @@ const profileNames=[['bn_50_beginner','bn_50_general','bn_50_explore'],['bn_125_
 const commands={1:'straight',2:'left',3:'slight left',4:'sharp left',5:'right',6:'slight right',7:'sharp right',8:'keep left',9:'keep right',10:'u-turn',11:'u-turn',13:'roundabout',14:'roundabout',17:'exit left',18:'exit right',100:'destination'};
 function xml(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;')}
 function profileName(vehicle,mode){const v=Number(vehicle),m=Number(mode);if(!Number.isInteger(v)||!Number.isInteger(m)||!profileNames[v]?.[m])throw Error('車種と走り方の指定が不正です');return profileNames[v][m]}
+function digProfileName(vehicle,style){const v=Number(vehicle);if(!Number.isInteger(v)||!['50','125','big'][v]||!['smart','adventure','luxury'].includes(style))throw Error('ディグの車種・スタイルが不正です');return 'bn_'+['50','125','big'][v]+'_dig_'+style}
 function validPoint(point){return Array.isArray(point)&&point.length>=2&&point.every((v,i)=>i<2?Number.isFinite(v):true)&&point[0]>=-90&&point[0]<=90&&point[1]>=-180&&point[1]<=180}
 function trackFromGeoJSON(data){const f=(data?.type==='FeatureCollection'?data.features:[data]).find(f=>f?.geometry?.type==='LineString'&&Array.isArray(f.geometry.coordinates)&&f.geometry.coordinates.length>=2);
  if(!f)throw Error('公開BRouterから有効な経路が返っていません');
@@ -105,7 +106,8 @@ function validateNogos(options){
 async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=null,requestOptions=null){
  const started=Date.now();const progress=(phase,message)=>{if(typeof onProgress==='function')onProgress({phase,message,elapsedMs:Date.now()-started})};
  if(!Array.isArray(points)||points.length<2||points.length>52||points.some(p=>!validPoint(p)))throw Error('経路地点が不正です');
- const profile=profileName(vehicle,mode);
+ const profile=requestOptions?.digStyle!==undefined?digProfileName(vehicle,requestOptions.digStyle):profileName(vehicle,mode);
+ if(requestOptions?.digStyle!==undefined&&custom)throw Error('ディグ追加オプションは未実装です');
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
  const cacheKey=isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
@@ -141,6 +143,6 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query};root.BNaviPublicBrouter=api;
+const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

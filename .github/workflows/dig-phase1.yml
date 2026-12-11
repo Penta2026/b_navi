@@ -11,5 +11,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check app.js && node --check sw.js
-      - run: node --test tests/dig-mode-phase2.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
+      - run: node --check app.js && node --check sw.js && node --check public-brouter-client.js
+      - run: node --test tests/dig-mode-phase2.test.cjs tests/dig-profiles.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
