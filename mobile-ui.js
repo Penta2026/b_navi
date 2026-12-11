@@ -464,6 +464,7 @@
  function applySelected(kind){
    if(window.BNaviExplore?.isBrowsing())return;
    if(!picked)return;
+   const dig=window.BNaviJourneyMode?.isDig();if(dig&&kind==='goal')return;
    // Address-area centroids are not facility entrances. Explicit approval is
    // required; there is no per-user GPS correction database.
    if(picked.approximate&&(kind==='goal'||kind==='via')){
@@ -474,7 +475,7 @@
    else{$(kind).value=picked.coord}
    rememberPlaceLabel(picked.coord,picked.name);renderVia();refreshMap();fitMarkers();persist();setPick(kind);
    if($('place-action-dialog').open)$('place-action-dialog').close();
-   setMessage('「'+picked.name+'」を'+(kind==='start'?'出発地':kind==='goal'?'目的地':'経由地')+'に設定したよ。');
+   setMessage('「'+picked.name+'」を'+(kind==='start'?(dig?'拠点':'出発地'):kind==='goal'?'目的地':'経由地')+'に設定したよ。');
  }
  function showSearchResult(row,el,kind='place'){
    const card=document.createElement('div');card.className='place-result';

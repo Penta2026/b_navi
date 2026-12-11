@@ -12,4 +12,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check app.js && node --check sw.js
-      - run: node --test tests/dig-mode-phase1.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
+      - run: node --test tests/dig-mode-phase2.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
