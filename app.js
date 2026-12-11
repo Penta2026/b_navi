@@ -1706,7 +1706,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v42';
+const BNAVI_RUNNING_VERSION='v43';
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1730,7 +1730,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261210-exploration-v42');
+   url.searchParams.set('bnavi_build','20261211-purple-gpx-v43');
    location.replace(url.href);
   }catch(error){
    updating=false;button.disabled=false;button.textContent='↻ 更新';
