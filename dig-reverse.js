@@ -68,7 +68,7 @@ async function islandMidReverse(record,o){
  for(let cp=2;cp<plan.points.length-1;cp++){const originalCheckpoint=n-cp+2;const old=oldStages.map((s,i)=>({...s,original:record.sections[i]})).filter(s=>s.checkpoint===originalCheckpoint).reverse();pairs.set(cp,old);}
  const stageKey=s=>JSON.stringify([s.type,s.checkpoint,s.from,s.to]);const matched=new Map();
  function pairBlock(stages){for(const [cp,old] of pairs){const fresh=stages.filter(s=>s.checkpoint===cp);if(fresh.length!==old.length)throw Error('逆方向の橋・IC区間構成が一致しません');fresh.forEach((s,i)=>{const o=old[i];if(s.type!==o.type||C.meters(s.from,o.to)>30||C.meters(s.to,o.from)>30||s.type==='bridge'&&s.bridgeIndex!==o.bridgeIndex)throw Error('逆方向の疑似拠点が一致しません');matched.set(stageKey(s),o.original)})}}
- function requestedFor(s,p){const old=matched.get(stageKey(s));return old&&s.type==='road'?roadAnchors(s,old):p;}
+ function requestedFor(s,p){let old=matched.get(stageKey(s));if(!old&&s.type==='road'){const candidates=oldStages.map((o,i)=>({o,i})).filter(({o})=>o.type==='road'&&C.meters(s.from,o.to)<=25&&C.meters(s.to,o.from)<=25);if(candidates.length===1){old=record.sections[candidates[0].i];matched.set(stageKey(s),old)}}return old&&s.type==='road'?roadAnchors(s,old):p;}
  // Reverse the actual outstanding destination order using fresh legal roads.
  // A same-island first target is valid; do not require crossing a bridge unnecessarily.
  const guarded=async(p,s)=>{check();const requested=requestedFor(s,p);const r=await query(requested,record,s);check();verifySessionTrack(r.track,requested[0],requested.at(-1),s.toRole==='bridge'?25:100);if(matched.has(stageKey(s))&&s.type==='road')checkAnchors(r.track,requested);return r};
