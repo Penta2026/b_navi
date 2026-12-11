@@ -92,5 +92,5 @@
   return {track:merged,gpx:brouter.gpxFromTrack(merged,'Shimanami 126cc plus expressway crossing'),
     crossingLegs,bridgeCount:journey.bridgeCount,legCount:journey.legs.length};
  }
- return Object.freeze({plan,potential,bridgeIndices,compose,BRIDGE_RADIUS_METERS,JOIN_GAP_METERS});
+ return Object.freeze({plan,potential,bridgeIndices,compose,checkBridgeProximity,BRIDGE_RADIUS_METERS,JOIN_GAP_METERS});
 });
