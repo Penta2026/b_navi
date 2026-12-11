@@ -541,3 +541,5 @@ body.exploration-browse #explore-banner{background:#eee8fa;color:#554178}body.ex
 body.dig-mode #goal-summary,body.dig-mode #goal-coordinate-details,body.dig-mode .swap-endpoints-row,body.dig-mode .sample-row,body.dig-mode #guide-result-panel,body.dig-mode #clear-route,body.dig-mode #navigation-quickbar,body.dig-mode [data-apply='goal'],body.dig-mode #guide-vehicle-fields,body.dig-mode #custom-route-panel{display:none!important}#dig-input-status{border-radius:8px;padding:9px;background:#f2ecfa;color:#67518d;font-size:12px}#dig-input-status[data-valid='true']{color:#246747;background:#e7f5ec}#dig-input-status[hidden]{display:none!important}
 
 #dig-vehicle-fields[hidden],#dig-style-note[hidden]{display:none!important}#dig-style-note{color:#67518d}
+
+#dig-candidate-panel[hidden]{display:none!important}#dig-candidate-panel{padding:8px;background:#f2ecfa;border-radius:8px;margin:8px 0}#dig-candidate-list{display:flex;flex-wrap:wrap;gap:5px}#dig-candidate-status{font-size:12px;color:#554178}

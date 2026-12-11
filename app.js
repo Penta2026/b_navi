@@ -462,7 +462,7 @@ function refreshMap(){
  // Free ride hides ONLY the planned route geometry, never its data or markers.
  // Preserve S/G, via, GPX and the current route for normal navigation after a ride.
  const browse=window.BNaviExplore?.isBrowsing();
- const paths=browse||window.BNaviJourneyMode?.isDig()||document.body.classList.contains('free-ride-active')?[]:routeComparisonMapPaths();
+ const paths=browse||document.body.classList.contains('free-ride-active')?[]:window.BNaviJourneyMode?.isDig()?(window.BNaviJourneyMode.previewPaths?.()||[]):routeComparisonMapPaths();
  map.setData(paths,browse?[]:getMarkers(),state.location);
 }
 function persist(){if(window.BNaviJourneyMode?.isDig()){window.BNaviJourneyMode.saveDraft();return;}try{localStorage.setItem('bnavi.pc.v1',JSON.stringify({start:$('start').value,goal:$('goal').value,via:state.via,vehicle:$('vehicle').value,mode:$('mode').value,customEnabled,routePreferences:currentPreferences()}));}catch{}}
@@ -1706,7 +1706,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v46-dev3';
+const BNAVI_RUNNING_VERSION='v46-dev4';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1717,14 +1717,20 @@ function readDigDraft(){try{const d=JSON.parse(localStorage.getItem(DIG_DRAFT_KE
 function digPoints(){const base=$('start').value.trim();if(!base)throw Error('拠点を登録してね。');if(!state.via.length)throw Error('経由地を1つ以上登録してね。');if(state.via.length>50)throw Error('経由地は50件までだよ。');const p=parsePoint(base),via=state.via.map(parsePoint);if(via.some(q=>q[0]===p[0]&&q[1]===p[1]))throw Error('拠点とは異なる経由地を登録してね。');return [p,...via,p.slice()]}
 function bindJourneyMode(){const button=$('journey-mode-toggle');if(!button)return;
 const saveStyle=()=>{const vehicle=$('dig-vehicle').value,style=$('dig-style').value;$('dig-style-note').textContent=DIG_STYLE_NOTES[style]||'';try{localStorage.setItem('bnavi.dig-style.v1',JSON.stringify({vehicle,style}))}catch{}};const initialStyle=readDigStyle();$('dig-vehicle').value=initialStyle.vehicle;$('dig-style').value=initialStyle.style;for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',saveStyle);saveStyle();
+let digResult=null,digSelected=0,digBusy=false,digToken=0,digSignature='';
+const signature=()=>JSON.stringify([$('start').value,state.via,$('dig-vehicle').value,$('dig-style').value]);
+const clearDigResult=()=>{digToken++;digResult=null;digSelected=0;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';};
+const previewPaths=()=>digResult&&digSignature===signature()?[{type:'road',points:digResult.candidates[digSelected].track.points,color:'#7957b5',width:5}]:[];
 const saveDraft=()=>{try{localStorage.setItem(DIG_DRAFT_KEY,JSON.stringify({start:$('start').value,via:state.via.slice()}))}catch{}};
-const updateInputStatus=()=>{if(journeyMode!=='dig')return;const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
-const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング（開発中）':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
-window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
-button.addEventListener('click',()=>{if(state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
+const updateInputStatus=()=>{if(journeyMode!=='dig')return;if(digResult&&digSignature!==signature())clearDigResult();const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
+const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング（開発中）':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-candidate-panel').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
+window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,previewPaths,getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
+button.addEventListener('click',()=>{if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
-render();renderVia();refreshMap();fitMarkers();syncNavigationButtons();setPick('start');});render();}
+render();renderVia();refreshMap();fitMarkers();syncNavigationButtons();setPick('start');});
+const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy||journeyMode!=='dig'||state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing())return;let points,profile;try{points=digPoints();profile=window.BNaviJourneyMode.getProfile()}catch(e){$('dig-candidate-status').textContent=e.message;return}clearDigResult();const token=digToken,sig=signature();digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;refreshMap();try{const result=await BNaviDigLoop.generate({points,...profile,isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig',onProgress:msg=>{$('dig-candidate-status').textContent=msg},query:(p,v,style,kind,alternative)=>BNaviPublicBrouter.query(p,v,1,fetch,null,null,kind==='baseline'?{alternativeIndex:0}:{digStyle:style,alternativeIndex:alternative})});if(token!==digToken||sig!==signature())return;digResult=result;digSignature=sig;digSelected=0;const list=$('dig-candidate-list');result.candidates.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='候補 '+(i+1)+'：'+(item.meters/1000).toFixed(1)+' km';b.onclick=()=>{if(sig!==signature())return;digSelected=i;refreshMap();map.fit(sampled(item.track.points,4000));};list.append(b)});$('dig-candidate-status').textContent='基準 '+(result.baseline.meters/1000).toFixed(1)+' km／候補 '+result.candidates.length+'件。試験表示のみ（重複・150%制限未評価）';refreshMap();map.fit(sampled(result.candidates[0].track.points,4000));}catch(e){$('dig-candidate-status').textContent=String(e.message||e)}finally{digBusy=false;calc.disabled=false;$('journey-mode-toggle').disabled=false;}});
+for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',()=>{clearDigResult();refreshMap()});render();}
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1751,7 +1757,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-phase3-v46');
+   url.searchParams.set('bnavi_build','20261211-dig-phase4-v46');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
