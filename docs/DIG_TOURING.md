@@ -1,0 +1,2 @@
+# DIG Touring
+Phase 1: header toggle, guide default, session-only state, no DIG routing until implemented. Block mode switches during navigation/free ride/demo/calculation/exploration. Existing routes and GPS data stay unchanged. Phase 2: base + ordered via points; Phase 3: 9 vehicle/style profiles; Phase 4–9: loop candidates, overlap, 150% budget, options, legality, regression.

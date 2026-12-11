@@ -1,0 +1,15 @@
+name: DIG phase 1 checks
+on:
+  push:
+    branches: [dig-touring-v46]
+  workflow_dispatch:
+jobs:
+  phase1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check sw.js
+      - run: node --test tests/dig-mode-phase1.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs

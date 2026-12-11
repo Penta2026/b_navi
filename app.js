@@ -776,7 +776,7 @@ $('route-api-save').addEventListener('click',()=>{try{const raw=$('route-api-bas
 $('route-api-clear').addEventListener('click',()=>{localStorage.removeItem(API_CONFIG_KEY);updateApiSettings();refreshServer()});
 updateApiSettings();
 async function postApi(path,points){const form=new URLSearchParams({vehicle:$('vehicle').value,mode:String(state.activeRoutingMode??routingMode()),points:points.map(fmt).join('|')});const response=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});const text=await response.text();if(!response.ok)throw new Error(text.slice(0,300));return {response,text};}
-async function calculate(){if(window.BNaviExplore?.isBrowsing())return;const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
+async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window.BNaviJourneyMode?.isDig()){setMessage('ディグ専用ルート計算は開発中です。案内モードに戻してね。',true);return;}const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
  const userPoints=getRequestPoints();
  state.activeRoutingVehicle=Number($('vehicle').value);state.activeRoutingMode=routingMode();
   // Search-time geographic screening; actual bridge crossing is verified after routing.
@@ -1706,7 +1706,10 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v45';
+const BNAVI_RUNNING_VERSION='v46-dev1';
+// Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
+let journeyMode='guide';
+function bindJourneyMode(){const button=$('journey-mode-toggle');if(!button)return;const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング（開発中）':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;};window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig'};button.addEventListener('click',()=>{if(state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}journeyMode=journeyMode==='guide'?'dig':'guide';render();});render();}
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1733,7 +1736,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-settings-clean-v45');
+   url.searchParams.set('bnavi_build','20261211-dig-phase1-v46');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
@@ -1752,5 +1755,5 @@ function bindAppUpdater(){
  }
 }
 
-bindAppUpdater();bindRouteComparison();
+bindAppUpdater();bindJourneyMode();bindRouteComparison();
 updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
