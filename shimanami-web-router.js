@@ -74,7 +74,7 @@ function referenceData(geometry,refs){
    if(meters(r.points[0],g.directions.forward[0].points[0])>15||meters(r.points.at(-1),g.directions.forward[1].points.at(-1))>15)throw Error(g.name+'の参考GPXの入口・出口が合いません');
  }
 }
-function plan(points,vehicle,geometry,refs){
+function plan(points,vehicle,geometry,refs,{originRegion}={}){
  if(!Array.isArray(points)||points.length<2||points.length>52||!points.every(validJourneyPoint))throw Error('有効な2〜52地点を指定してください');
  if(![0,1].includes(Number(vehicle)))throw Error('しまなみ専用計算は原付・125cc以下のみに使用します');
  // Mainland station points join the moped itinerary ONLY through a road
@@ -83,7 +83,7 @@ function plan(points,vehicle,geometry,refs){
  referenceData(geometry,refs);
  const stages=[];
  for(let leg=0;leg<points.length-1;leg++){
-   const a=journeyRegion(points[leg]),b=journeyRegion(points[leg+1]);
+   const a=leg===0&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5?originRegion:journeyRegion(points[leg]),b=journeyRegion(points[leg+1]);
    // Ordinary legs outside the island chain remain ordinary BRouter roads.
    if(!corridorRegion(a)&&!corridorRegion(b)){
      stages.push({type:'road',from:points[leg],to:points[leg+1],fromRole:'user',toRole:'user',island:null,wide:true,checkpoint:leg+1,checkpointEnd:true});
@@ -174,8 +174,8 @@ function validateRoad(stage,track){
   warnings.push(`${(ISLAND_NAMES[stage.island]||'一般道路')}：道路上の案内終了点から指定地点まで約${Math.round(to)}mあります（その間の移動は案内対象外）`);
  return {length,fromGap:from,toGap:to,warnings};
 }
-async function compose(points,vehicle,mode,{geometry,refs,query,bridgePreview,onProgress=()=>{},concurrency=2}){
- const stages=plan(points,vehicle,geometry,refs),roadStages=stages.filter(s=>s.type==='road');
+async function compose(points,vehicle,mode,{geometry,refs,query,bridgePreview,onProgress=()=>{},concurrency=2,originRegion}){
+ const stages=plan(points,vehicle,geometry,refs,{originRegion}),roadStages=stages.filter(s=>s.type==='road');
  if(typeof query!=='function'||typeof bridgePreview!=='function')throw Error('経路計算・橋形状確認がありません');
  // The shared public service must never receive simultaneous island-road queries.
  // An HTTP 403 stops the itinerary; no eager retries or unsafe bridge fallbacks.
