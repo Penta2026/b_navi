@@ -26,8 +26,27 @@ function overlap(points){
  return {meters:total,repeatedMeters:Math.min(total,repeat),ratio:Math.min(1,repeat/total),uniqueMeters:Math.max(0,total-repeat)};
 }
 function rankCandidates(candidates){return candidates.map(c=>({...c,overlap:overlap(c.track.points)})).sort((a,b)=>a.overlap.ratio-b.overlap.ratio||a.overlap.repeatedMeters-b.overlap.repeatedMeters||a.meters-b.meters||a.alternative-b.alternative)}
+// +50% is a soft target; +70% is a hard candidate acceptance ceiling.
+// Shorter genuine loops are welcome: never add distance just to reach +30%.
+const DISTANCE_POLICY=Object.freeze({preferredMin:1.3,target:1.5,max:1.7});
+function applyDistanceBudget(baselineMeters,candidates){
+ if(!Number.isFinite(baselineMeters)||baselineMeters<=0)throw Error('基準周遊距離が不正です');
+ const maxMeters=baselineMeters*DISTANCE_POLICY.max;
+ const accepted=[],rejected=[];
+ for(const c of candidates){
+  if(!Number.isFinite(c.meters)||c.meters<=0)throw Error('候補距離が不正です');
+  const ratio=c.meters/baselineMeters;
+  const row={...c,distanceRatio:ratio,extraPercent:(ratio-1)*100,distanceBand:ratio>DISTANCE_POLICY.max?'over':ratio>DISTANCE_POLICY.target?'extended':ratio>=DISTANCE_POLICY.preferredMin?'target':'compact'};
+  (c.meters<=maxMeters?accepted:rejected).push(row);
+ }
+ // Keep overlap as the primary criterion. For near-equivalent overlap (2
+ // percentage-point buckets), prefer shorter <=150% loops over extended ones.
+ const bucket=c=>Math.floor(c.overlap.ratio/0.02+1e-9);
+ accepted.sort((a,b)=>bucket(a)-bucket(b)||Number(a.distanceBand==='extended')-Number(b.distanceBand==='extended')||a.overlap.ratio-b.overlap.ratio||a.meters-b.meters||a.alternative-b.alternative);
+ return {accepted,rejected,maxMeters,baselineMeters,policy:DISTANCE_POLICY};
+}
 async function generate({points,vehicle,style,query,onProgress=()=>{},isCurrent=()=>true}){const stops=validateLoop(points);if(![0,1,2].includes(vehicle)||!['smart','adventure','luxury'].includes(style)||typeof query!=='function')throw Error('ディグ条件が不正です');const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};const candidates=[],errors=[];const request=async (kind,alternative)=>{check();onProgress(kind==='baseline'?'基準周遊距離を計算中':'ディグ候補 '+(alternative+1)+' を計算中');const result=await query(stops,vehicle,style,kind,alternative);check();return {...result,kind,alternative,meters:verifyTrack(result.track,stops)}};
 const baseline=await request('baseline',0);for(const alt of [0,1,2]){try{const x=await request('dig',alt);if(!candidates.some(y=>JSON.stringify(y.track.points)===JSON.stringify(x.track.points)))candidates.push(x)}catch(e){check();errors.push({alternative:alt,message:String(e.message||e)});if(/HTTP (403|429|502|503)|通信エラー/.test(String(e.message)))break}}
-if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));return {baseline:{...baseline,overlap:overlap(baseline.track.points)},candidates:rankCandidates(candidates),errors};}
-const api={meters,length,validateLoop,verifyTrack,overlap,rankCandidates,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));const budget=applyDistanceBudget(baseline.meters,rankCandidates(candidates));return {baseline:{...baseline,overlap:overlap(baseline.track.points)},candidates:budget.accepted,rejected:budget.rejected,maxMeters:budget.maxMeters,policy:budget.policy,errors};}
+const api={meters,length,validateLoop,verifyTrack,overlap,rankCandidates,DISTANCE_POLICY,applyDistanceBudget,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
