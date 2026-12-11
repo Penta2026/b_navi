@@ -46,12 +46,14 @@ function islandMidPlan(record,{origin,targetIndex,track,progress,sectionIndex,ro
  if(![2,3].includes(record.version)||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=record.stops.length-1)throw Error('島渡りの進行状態が不正です');
  const s=stages[sectionIndex],p=track?.points;
  if(!s||s.type!=='road'||s.wide||s.mainlandCrossing||!Number.isInteger(s.island)||s.island<0||s.island>5)throw Error('島内一般道でのみ逆転できます');
- if(!Number.isInteger(progress)||!p?.[progress]||C.meters(origin,p[progress])>35||router.journeyRegion(origin)!==s.island)throw Error('島内の現在位置を確認できません');
+ if(!Number.isInteger(progress)||!p?.[progress]||C.meters(origin,p[progress])>35)throw Error('案内経路上の現在位置を確認できません（35m以内）');
+ // The active validated road section determines island identity, not nearest island centre.
+ const original=record.sections[sectionIndex];if(!original||original.type!=='road'||!original.points?.length||!router.inArea?.(origin)&&router.journeyRegion(origin)!==s.island)throw Error('島内一般道区間を確認できません');
  if(C.meters(origin,record.sections[sectionIndex].points[0])<100||C.meters(origin,record.sections[sectionIndex].points.at(-1))<100)throw Error('橋・IC・区間端の近くでは逆転できません');
  const base=record.stops[0],pending=record.stops.slice(targetIndex+1,-1).reverse();
  const targets=[...pending,base],points=[origin,...targets];
  if(points.length>52)throw Error('経由地が多すぎます');
- return {points,targets,sectionIndex,keepReturn:!pending.length};
+ return {points,targets,sectionIndex,originRegion:s.island,keepReturn:!pending.length};
 }
 function verifySessionTrack(track,from,to,maxEnd=100){
  if(!Array.isArray(track?.points)||track.points.length<2||track.points.length>100000||!track.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||C.meters(track.points[0],from)>35||C.meters(track.points.at(-1),to)>maxEnd)throw Error('逆方向の接続が不正です');
@@ -74,8 +76,9 @@ async function islandMidReverse(record,o){
  const guarded=async(p,s)=>{check();const requested=requestedFor(s,p);const r=await query(requested,record,s);check();verifySessionTrack(r.track,requested[0],requested.at(-1),s.toRole==='bridge'?25:100);if(matched.has(stageKey(s))&&s.type==='road')checkAnchors(r.track,requested);return r};
  let sections,guidance=null;
  if(record.version===2){
-  pairBlock(router.plan(plan.points,record.vehicle,geometry,refs));
-  const r=await router.compose(plan.points,record.vehicle,1,{geometry,refs,bridgePreview,onProgress,query:(p,v,m,s)=>guarded(p,s)});
+  const regionOptions={originRegion:plan.originRegion};
+  pairBlock(router.plan(plan.points,record.vehicle,geometry,refs,regionOptions));
+  const r=await router.compose(plan.points,record.vehicle,1,{geometry,refs,bridgePreview,onProgress,originRegion:plan.originRegion,query:(p,v,m,s)=>guarded(p,s)});
   const report=router.verifyPlan(r,plan.points);if(!report.ok)throw Error(report.errors.join('／'));
   sections=r.sections;guidance=r.guidance;
  }else{
@@ -84,8 +87,8 @@ async function islandMidReverse(record,o){
   const stages=[];
   for(let i=1;i<plan.points.length;i++){
    const a=plan.points[i-1],b=plan.points[i];
-   if(router.journeyRegion(a)===router.journeyRegion(b)){stages.push({type:'road',from:a,to:b,checkpoint:i,checkpointEnd:true,island:router.journeyRegion(a),wide:false});continue}
-   const pair=large.plan([a,b,a],router,big,record.gates);
+   const region=i===1?plan.originRegion:router.journeyRegion(a);if(region===router.journeyRegion(b)){stages.push({type:'road',from:a,to:b,checkpoint:i,checkpointEnd:true,island:region,wide:false});continue}
+   const pair=large.plan([a,b,a],router,big,record.gates,i===1?{originRegion:region}:undefined);
    stages.push(...pair.filter(s=>s.checkpoint===1).map(s=>({...s,checkpoint:i})));
   }
   if(!stages.length||stages.length>36)throw Error('逆転区間数が不正です');pairBlock(stages);
