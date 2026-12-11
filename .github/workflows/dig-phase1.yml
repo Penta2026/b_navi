@@ -1,7 +1,7 @@
 name: DIG development checks
 on:
   push:
-    branches: [dig-touring-v46, main, shimanami-dig-v48]
+    branches: [dig-touring-v46, main, shimanami-dig-v48, feature/dig-island-mid-reverse-13.2d]
   workflow_dispatch:
 jobs:
   phase1:
@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check app.js && node --check sw.js && node --check public-brouter-client.js && node --check dig-loop-core.js && node --check dig-access.js && node --check dig-ride.js && node --check dig-shimanami.js && node --check dig-terrain.js && node --check dig-island-ride.js && node --check dig-big.js && node --check dig-compare.js && node --check dig-reverse.js
-      - run: node --test tests/dig-header.test.cjs tests/dig-mode-phase2.test.cjs tests/dig-profiles.test.cjs tests/dig-loop-core.test.cjs tests/dig-overlap.test.cjs tests/dig-distance-budget.test.cjs tests/dig-options.test.cjs tests/dig-access.test.cjs tests/dig-ride.test.cjs tests/dig-shimanami.test.cjs tests/dig-shimanami-perimeter.test.cjs tests/dig-terrain.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/dig-integration.test.cjs tests/dig-terrain-single.test.cjs tests/dig-terrain-enhance.test.cjs tests/dig-terrain-mix.test.cjs tests/dig-reverse.test.cjs tests/dig-island-reverse.test.cjs tests/dig-local-detour.test.cjs tests/dig-mid-reverse.test.cjs tests/dig-big-detour.test.cjs tests/dig-compare.test.cjs tests/dig-library.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
+      - run: node --test tests/dig-header.test.cjs tests/dig-mode-phase2.test.cjs tests/dig-profiles.test.cjs tests/dig-loop-core.test.cjs tests/dig-overlap.test.cjs tests/dig-distance-budget.test.cjs tests/dig-options.test.cjs tests/dig-access.test.cjs tests/dig-ride.test.cjs tests/dig-shimanami.test.cjs tests/dig-shimanami-perimeter.test.cjs tests/dig-terrain.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/dig-integration.test.cjs tests/dig-terrain-single.test.cjs tests/dig-terrain-enhance.test.cjs tests/dig-terrain-mix.test.cjs tests/dig-reverse.test.cjs tests/dig-island-reverse.test.cjs tests/dig-local-detour.test.cjs tests/dig-mid-reverse.test.cjs tests/dig-big-detour.test.cjs tests/dig-island-mid-reverse.test.cjs tests/dig-compare.test.cjs tests/dig-library.test.cjs tests/settings-gpx-location.test.cjs tests/exploration-core.test.cjs
   regression:
     runs-on: ubuntu-latest
     steps:
