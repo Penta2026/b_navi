@@ -8,7 +8,7 @@ const ROUTE_POLICIES=['ビギナー：狭い道と曲がりを抑え、走りや
 const MODES=[['ビギナー','一般','探索'],['ビギナー','一般','探索'],['ビギナー','一般','探索','ファストトラベル（高速・有料優先）']];
 // Incrementing this generation invalidates any route calculation still in flight.
 let routePlanVersion=0;
-const state={shimanamiPlanPoints:[],shimanamiWebBuilt:false,navActive:false,navPaused:false,finishing:false,rerouting:false,targetIndex:0,activeTargets:[],arrivalPolicy:null,offRoutePolicy:null,motionGate:null,lastRerouteError:-Infinity,followGps:true,heading:{heading:null,at:-Infinity},orientation:'north',pick:'start',via:[],routes:[],currentGpx:null,location:null,watchId:null,routeType:null,gpsPoints:[],lastInputHash:'',turnCues:[],demoTimer:null,demoIndex:0,saidCues:new Set(),cumKm:[],islandLegs:[],islandIndex:0,awaitingBridge:false,gpsAccuracy:Infinity,shimanamiBigMode:false,manualDetour:null,manualDetourLegIndex:null,biwakoBridgeActive:false};
+const state={shimanamiPlanPoints:[],shimanamiWebBuilt:false,navActive:false,navPaused:false,finishing:false,rerouting:false,targetIndex:0,activeTargets:[],arrivalPolicy:null,offRoutePolicy:null,motionGate:null,lastRerouteError:-Infinity,followGps:true,heading:{heading:null,at:-Infinity},orientation:'north',pick:'start',via:[],routes:[],currentGpx:null,location:null,watchId:null,routeType:null,gpsPoints:[],lastInputHash:'',turnCues:[],demoTimer:null,demoIndex:0,digDemo:false,demoPaused:false,demoTrack:null,demoDistance:0,saidCues:new Set(),cumKm:[],islandLegs:[],islandIndex:0,awaitingBridge:false,gpsAccuracy:Infinity,shimanamiBigMode:false,manualDetour:null,manualDetourLegIndex:null,biwakoBridgeActive:false};
 // Temporary alternatives for ONE journey. This deliberately does not affect
 // the last saved navigation GPX; visual overlays never carry navigation cues.
 let routeComparisonHistory=[];
@@ -1185,14 +1185,14 @@ function observeDestination(position,accuracy,source='nav'){
  const last=state.targetIndex>=state.activeTargets.length-1;
  if(last){
    state.finishing=true;
-   window.BNaviTrack?.stop(); // Final arrival, not the end of the spoken message.
+   if(!state.digDemo)window.BNaviTrack?.stop(); // Final arrival, not the end of the spoken message.
    $('nav-status').textContent='目的地に到着しました。案内を終了します。';
-   const done=()=>{if(source==='radar'&&!state.navActive)window.BNaviRideMode?.stop?.();else stopVoiceGuidance(true);};
+   const done=()=>{if(state.digDemo){stopDigDemo('デモ：目的地に到着しました。');return}if(source==='radar'&&!state.navActive)window.BNaviRideMode?.stop?.();else stopVoiceGuidance(true);};
    // Keep the arrival message audible: stopVoiceGuidance cancels speech.
    announceArrival('目的地に到着しました。案内を終了します。',done);
  }else{
    state.navPaused=true;
-   window.BNaviTrack?.stop(); // Do not log the visit while waiting at a waypoint.
+   if(!state.digDemo)window.BNaviTrack?.stop(); // Do not log the visit while waiting at a waypoint.
    if(state.navActive){$('nav-status').textContent='経由地に到着しました。次の目的地を案内しますか？';}
    speak('経由地に到着しました。');
    const dialog=$('next-destination-dialog');
@@ -1217,7 +1217,7 @@ $('next-destination-continue').addEventListener('click',()=>{
  if(state.targetIndex<state.activeTargets.length-1){
    state.targetIndex++;state.arrivalPolicy.reset();state.offRoutePolicy?.reset();state.navPaused=false;
    if(state.routeType==='shimanami'&&!state.awaitingBridge){const leg=state.islandLegs[state.islandIndex];if(leg&&!leg.bridgeAfter&&leg.checkpointAfter===state.targetIndex&&state.islandIndex<state.islandLegs.length-1){state.islandIndex++;loadIslandGuidance(state.islandIndex);}}
-   if(state.navActive){window.BNaviTrack?.start('nav');$('nav-status').textContent='次の目的地を案内します。';speak('次の目的地を案内します。');}
+   if(state.navActive){if(!state.digDemo)window.BNaviTrack?.start('nav');$('nav-status').textContent='次の目的地を案内します。';speak('次の目的地を案内します。');}
    else window.BNaviRideMode?.refreshTarget?.();
  }
 });
@@ -1454,10 +1454,12 @@ function syncNavigationButtons(){const allowed=canVoiceNavigate();for(const id o
  for(const id of ['nav-stop','nav-stop-quick'])$(id).disabled=!state.navActive;
  $('nav-start-quick').hidden=state.navActive;$('nav-stop-quick').hidden=!state.navActive;$('navigation-quickbar').hidden=!(allowed||state.navActive);
  document.body.classList.toggle('navigation-active',state.navActive);
- $('nav-radar-toggle').hidden=!state.navActive;
+ $('nav-radar-toggle').hidden=!state.navActive||state.digDemo;
+ syncDigDemoControls();
  syncNavigationHud();
 }
 function startVoiceGuidance(){
+ if(state.digDemo)return;
  if(window.BNaviExplore?.isBrowsing())return;
  if(state.routeType==='shimanami'&&Number(window.BNaviJourneyMode?.isDig()?state.activeRoutingVehicle:$('vehicle').value)===2){
   $('nav-status').textContent='126cc以上では原付用の橋参考線を走行案内に利用できません。車種に合うルートを検索してね。';return;
@@ -1476,6 +1478,7 @@ function startVoiceGuidance(){
  startGps();
 }
 function stopVoiceGuidance(stopTracking=true){
+ if(state.digDemo){stopDigDemo();return;}
  if($('next-destination-dialog').open)$('next-destination-dialog').close();
  if(state.navActive)window.BNaviTrack?.stop();state.navActive=false;state.navPaused=false;state.finishing=false;window.BNaviRideMode?.closeNavRadar?.();window.speechSynthesis?.cancel?.();if(stopTracking)stopGps();syncNavigationButtons();
  if(stopTracking)$('nav-status').textContent='案内終了。';
@@ -1484,7 +1487,73 @@ function voiceTest(){const ok=speak('音声テストです。およそ100メー�
  if(ok)$('nav-status').textContent='テスト音声を再生しています。速さや音量は「設定」で変更できます。';}
 
 function cueText(desc){const name={'start':'出発です','destination':'目的地です','left':'左折です','right':'右折です','slight left':'やや左方向です','slight right':'やや右方向です','sharp left':'大きく左折です','sharp right':'大きく右折です','straight':'直進です','keep left':'左方向です','keep right':'右方向です','u-turn':'Uターンです'};return name[desc]||'この先、曲がり角です';}
-function startDemo(){if(window.BNaviJourneyMode?.isDig())return;if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
+
+/* Phase 14: virtual fixes drive the same ordered progress, arrival and bridge
+ * handoff as real navigation. No geolocation watcher or track recorder calls. */
+function syncDigDemoControls(){
+ const panel=$('dig-demo-controls');if(!panel)return;
+ const dig=!!window.BNaviJourneyMode?.isDig?.();
+ panel.hidden=!state.digDemo;
+ if(dig)$('demo-on').disabled=!window.BNaviJourneyMode.hasAdopted?.()||state.navActive||freeRideInProgress()||window.BNaviJourneyMode.isBusy?.();
+ $('demo-off').disabled=!state.demoTimer&&!state.digDemo;
+ $('dig-demo-pause').textContent=state.demoPaused?'▶ 再生':'Ⅱ 一時停止';
+ $('dig-demo-step').disabled=!state.demoPaused||state.navPaused||state.finishing||state.rerouting||!!window.BNaviJourneyMode?.isBusy?.();
+}
+function startDigDemo(){
+ if(state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing()||!window.BNaviJourneyMode?.hasAdopted?.()||window.BNaviJourneyMode?.isBusy?.())return;
+ stopGps();stopDemo();window.BNaviJourneyMode.restoreSession?.();
+ if(state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}
+ if(state.gpsPoints.length<2)return;
+ beginTargetSequence();state.digDemo=true;state.demoPaused=true;state.demoTrack=null;state.demoDistance=0;state.navActive=true;state.followGps=true;state.gpsAccuracy=5;
+ state.demoTimer=setInterval(()=>{if(!state.demoPaused)digDemoTick(Number($('dig-demo-speed').value)||20)},250);
+ digDemoTick(0);syncNavigationButtons();
+ $('nav-status').textContent='ディグデモ：一時停止中。再生または一歩進むを押してください。実走記録には保存しません。';
+}
+function stopDigDemo(message='ディグデモを終了しました。'){
+ if(!state.digDemo)return;
+ if(state.demoTimer!=null)clearInterval(state.demoTimer);
+ state.demoTimer=null;state.digDemo=false;state.demoPaused=false;state.demoTrack=null;state.demoDistance=0;
+ state.navActive=false;state.navPaused=false;state.finishing=false;state.location=null;state.gpsAccuracy=Infinity;state.lastGpsFixAt=0;
+ if($('next-destination-dialog').open)$('next-destination-dialog').close();
+ window.speechSynthesis?.cancel?.();window.BNaviJourneyMode?.restoreSession?.();if(state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}
+ map.setGpsHeading(null);refreshMap();$('gps-status').textContent='デモ停止';$('nav-status').textContent=message;syncNavigationButtons();
+}
+function digDemoTick(distance){
+ if(!state.digDemo||!state.navActive||state.navPaused||state.finishing||state.rerouting||window.BNaviJourneyMode?.isBusy?.())return;
+ // Bridge reference is not road guidance. Feed the next island entry only
+ // after a distinct simulated bridge handoff step.
+ if(state.awaitingBridge){
+  const next=state.islandLegs[state.islandIndex+1];if(!next)return;
+  state.location=next.points[0].slice();state.gpsAccuracy=5;updateGpsProgress(true);state.demoTrack=null;refreshMap();return;
+ }
+ const points=state.gpsPoints,cum=state.cumKm;if(points.length<2||cum.length!==points.length)return;
+ if(state.demoTrack!==points){state.demoTrack=points;state.demoDistance=0;}
+ const end=cum.at(-1)||0;
+ // Stop at each checkpoint, including closely spaced ones, to supply the two
+ // accurate fixes required by the real arrival policy.
+ let cap=end;
+ if(state.routeType!=='shimanami'){const i=state.digTargetIndices?.[state.targetIndex];if(Number.isInteger(i))cap=Math.min(end,cum[i]);}
+ const target=state.activeTargets[state.targetIndex];
+ state.demoDistance=BNaviDigDemo.advance(state.demoDistance,distance/1000,cap);
+ const pos=BNaviDigDemo.pointAt(points,cum,state.demoDistance);
+ if(!pos)return;
+ state.location=pos;state.gpsAccuracy=5;state.lastGpsFixAt=Date.now();
+ if(state.demoDistance>.06||state.islandIndex>0)state.hasDeparted=true;
+ $('gps-status').textContent='仮想GPS ±5m（デモ）';
+ if(state.followGps)map.center(...pos,Math.max(map.zoom,14));refreshMap();
+ const arrived=observeDestination(pos,5,'demo');
+ if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress(true);
+ if(state.digDemo&&state.demoTrack===state.gpsPoints&&state.demoDistance>=cap-1e-8&&target&&BNaviRideLogic.meters(pos,target)>20&&((state.routeType!=='shimanami')||state.islandLegs[state.islandIndex]?.checkpointAfter===state.targetIndex+1)){
+  state.demoPaused=true;$('nav-status').textContent='デモ停止：道路終点と経由地が20m以上離れています。地点を道路上に指定してください。';
+ }
+ syncDigDemoControls();
+}
+function bindDigDemo(){
+ $('dig-demo-pause')?.addEventListener('click',()=>{if(!state.digDemo)return;state.demoPaused=!state.demoPaused;syncDigDemoControls()});
+ $('dig-demo-step')?.addEventListener('click',()=>{if(state.digDemo&&state.demoPaused)digDemoTick(20)});
+}
+
+function startDemo(){if(window.BNaviJourneyMode?.isDig()){startDigDemo();return;}if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
 // Android ShimanamiIslandHandoff: pause <=65m from current leg end AND <=160m remaining;
 // resume <=90m from next island leg start. Bridge reference line is never a navigable GPX.
 function loadIslandGuidance(i){
@@ -1528,7 +1597,7 @@ function updateShimanamiGuidance(){
  }}
  $('nav-status').textContent=`しまなみ島内 ${state.islandIndex+1}/${state.islandLegs.length}：${active.name}／島内残り約${Math.round(remaining)}m／道路から約${Math.round(nearest*1000)}m${info}${!goodFix?'（GPS精度不足のため自動切替保留）':''}`;
 }
-function stopDemo(){if(state.demoTimer!=null)clearInterval(state.demoTimer);state.demoTimer=null;$('demo-off').disabled=true;$('demo-on').disabled=!['normal','imported'].includes(state.routeType);}
+function stopDemo(){if(state.digDemo){stopDigDemo();return;}if(state.demoTimer!=null)clearInterval(state.demoTimer);state.demoTimer=null;$('demo-off').disabled=true;$('demo-on').disabled=!['normal','imported'].includes(state.routeType);}
 function showGpsMessage(message,ms=0){const el=$('map-gps-message');el.textContent=message;el.hidden=false;if(window.bnaviGpsMessageTimeout)clearTimeout(window.bnaviGpsMessageTimeout);if(ms)window.bnaviGpsMessageTimeout=setTimeout(()=>el.hidden=true,ms);}
 // Double tap the current-location control to register the GPS point.
 // Single tap retains the existing GPS-follow behavior.
@@ -1567,6 +1636,7 @@ function handleLocationTap(){
 window.BNaviHandleLocationTap=handleLocationTap;
 let gpsWatchGeneration=0;
 function startGps(){
+ if(state.digDemo)return;
  stopDemo();
  if(freeRideInProgress())return; // Free ride owns its watcher.
  if(state.watchId!=null){state.followGps=true;if(state.location){map.center(...state.location,Math.max(map.zoom,16));refreshMap();showGpsMessage('現在地に移動しました',2500);}return;}
@@ -1574,11 +1644,11 @@ function startGps(){
  if(!navigator.geolocation){showGpsMessage('このブラウザでは位置情報を利用できません。');$('gps-status').textContent='GPS非対応';return;}
  state.followGps=true;state.gpsNotified=false;state.heading={heading:null,at:-Infinity};map.setGpsHeading(null);showGpsMessage('現在地を取得中…位置情報の許可を確認してね。');
  const generation=++gpsWatchGeneration;
- const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsFixAt=Date.now();updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
+ const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.digDemo)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsFixAt=Date.now();updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
  const err=x=>{if(generation!==gpsWatchGeneration)return;const msg=x.code===1?'位置情報が拒否されています。ブラウザのサイト設定で許可してね。':x.code===2?'位置を取得できません。GPS・通信・端末の位置情報設定を確認してね。':'取得が時間切れです。屋外などで再試行してね。';$('gps-status').textContent='GPS失敗';showGpsMessage(msg);if(state.navActive){stopVoiceGuidance(false);$('nav-status').textContent='GPSエラー：'+msg;}stopGps();};
  $('gps-on').disabled=true;$('gps-off').disabled=false;state.watchId=navigator.geolocation.watchPosition(ok,err,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
 }
-function stopGps(){if(state.navActive)stopVoiceGuidance(false);++gpsWatchGeneration;if(state.watchId!=null)navigator.geolocation.clearWatch(state.watchId);state.watchId=null;state.location=null;state.lastGpsFixAt=0;map.setGpsHeading(null);refreshMap();$('gps-on').disabled=false;$('gps-off').disabled=true;$('gps-status').textContent='追従停止';}
+function stopGps(){if(state.digDemo){stopDigDemo();return}if(state.navActive)stopVoiceGuidance(false);++gpsWatchGeneration;if(state.watchId!=null)navigator.geolocation.clearWatch(state.watchId);state.watchId=null;state.location=null;state.lastGpsFixAt=0;map.setGpsHeading(null);refreshMap();$('gps-on').disabled=false;$('gps-off').disabled=true;$('gps-status').textContent='追従停止';}
 function updateGpsProgress(demo=false){if(!state.location||state.navPaused||state.finishing)return;if(window.BNaviJourneyMode?.isDig()&&!window.BNaviJourneyMode.hasAdopted?.())return;if(state.routeType==='shimanami'){updateShimanamiGuidance();return;}if(!['normal','imported'].includes(state.routeType)||state.gpsPoints.length<2){$('nav-status').textContent='現在地を表示中。橋の参考線・人道はGPS走行案内に利用しません。';return;}let nearest=Infinity,index=0;const pts=state.gpsPoints;if(window.BNaviJourneyMode?.isDig()){const p=BNaviDigRide.progressIndex(pts,state.cumKm,state.location,state.digProgressIndex||0);if(state.gpsAccuracy<=35&&p.distanceMeters<=80)state.digProgressIndex=p.index;index=state.digProgressIndex||0;nearest=p.distanceMeters/1000;}else for(let i=0;i<pts.length;i++){const d=km(state.location,pts[i]);if(d<nearest){nearest=d;index=i;}}const cum=state.cumKm,remaining=(cum.at(-1)||0)-(cum[index]||0);const next=state.turnCues.find(c=>c.offset>=index&&c.desc!=='destination');let instruction='';if(next){const nextIndex=Math.min(pts.length-1,Math.max(0,next.offset));const until=Math.max(0,Math.round(1000*((cum[nextIndex]||0)-(cum[index]||0))),Math.round(BNaviRideLogic.meters(state.location,pts[nextIndex])));instruction=`／次：${cueText(next.desc)} 約${until}m`;if((state.navActive||demo)&&state.gpsAccuracy<=35&&nearest<.08){
  if(until<=20&&until>=0&&nearest<.035&&state.gpsAccuracy<=25&&!state.saidCues.has('now-'+next.offset)){state.saidCues.add('now-'+next.offset);state.saidCues.add(next.offset);speak(cueText(next.desc));}
  else if(until<=130&&!state.saidCues.has(next.offset)){state.saidCues.add(next.offset);speak(`およそ${Math.max(10,Math.round(until/10)*10)}メートル先、${cueText(next.desc)}`);}
@@ -1713,7 +1783,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v54-dev13.2c';
+const BNAVI_RUNNING_VERSION='v55-dev14';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1740,7 +1810,7 @@ const detour=async()=>{const reason=detourReason();if(reason){$('nav-status').te
 
 const islandReverseContext=(record)=>{const router=BNaviShimanamiWebRouter,stages=record.version===2?router.plan(record.stops,record.vehicle,BNaviShimanamiGeometry,BNaviBridgeReferences):BNaviDigBig.plan(record.stops,router,BNaviShimanamiBigRouter,record.gates);const progress=state.digProgressIndex||0;let sectionIndex;if(record.version===2)sectionIndex=state.islandLegs[state.islandIndex]?.sectionIndex;else{const range=BNaviDigBig.roadRanges(record).findIndex(r=>progress>=r.start&&progress<=r.end);sectionIndex=range;if(range<0||stages[range]?.type!=='road')throw Error('高速・IC区間では逆転できません');}const context={origin:state.location.slice(),targetIndex:state.targetIndex,track:{points:state.gpsPoints,cues:state.turnCues},progress,sectionIndex,router,stages};BNaviDigReverse.islandMidPlan(record,context);return context;};
 const reverseIslandSession=async()=>{const original=adopted,ctx=islandReverseContext(original),sig=signature(),old=state.gpsPoints,leg=state.islandIndex,idx=state.targetIndex;const current=()=>state.navActive&&!state.navPaused&&!state.finishing&&!state.awaitingBridge&&adopted===original&&signature()===sig&&state.targetIndex===idx&&state.islandIndex===leg&&state.gpsPoints===old&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&BNaviDigLoop.meters(ctx.origin,state.location)<=35;const query=(p,r,s)=>s.type==='highway'?BNaviPublicBrouter.query(p,2,1,fetch,null,{allowMotorway:true,allowToll:true},{alternativeIndex:0}):BNaviPublicBrouter.query(p,r.vehicle,1,fetch,null,{preferences:r.preferences},{digStyle:r.style});const r=await BNaviDigReverse.islandMidReverse(original,{...ctx,geometry:BNaviShimanamiGeometry,refs:BNaviBridgeReferences,big:BNaviShimanamiBigRouter,large:BNaviDigBig,query,bridgePreview:androidBridgePreview,isCurrent:current,onProgress:p=>{$('nav-status').textContent='逆方向の道路確認 '+p.index+'/'+p.total}});if(r.keepReturn){$('nav-status').textContent='全経由地を訪問済みです。来た道に戻らず、元の復路を維持します。';return}let merged,indices;if(original.version===3){merged=BNaviDigBig.merged(r);indices=BNaviDigRide.targetIndices(BNaviDigRide.densify(merged).points,r.points)}else{if(!r.guidance?.length)throw Error('島内音声区間がありません');for(const g of r.guidance)BNaviDigRide.densify({points:g.points,cues:g.turnCues});}if(!current())throw Error('走行状態が変わりました');state.activeTargets=r.targets;state.targetIndex=0;state.hasDeparted=true;state.manualDetour=null;state.manualDetourLegIndex=null;state.awaitingBridge=false;state.islandIndex=0;state.routes=r.sections.map(s=>original.version===3?{...s,type:'road'}:s);if(original.version===2){state.islandLegs=r.guidance;state.shimanamiPlanPoints=r.points;state.digTargetIndices=null;loadIslandGuidance(0);state.arrivalPolicy?.reset()}else{sessionTrack(merged);state.digTargetIndices=indices}sessionChanged=true;state.offRoutePolicy?.reset();refreshMap();$('nav-status').textContent='島渡りの逆方向経路を採用しました。未訪問経由地を逆順に案内します。';};
-const reverseReason=()=>{if(journeyMode!=='dig'||!state.navActive)return 'ディグ音声案内中のみ';if(reversing||digBusy||state.rerouting||state.navPaused||state.finishing)return '処理中';if(!adopted||adoptedSig!==signature())return '確定ルートがありません';if(![1,2,3].includes(adopted.version))return '未対応の保存形式';if(state.awaitingBridge)return '橋区間では操作できません';if(!state.location||!Number.isFinite(state.gpsAccuracy)||state.gpsAccuracy>35)return 'GPS精度35m以内で操作してください';if(sessionChanged)return '一時変更中の再逆転は未対応';if((state.hasDeparted||state.targetIndex!==0||BNaviDigLoop.meters(state.location,adopted.stops[0])>50)&&adopted.version!==1){try{islandReverseContext(adopted)}catch(e){return String(e.message||e)}}return null};
+const reverseReason=()=>{if(journeyMode!=='dig'||!state.navActive)return 'ディグ音声案内中のみ';if(reversing||digBusy||state.rerouting||state.navPaused||state.finishing)return '処理中';if(!adopted||adoptedSig!==signature())return '確定ルートがありません';if(![1,2,3].includes(adopted.version))return '未対応の保存形式';if(state.awaitingBridge)return '橋区間では操作できません';if(!state.location||!Number.isFinite(state.gpsAccuracy)||state.gpsAccuracy>35)return 'GPS精度35m以内で操作してください';if(sessionChanged)return '一時変更中の再逆転は未対応';if(state.digDemo&&!state.hasDeparted&&state.targetIndex===0&&BNaviDigLoop.meters(state.location,adopted.stops[0])<=50)return 'デモは出発後の途中逆転を検証します';if((state.hasDeparted||state.targetIndex!==0||BNaviDigLoop.meters(state.location,adopted.stops[0])>50)&&adopted.version!==1){try{islandReverseContext(adopted)}catch(e){return String(e.message||e)}}return null};
 const syncReverse=()=>{const b=$('nav-dig-reverse');b.hidden=journeyMode!=='dig';const reason=reverseReason();b.disabled=!!reason;b.title=reason||'停車中に逆方向の合法経路を再計算';b.textContent=reversing?'逆方向を確認中…':'⇄ 往復逆転'};
 $('nav-dig-reverse').addEventListener('click',async()=>{const reason=reverseReason();if(reason)return;const mid=state.hasDeparted||state.targetIndex!==0||BNaviDigLoop.meters(state.location,adopted.stops[0])>50;if(mid&&adopted.version!==1){if(!window.confirm('安全な場所に停車していますか？ 島渡りの未訪問区間を逆順に組み直します。訪問済みの道への引き返しは強制しません。'))return;reversing=true;digBusy=true;state.rerouting=true;syncNavigationHud();try{await reverseIslandSession()}catch(e){$('nav-status').textContent='逆転できません：'+String(e.message||e)}finally{reversing=false;digBusy=false;state.rerouting=false;syncNavigationButtons()}return}if(mid){if(!window.confirm('安全な場所に停車していますか？ 未訪問の経由地間を元の道路に沿って逆順に組み直します。全経由地訪問済みなら元の復路を維持します。'))return;const original=adopted,origin=state.location.slice(),idx=state.targetIndex,old=state.gpsPoints,progress=state.digProgressIndex||0,sig=signature();reversing=true;digBusy=true;state.rerouting=true;syncNavigationHud();try{const r=await BNaviDigReverse.midReverse({track:{points:old,cues:state.turnCues},progress,origin,stops:original.stops,targetIndex:idx,baselineMeters:original.baselineMeters,query:p=>BNaviPublicBrouter.query(p,original.vehicle,1,fetch,null,{preferences:original.preferences},{digStyle:original.style}),access:p=>access(p,original.vehicle,true),isCurrent:()=>state.navActive&&!state.navPaused&&!state.finishing&&adopted===original&&signature()===sig&&state.targetIndex===idx&&state.gpsPoints===old&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&BNaviDigLoop.meters(origin,state.location)<=35});if(!state.navActive||state.navPaused||state.finishing||adopted!==original||signature()!==sig||state.targetIndex!==idx||state.gpsPoints!==old||!state.location||!Number.isFinite(state.gpsAccuracy)||state.gpsAccuracy>35||BNaviDigLoop.meters(origin,state.location)>35)throw Error('走行状態が変わりました');if(r.keepReturn){$('nav-status').textContent='全経由地を訪問済みです。来た道に戻らず、元の復路を維持します。';return}const t=BNaviDigRide.densify(r.track),indices=BNaviDigRide.targetIndices(t.points,[origin,...r.targets]);sessionTrack(r.track);state.activeTargets=r.targets;state.targetIndex=0;state.digTargetIndices=indices;state.hasDeparted=true;state.routes=[{type:'road',points:old,color:'#a0a0a0',width:3,label:'元の周遊経路'},{type:'road',points:t.points,color:'#7957b5',width:5,label:'逆方向の残り経路'}];sessionChanged=true;state.manualDetour=null;state.offRoutePolicy?.reset();refreshMap();$('nav-status').textContent='逆方向の経路を採用しました。未訪問経由地を逆順に案内します。';}catch(e){$('nav-status').textContent='逆転できません：'+String(e.message||e)}finally{reversing=false;digBusy=false;state.rerouting=false;syncNavigationButtons()}return}if(!window.confirm('安全な場所に停車していますか？ 拠点から逆方向の経路を再計算します。'))return;const original=adopted,sig=signature();reversing=true;digBusy=true;syncReverse();$('nav-status').textContent='逆方向の経路を確認中…';try{const queryReverse=(p,record,stage)=>stage?.type==='highway'?BNaviPublicBrouter.query(p,2,1,fetch,null,{allowMotorway:true,allowToll:true},{alternativeIndex:0}):BNaviPublicBrouter.query(p,record.vehicle,1,fetch,null,{preferences:record.preferences},{digStyle:record.style});const current=()=>adopted===original&&signature()===sig&&state.navActive&&!state.hasDeparted&&state.targetIndex===0&&!state.awaitingBridge&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&BNaviDigLoop.meters(state.location,original.stops[0])<=50;const r=original.version===1?await BNaviDigReverse.rebuild(original,queryReverse,access):await BNaviDigReverse.rebuildIsland(original,{router:BNaviShimanamiWebRouter,geometry:BNaviShimanamiGeometry,refs:BNaviBridgeReferences,big:BNaviShimanamiBigRouter,large:BNaviDigBig,island:BNaviDigIslandRide,query:queryReverse,bridgePreview:androidBridgePreview,isCurrent:current,onProgress:p=>{$('nav-status').textContent='逆方向の道路確認 '+p.index+'/'+p.total}});if(adopted!==original||signature()!==sig||!state.navActive||state.hasDeparted||state.targetIndex!==0||!state.location||state.gpsAccuracy>35||BNaviDigLoop.meters(state.location,original.stops[0])>50)throw Error('現在の走行状態が変わったため逆転しません');validateRecord(r);if(r.version!==2)BNaviDigRide.targetIndices(BNaviDigRide.densify(r.version===3?BNaviDigBig.merged(r):r.track).points,r.stops);stopVoiceGuidance();comparison.reset();state.via=r.stops.slice(1,-1).map(fmt);renderVia();saveDraft();adopt(r);$('nav-status').textContent='逆方向の経路を確定しました。停車中に音声案内を再開してください。';}catch(e){$('nav-status').textContent='逆転できません：'+String(e.message||e)}finally{reversing=false;digBusy=false;syncNavigationButtons()}});
 
@@ -1806,7 +1876,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-big-detour-v54');
+   url.searchParams.set('bnavi_build','20261211-dig-demo-v55');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
@@ -1825,5 +1895,5 @@ function bindAppUpdater(){
  }
 }
 
-bindAppUpdater();bindJourneyMode();bindRouteComparison();
+bindAppUpdater();bindJourneyMode();bindRouteComparison();bindDigDemo();
 updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
