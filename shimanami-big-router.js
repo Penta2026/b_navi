@@ -18,9 +18,9 @@
   const out=[];for(let i=Math.max(0,Math.min(a,b));i<Math.max(a,b);i++)out.push(i);
   return out;
  }
- function plan(points,vehicle=2){
+ function plan(points,vehicle=2,{originRegion}={}){
   if(Number(vehicle)!==2||!valid(points))return null;
-  const groups=points.map(p=>islands.journeyRegion(p));
+  const groups=points.map((p,i)=>(i===0||i===points.length-1&&islands.meters(p,points[0])<2)&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5?originRegion:islands.journeyRegion(p));
   const local=r=>Number.isInteger(r)&&r>=0&&r<=6;
   const endpoint=r=>r===-1?0:r===7?6:r;
   const legs=groups.slice(1).map((r,i)=>{
