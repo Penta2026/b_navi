@@ -1712,7 +1712,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v54-dev13';
+const BNAVI_RUNNING_VERSION='v54-dev13.1';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1733,9 +1733,9 @@ let savedPrefs;try{savedPrefs=JSON.parse(localStorage.getItem('bnavi.dig-options
 const signature=()=>JSON.stringify([$('start').value,state.via,$('dig-vehicle').value,$('dig-style').value,prefs()]);
 const comparison=BNaviDigCompare.create();
 let reversing=false;
-const reverseReason=()=>{if(journeyMode!=='dig'||!state.navActive)return 'ディグ音声案内中のみ';if(reversing||digBusy||state.rerouting||state.navPaused||state.finishing)return '処理中';if(!adopted||adoptedSig!==signature())return '確定ルートがありません';if(adopted.version!==1)return '島渡りの逆転は未対応';if(state.hasDeparted||state.targetIndex!==0||!state.location||!Number.isFinite(state.gpsAccuracy)||state.gpsAccuracy>35||BNaviDigLoop.meters(state.location,adopted.stops[0])>50)return '拠点付近で停車して操作してください';return null};
+const reverseReason=()=>{if(journeyMode!=='dig'||!state.navActive)return 'ディグ音声案内中のみ';if(reversing||digBusy||state.rerouting||state.navPaused||state.finishing)return '処理中';if(!adopted||adoptedSig!==signature())return '確定ルートがありません';if(![1,2,3].includes(adopted.version))return '未対応の保存形式';if(state.awaitingBridge)return '橋区間では操作できません';if(state.hasDeparted||state.targetIndex!==0||!state.location||!Number.isFinite(state.gpsAccuracy)||state.gpsAccuracy>35||BNaviDigLoop.meters(state.location,adopted.stops[0])>50)return '拠点付近で停車して操作してください';return null};
 const syncReverse=()=>{const b=$('nav-dig-reverse');b.hidden=journeyMode!=='dig';const reason=reverseReason();b.disabled=!!reason;b.title=reason||'停車中に逆方向の合法経路を再計算';b.textContent=reversing?'逆方向を確認中…':'⇄ 往復逆転'};
-$('nav-dig-reverse').addEventListener('click',async()=>{const reason=reverseReason();if(reason)return;if(!window.confirm('安全な場所に停車していますか？ 拠点から逆方向の経路を再計算します。'))return;const original=adopted,sig=signature();reversing=true;digBusy=true;syncReverse();$('nav-status').textContent='逆方向の経路を確認中…';try{const r=await BNaviDigReverse.rebuild(original,(p,record)=>BNaviPublicBrouter.query(p,record.vehicle,1,fetch,null,{preferences:record.preferences},{digStyle:record.style}),access);if(adopted!==original||signature()!==sig||!state.navActive||state.hasDeparted||state.targetIndex!==0||!state.location||state.gpsAccuracy>35||BNaviDigLoop.meters(state.location,original.stops[0])>50)throw Error('現在の走行状態が変わったため逆転しません');validateRecord(r);stopVoiceGuidance();comparison.reset();state.via=r.stops.slice(1,-1).map(fmt);renderVia();saveDraft();adopt(r);$('nav-status').textContent='逆方向の経路を確定しました。停車中に音声案内を再開してください。';}catch(e){$('nav-status').textContent='逆転できません：'+String(e.message||e)}finally{reversing=false;digBusy=false;syncNavigationButtons()}});
+$('nav-dig-reverse').addEventListener('click',async()=>{const reason=reverseReason();if(reason)return;if(!window.confirm('安全な場所に停車していますか？ 拠点から逆方向の経路を再計算します。'))return;const original=adopted,sig=signature();reversing=true;digBusy=true;syncReverse();$('nav-status').textContent='逆方向の経路を確認中…';try{const queryReverse=(p,record,stage)=>stage?.type==='highway'?BNaviPublicBrouter.query(p,2,1,fetch,null,{allowMotorway:true,allowToll:true},{alternativeIndex:0}):BNaviPublicBrouter.query(p,record.vehicle,1,fetch,null,{preferences:record.preferences},{digStyle:record.style});const current=()=>adopted===original&&signature()===sig&&state.navActive&&!state.hasDeparted&&state.targetIndex===0&&!state.awaitingBridge&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&BNaviDigLoop.meters(state.location,original.stops[0])<=50;const r=original.version===1?await BNaviDigReverse.rebuild(original,queryReverse,access):await BNaviDigReverse.rebuildIsland(original,{router:BNaviShimanamiWebRouter,geometry:BNaviShimanamiGeometry,refs:BNaviBridgeReferences,big:BNaviShimanamiBigRouter,large:BNaviDigBig,island:BNaviDigIslandRide,query:queryReverse,bridgePreview:androidBridgePreview,isCurrent:current,onProgress:p=>{$('nav-status').textContent='逆方向の道路確認 '+p.index+'/'+p.total}});if(adopted!==original||signature()!==sig||!state.navActive||state.hasDeparted||state.targetIndex!==0||!state.location||state.gpsAccuracy>35||BNaviDigLoop.meters(state.location,original.stops[0])>50)throw Error('現在の走行状態が変わったため逆転しません');validateRecord(r);if(r.version!==2)BNaviDigRide.targetIndices(BNaviDigRide.densify(r.version===3?BNaviDigBig.merged(r):r.track).points,r.stops);stopVoiceGuidance();comparison.reset();state.via=r.stops.slice(1,-1).map(fmt);renderVia();saveDraft();adopt(r);$('nav-status').textContent='逆方向の経路を確定しました。停車中に音声案内を再開してください。';}catch(e){$('nav-status').textContent='逆転できません：'+String(e.message||e)}finally{reversing=false;digBusy=false;syncNavigationButtons()}});
 
 const comparisonKey=()=>{try{return BNaviDigCompare.key(digPoints(),$('dig-vehicle').value,prefs())}catch{return null}};
 const compareIdle=()=>journeyMode==='dig'&&!digBusy&&!state.navActive&&!freeRideInProgress();
@@ -1799,7 +1799,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-reverse-v54');
+   url.searchParams.set('bnavi_build','20261211-dig-island-reverse-v54');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
