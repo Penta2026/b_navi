@@ -16,5 +16,6 @@ function progressIndex(points,cum,position,previous=0,{maxAdvanceKm=.65,backKm=.
  return {index:Math.max(from,best),distanceMeters:min};
 }
 function targetIndices(points,stops){let start=0;return stops.slice(1).map((p,i)=>{if(i===stops.length-2)return points.length-1;let best=-1,min=Infinity;for(let j=start;j<points.length;j++){const d=C.meters(p,points[j]);if(d<min){best=j;min=d}if(min<=100&&d>min+120)break}if(best<0||min>300)throw Error('経由地の案内位置が確認できません');start=best;return best})}
-const api={validate,progressIndex,targetIndices};root.BNaviDigRide=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+function densify(track,step=100){const points=[],offsets=[];for(let i=0;i<track.points.length;i++){const b=track.points[i];if(i){const a=track.points[i-1],n=Math.ceil(C.meters(a,b)/step);for(let j=1;j<n;j++)points.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}offsets[i]=points.length;points.push(b);if(points.length>200000)throw Error('案内経路が大きすぎます')}return {...track,points,cues:(track.cues||[]).map(c=>({...c,offset:offsets[c.offset],point:points[offsets[c.offset]]}))}}
+const api={validate,progressIndex,targetIndices,densify};root.BNaviDigRide=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
