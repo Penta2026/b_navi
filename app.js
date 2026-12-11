@@ -1187,7 +1187,7 @@ function observeDestination(position,accuracy,source='nav'){
    state.finishing=true;
    if(!state.digDemo)window.BNaviTrack?.stop(); // Final arrival, not the end of the spoken message.
    $('nav-status').textContent='目的地に到着しました。案内を終了します。';
-   const done=()=>{if(state.digDemo){stopDigDemo('デモ：目的地に到着しました。');return}if(source==='radar'&&!state.navActive)window.BNaviRideMode?.stop?.();else stopVoiceGuidance(true);};
+   const demoArrival=state.digDemo;const demoArrivalToken=state.demoToken;const done=()=>{if(demoArrival){if(state.digDemo&&state.demoToken===demoArrivalToken)stopDigDemo('デモ：目的地に到着しました。');return}if(source==='radar'&&!state.navActive)window.BNaviRideMode?.stop?.();else stopVoiceGuidance(true);};
    // Keep the arrival message audible: stopVoiceGuidance cancels speech.
    announceArrival('目的地に到着しました。案内を終了します。',done);
  }else{
@@ -1504,7 +1504,7 @@ function startDigDemo(){
  stopGps();stopDemo();window.BNaviJourneyMode.restoreSession?.();
  if(state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}
  if(state.gpsPoints.length<2)return;
- beginTargetSequence();state.digDemo=true;state.demoPaused=true;state.demoTrack=null;state.demoDistance=0;state.navActive=true;state.followGps=true;state.gpsAccuracy=5;
+ beginTargetSequence();state.digDemo=true;state.demoToken=(state.demoToken||0)+1;state.demoPaused=true;state.demoTrack=null;state.demoDistance=0;state.navActive=true;state.followGps=true;state.gpsAccuracy=5;
  state.demoTimer=setInterval(()=>{if(!state.demoPaused)digDemoTick(Number($('dig-demo-speed').value)||20)},250);
  digDemoTick(0);syncNavigationButtons();
  $('nav-status').textContent='ディグデモ：一時停止中。再生または一歩進むを押してください。実走記録には保存しません。';
@@ -1519,7 +1519,8 @@ function stopDigDemo(message='ディグデモを終了しました。'){
  map.setGpsHeading(null);refreshMap();$('gps-status').textContent='デモ停止';$('nav-status').textContent=message;syncNavigationButtons();
 }
 function digDemoTick(distance){
- if(!state.digDemo||!state.navActive||state.navPaused||state.finishing||state.rerouting||window.BNaviJourneyMode?.isBusy?.())return;
+ if(!state.digDemo||!state.navActive||state.navPaused||state.finishing)return;
+ if(state.rerouting||window.BNaviJourneyMode?.isBusy?.()){state.demoPaused=true;syncDigDemoControls();return;}
  // Bridge reference is not road guidance. Feed the next island entry only
  // after a distinct simulated bridge handoff step.
  if(state.awaitingBridge){
