@@ -1706,7 +1706,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v46-dev4';
+const BNAVI_RUNNING_VERSION='v46-dev5';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1729,7 +1729,7 @@ button.addEventListener('click',()=>{if(digBusy||state.navActive||freeRideInProg
 if(journeyMode==='guide'){persist();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
 render();renderVia();refreshMap();fitMarkers();syncNavigationButtons();setPick('start');});
-const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy||journeyMode!=='dig'||state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing())return;let points,profile;try{points=digPoints();profile=window.BNaviJourneyMode.getProfile()}catch(e){$('dig-candidate-status').textContent=e.message;return}clearDigResult();const token=digToken,sig=signature();digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;refreshMap();try{const result=await BNaviDigLoop.generate({points,...profile,isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig',onProgress:msg=>{$('dig-candidate-status').textContent=msg},query:(p,v,style,kind,alternative)=>BNaviPublicBrouter.query(p,v,1,fetch,null,null,kind==='baseline'?{alternativeIndex:0}:{digStyle:style,alternativeIndex:alternative})});if(token!==digToken||sig!==signature())return;digResult=result;digSignature=sig;digSelected=0;const list=$('dig-candidate-list');result.candidates.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='候補 '+(i+1)+'：'+(item.meters/1000).toFixed(1)+' km';b.onclick=()=>{if(sig!==signature())return;digSelected=i;refreshMap();map.fit(sampled(item.track.points,4000));};list.append(b)});$('dig-candidate-status').textContent='基準 '+(result.baseline.meters/1000).toFixed(1)+' km／候補 '+result.candidates.length+'件。試験表示のみ（重複・150%制限未評価）';refreshMap();map.fit(sampled(result.candidates[0].track.points,4000));}catch(e){$('dig-candidate-status').textContent=String(e.message||e)}finally{digBusy=false;calc.disabled=false;$('journey-mode-toggle').disabled=false;}});
+const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy||journeyMode!=='dig'||state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing())return;let points,profile;try{points=digPoints();profile=window.BNaviJourneyMode.getProfile()}catch(e){$('dig-candidate-status').textContent=e.message;return}clearDigResult();const token=digToken,sig=signature();digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;refreshMap();try{const result=await BNaviDigLoop.generate({points,...profile,isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig',onProgress:msg=>{$('dig-candidate-status').textContent=msg},query:(p,v,style,kind,alternative)=>BNaviPublicBrouter.query(p,v,1,fetch,null,null,kind==='baseline'?{alternativeIndex:0}:{digStyle:style,alternativeIndex:alternative})});if(token!==digToken||sig!==signature())return;digResult=result;digSignature=sig;digSelected=0;const list=$('dig-candidate-list');result.candidates.forEach((item,i)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(i===0?'推奨候補':'候補 '+(i+1))+'：'+(item.meters/1000).toFixed(1)+' km ／ 重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%';b.onclick=()=>{if(sig!==signature())return;digSelected=i;refreshMap();map.fit(sampled(item.track.points,4000));};list.append(b)});$('dig-candidate-status').textContent='基準 '+(result.baseline.meters/1000).toFixed(1)+' km／候補 '+result.candidates.length+'件。重複の少ない順（推定）。試験表示のみ・150%制限未適用';refreshMap();map.fit(sampled(result.candidates[0].track.points,4000));}catch(e){$('dig-candidate-status').textContent=String(e.message||e)}finally{digBusy=false;calc.disabled=false;$('journey-mode-toggle').disabled=false;}});
 for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',()=>{clearDigResult();refreshMap()});render();}
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
@@ -1757,7 +1757,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-phase4-v46');
+   url.searchParams.set('bnavi_build','20261211-dig-phase5-v46');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){

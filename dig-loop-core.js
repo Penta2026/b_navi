@@ -6,8 +6,28 @@ function length(points){return points.slice(1).reduce((n,p,i)=>n+meters(points[i
 function segmentDistance(p,a,b){const r=Math.PI/180,k=111195,cos=Math.cos(p[0]*r);const x=(a[1]-p[1])*k*cos,y=(a[0]-p[0])*k,u=(b[1]-a[1])*k*cos,v=(b[0]-a[0])*k;const t=Math.max(0,Math.min(1,-(x*u+y*v)/(u*u+v*v||1)));return {d:Math.hypot(x+t*u,y+t*v),t}}
 function validateLoop(points){if(!Array.isArray(points)||points.length<3||points.length>52||!points.every(valid))throw Error('拠点と経由地が不正です');if(meters(points[0],points.at(-1))>0.01)throw Error('拠点へ戻る周遊経路が必要です');if(points.slice(1,-1).some(p=>meters(p,points[0])<1))throw Error('拠点と異なる経由地が必要です');return points.map(p=>p.slice())}
 function verifyTrack(track,stops){const p=track?.points;if(!Array.isArray(p)||p.length<2||p.length>100000||!p.every(valid))throw Error('道路軌跡が不正です');if(meters(p[0],stops[0])>300||meters(p.at(-1),stops.at(-1))>300||meters(p[0],p.at(-1))>50)throw Error('周遊ルートが拠点へ帰着していません');let from=0,frac=0;for(const stop of stops.slice(1,-1)){let found=false;for(let j=from;j<p.length-1;j++){const hit=segmentDistance(stop,p[j],p[j+1]);if(hit.d<=100&&(j>from||hit.t>=frac)){from=j;frac=hit.t;found=true;break}}if(!found)throw Error('指定順の経由地を確認できません');}const distance=length(p);if(!Number.isFinite(distance)||distance<=0)throw Error('周遊距離が不正です');return distance}
+// Distance-weighted approximate geometric reuse. No OSM edge IDs available.
+// Sample at <=20 m; match earlier, aligned segments within 8 m, either direction.
+// Ignore the immediately adjacent 40 m unless travel is reversed (U-turn).
+function overlap(points){
+ const total=length(points);if(!Number.isFinite(total)||total<=0)throw Error('重複評価の距離が不正です');
+ const step=Math.max(20,total/100000),tol=8,cell=Math.max(32,step+2*tol),cos=Math.cos(points[0][0]*Math.PI/180),k=111195;
+ const xy=p=>[(p[1]-points[0][1])*k*cos,(p[0]-points[0][0])*k];
+ const bins=new Map();let covered=0,repeat=0;
+ for(let i=1;i<points.length;i++){const a=xy(points[i-1]),b=xy(points[i]),dx=b[0]-a[0],dy=b[1]-a[1],norm=Math.hypot(dx,dy),dist=meters(points[i-1],points[i]);if(norm===0||dist===0)continue;
+ const n=Math.ceil(dist/step),weight=dist/n,ux=dx/norm,uy=dy/norm;
+ for(let j=0;j<n;j++){const t=(j+.5)/n,x=a[0]+dx*t,y=a[1]+dy*t,ix=Math.floor(x/cell),iy=Math.floor(y/cell),along=covered+weight/2;let hit=false;
+ for(let xx=ix-1;xx<=ix+1&&!hit;xx++)for(let yy=iy-1;yy<=iy+1&&!hit;yy++){const bucket=bins.get(xx+':'+yy);if(!bucket)continue;for(const q of bucket){const dot=ux*q.ux+uy*q.uy;if(Math.abs(dot)<.94)continue;if(dot>0&&along-q.along<40)continue;const rx=x-q.x,ry=y-q.y;if(Math.abs(rx*q.uy-ry*q.ux)<=tol&&Math.abs(rx*q.ux+ry*q.uy)<=q.half+weight/2+2){hit=true;break}}}
+ if(hit)repeat+=weight;
+ // Index only previously unmatched pieces. This prevents quadratic work on repeated laps.
+ if(!hit){const key=ix+':'+iy;let bucket=bins.get(key);if(!bucket)bins.set(key,bucket=[]);bucket.push({x,y,ux,uy,along,half:norm/n/2});}
+ covered+=weight;
+ }}
+ return {meters:total,repeatedMeters:Math.min(total,repeat),ratio:Math.min(1,repeat/total),uniqueMeters:Math.max(0,total-repeat)};
+}
+function rankCandidates(candidates){return candidates.map(c=>({...c,overlap:overlap(c.track.points)})).sort((a,b)=>a.overlap.ratio-b.overlap.ratio||a.overlap.repeatedMeters-b.overlap.repeatedMeters||a.meters-b.meters||a.alternative-b.alternative)}
 async function generate({points,vehicle,style,query,onProgress=()=>{},isCurrent=()=>true}){const stops=validateLoop(points);if(![0,1,2].includes(vehicle)||!['smart','adventure','luxury'].includes(style)||typeof query!=='function')throw Error('ディグ条件が不正です');const check=()=>{if(!isCurrent())throw Error('計算を中止しました')};const candidates=[],errors=[];const request=async (kind,alternative)=>{check();onProgress(kind==='baseline'?'基準周遊距離を計算中':'ディグ候補 '+(alternative+1)+' を計算中');const result=await query(stops,vehicle,style,kind,alternative);check();return {...result,kind,alternative,meters:verifyTrack(result.track,stops)}};
 const baseline=await request('baseline',0);for(const alt of [0,1,2]){try{const x=await request('dig',alt);if(!candidates.some(y=>JSON.stringify(y.track.points)===JSON.stringify(x.track.points)))candidates.push(x)}catch(e){check();errors.push({alternative:alt,message:String(e.message||e)});if(/HTTP (403|429|502|503)|通信エラー/.test(String(e.message)))break}}
-if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));return {baseline,candidates,errors};}
-const api={meters,length,validateLoop,verifyTrack,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(!candidates.length)throw Error('ディグ候補を取得できません：'+(errors[0]?.message||'候補なし'));return {baseline:{...baseline,overlap:overlap(baseline.track.points)},candidates:rankCandidates(candidates),errors};}
+const api={meters,length,validateLoop,verifyTrack,overlap,rankCandidates,generate};root.BNaviDigLoop=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
