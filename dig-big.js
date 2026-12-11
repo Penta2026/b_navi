@@ -11,8 +11,8 @@ function gates(elements,router){
  for(let i=0;i<(e.nodes||[]).length;i++)if(ramps.has(e.nodes[i])){const g=e.geometry?.[i],p=[g?.lat,g?.lon];if(valid(p)&&!result.some(q=>same(p,q.point)))result.push({point:p,region:router.journeyRegion(p)})}}
  return result;
 }
-function plan(stops,router,big,gateList){
- C.validateLoop(stops);const trip=big.plan(stops,2);if(!trip?.bridgeCount)throw Error('大型しまなみ島渡りがありません');
+function plan(stops,router,big,gateList,options){
+ C.validateLoop(stops);const trip=big.plan(stops,2,options);if(!trip?.bridgeCount)throw Error('大型しまなみ島渡りがありません');
  const stages=[];const gate=(p,r)=>{const g=gateList.filter(x=>x.region===r&&C.meters(x.point,p)<=18000).sort((a,b)=>C.meters(a.point,p)-C.meters(b.point,p))[0];if(!g)throw Error('指定島のIC一般道接続を確認できません。案内モードを利用してね。');return g.point};
  const road=(from,to,checkpoint,island,checkpointEnd)=>stages.push({type:'road',from,to,checkpoint,island,checkpointEnd,wide:island<0||island>5});
  for(const leg of trip.legs){const from=stops[leg.index-1],to=stops[leg.index];if(!leg.bridges.length){road(from,to,leg.index,leg.from,true);continue}
