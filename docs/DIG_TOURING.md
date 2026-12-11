@@ -28,3 +28,5 @@ Phase 13.2a: manual local detour reconnects to original suffix before next check
 Phase 13.2b: ordinary DIG mid-trip reverse, explicit confirmation including possible intermediate base pass, pending stops reversed, passed stops not required again, session-only route and fresh hints. No island mid-trip reverse or chained reverse after detour.
 Phase 13.2c: large island DIG local detour only within identified ordinary-road section, with IC buffers and unchanged highway suffix. One temporary change per guidance session; no motorway detours.
 - v54-dev13.2d 初版: 島内一般道から現在地→未訪問経由地逆順→元拠点を新規計算。13.2bの元軌跡逆方向アンカー踏襲とは異なる（未実装）。小型橋参考線・大型高速区間分離、区間端100m以内・広域・橋・高速では拒否、GPS精度35m、距離170%上限、案内セッションのみ。保存原本不変。再変更制限あり。CI・実機・実BRouter未確認。main 13.2c維持。
+
+- v54-dev13.2d-r2: 13.2b/13.2d共通見直し。全経由地訪問後は元の復路維持（再計算なし）。未訪問間は元の道路を逆順アンカーで再計算。島渡りは元checkpointの出現順で橋・IC・道路ブロックを対応させる。接続区間は新規計算、唯一一致する逆向き道路ブロックは再利用。通過済み道路の再利用を完全禁止するものではなく、疑似拠点からの任意の完全周回反転・実機確認は未完。main 13.2c維持。
