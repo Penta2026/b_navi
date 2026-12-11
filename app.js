@@ -1794,7 +1794,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v55-dev14.2';
+const BNAVI_RUNNING_VERSION='v55-dev14.3';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1887,7 +1887,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-demo-position-v55-14.2');
+   url.searchParams.set('bnavi_build','20261211-dig-island-region-v55-14.3');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
