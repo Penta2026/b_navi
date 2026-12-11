@@ -1706,10 +1706,13 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v44';
+const BNAVI_RUNNING_VERSION='v45';
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
+ // Protect against a stale HTML shell mixed with the current script.
+ document.querySelectorAll('#track-open-settings').forEach(node=>{const section=node.closest('section');if(section?.querySelector('h3')?.textContent==='実走GPXの取り出し')section.remove();else node.remove();});
+ document.getElementById('track-export-dialog')?.remove();
  if(!button)return;
  const activeJourney=()=>state.navActive||(typeof freeRideInProgress==='function'&&freeRideInProgress());
  let updating=false;
@@ -1730,7 +1733,8 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-exploration-return-v44');
+   url.searchParams.set('bnavi_build','20261211-settings-clean-v45');
+   url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
    updating=false;button.disabled=false;button.textContent='↻ 更新';
