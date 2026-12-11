@@ -1143,6 +1143,7 @@ function syncNavigationHud(){
  if(remain)parts.push('残り '+remain[1].trim());
  if(offRoute)parts.push('経路まで '+offRoute[1].trim());
  if(island)parts.push('島内 '+island[1]);
+ if(window.BNaviJourneyMode?.isDig()&&state.activeTargets.length)parts.push('次の地点 '+(state.targetIndex+1)+'/'+state.activeTargets.length+'（最終は拠点）');
  if(!parts.length)parts.push(!state.location?'現在地を取得中':state.turnCues.length?'GPS追従中':'右左折情報なし');
  $('navigation-hud-main').textContent=main;
  $('navigation-hud-sub').textContent=parts.join(' ／ ');
@@ -1150,17 +1151,19 @@ function syncNavigationHud(){
 new MutationObserver(syncNavigationHud).observe($('nav-status'),{childList:true,characterData:true,subtree:true});
 // The destination order is the user's via list followed by G. Do not edit S/G on arrival.
 function beginTargetSequence(){
+ const digStops=window.BNaviJourneyMode?.isDig()?window.BNaviJourneyMode.getAdoptedStops?.():null;
  const targets=[];
- if(state.routeType!=='imported')for(const v of state.via){try{targets.push(parsePoint(v))}catch{}}
+ if(!digStops&&state.routeType!=='imported')for(const v of state.via){try{targets.push(parsePoint(v))}catch{}}
  let goal=null;
- if(state.routeType==='imported'&&state.gpsPoints.length)goal=state.gpsPoints.at(-1);
+ if(digStops)targets.push(...digStops.slice(1).map(p=>p.slice()));
+ else if(state.routeType==='imported'&&state.gpsPoints.length)goal=state.gpsPoints.at(-1);
  else try{goal=inputPoint('goal')}catch{}
- if(['normal','imported'].includes(state.routeType)&&state.gpsPoints.length){
+ if(!digStops&&['normal','imported'].includes(state.routeType)&&state.gpsPoints.length){
    const routeEnd=state.gpsPoints.at(-1);if(!goal||BNaviRideLogic.meters(goal,routeEnd)>150)goal=routeEnd;
  }
  if(goal)targets.push(goal);
  state.activeTargets=targets;state.targetIndex=0;state.navPaused=false;state.finishing=false;state.hasDeparted=false;
- state.digProgressIndex=0;state.digTargetIndices=window.BNaviJourneyMode?.isDig()&&state.routeType!=='shimanami'?BNaviDigRide.targetIndices(state.gpsPoints,window.BNaviJourneyMode.getPoints()):null;
+ state.digProgressIndex=0;state.digTargetIndices=window.BNaviJourneyMode?.isDig()&&state.routeType!=='shimanami'?BNaviDigRide.targetIndices(state.gpsPoints,digStops||window.BNaviJourneyMode.getPoints()):null;
  state.arrivalPolicy=new BNaviRideLogic.ArrivalPolicy();state.offRoutePolicy=new BNaviRideLogic.OffRoutePolicy();state.motionGate=new BNaviRideLogic.MotionGate();state.lastRerouteError=-Infinity;
 }
 function activeTarget(){return state.activeTargets[state.targetIndex]||null;}
@@ -1183,6 +1186,7 @@ function observeDestination(position,accuracy,source='nav'){
  if(!state.arrivalPolicy)state.arrivalPolicy=new BNaviRideLogic.ArrivalPolicy();
  if(!state.arrivalPolicy.observe(BNaviRideLogic.meters(position,target),accuracy))return false;
  const last=state.targetIndex>=state.activeTargets.length-1;
+ if(last&&window.BNaviJourneyMode?.isDig()&&state.routeType==='shimanami'&&state.islandIndex!==state.islandLegs.length-1)return false;
  if(last){
    state.finishing=true;
    if(!state.digDemo)window.BNaviTrack?.stop(); // Final arrival, not the end of the spoken message.
@@ -1794,7 +1798,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v55-dev14.3';
+const BNAVI_RUNNING_VERSION='v55-dev14.4';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1840,7 +1844,7 @@ const previewPaths=()=>adopted&&adoptedSig===signature()?state.routes:comparison
 const saveDraft=()=>{try{localStorage.setItem(DIG_DRAFT_KEY,JSON.stringify({start:$('start').value,via:state.via.slice()}))}catch{}};
 const updateInputStatus=()=>{if(journeyMode!=='dig')return;renderCompare();if((digResult&&digSignature!==signature())||(adopted&&adoptedSig!==signature())){clearDigResult();syncNavigationButtons();}const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
 const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-candidate-panel').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('dig-preferences').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
-window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
+window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getAdoptedStops:()=>adopted?.stops?.map(p=>p.slice()),previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
 button.addEventListener('click',()=>{if(window.BNaviExplore?.isBrowsing())window.BNaviExplore.setBrowsing?.(false);if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null;}guideRoute=snapshot();blankRoute();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();comparison.reset();renderCompare();adopted=null;adoptedSig='';digResult=null;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';$('dig-adopt-status').textContent='';$('dig-adopt').disabled=true;$('dig-export').disabled=true;$('dig-save').disabled=true;$('dig-named-save').disabled=true;Object.assign(state,guideRoute);guideRoute=null;journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
@@ -1887,7 +1891,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-island-region-v55-14.3');
+   url.searchParams.set('bnavi_build','20261211-dig-checkpoint-order-v55-14.4');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
