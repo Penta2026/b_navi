@@ -111,7 +111,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(requestOptions?.digStyle!==undefined&&custom&&(!custom.preferences||Object.keys(custom).some(k=>k!=='preferences')))throw Error('ディグ追加オプション以外の調整は未対応です');
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
- const cacheKey=requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v1:'+tuner.key(custom,vehicle):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');

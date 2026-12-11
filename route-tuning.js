@@ -390,7 +390,7 @@ function tuneProfile(base,raw,vehicle,mode=1){
  if(!/max 1\.01/.test(out))throw Error('基本BRFのコスト下限ガードが見つかりません');
  return allowRequestedBiwakoToll(out,v,mode);
 }
-function tuneDigPreferences(base,prefs,vehicle,style){
+function tuneDigBasePreferences(base,prefs,vehicle,style){
  const modes={smart:0,adventure:2,luxury:1};if(!Object.hasOwn(modes,style))throw Error('ディグスタイルが不正です');
  const p=normalizePreferences(prefs);let src=base;
  // Luxury already has scenic bias; reuse the same expression anchor and
@@ -408,7 +408,9 @@ function tuneDigPreferences(base,prefs,vehicle,style){
  }
  return tunePreferences(src,p,vehicle,modes[style],true);
 }
-const api={tuneDigPreferences,DEFAULT,LIMIT,STEP,STYLE_SPECS,PREFERENCE_CHOICES,SIGNAL_TRIAL_COST,BACKROAD_BIAS,normalizePreferences,normalize,isDefault,key,tuneFastTravelPreferences,tuneProfile};
+function digTerrainChoice(p){return ['auto','mountain','coast','river'].includes(p?.terrain)?p.terrain:p?.mountain?'mountain':p?.river?'river':p?.coast?'coast':'auto'}
+function tuneDigPreferences(base,prefs,vehicle,style){const src=tuneDigBasePreferences(base,prefs,vehicle,style),terrain=digTerrainChoice(prefs);if(!['mountain','river'].includes(terrain))return src;const tag=terrain==='mountain'?'estimated_forest_class':'estimated_river_class';const bias='assign dig_terrain_penalty\n    switch '+tag+'=6 0\n    switch '+tag+'=5 0.150\n    switch '+tag+'=4 0.350\n    switch '+tag+'=3 0.650\n    0.950\n\n';const anchor='    contextual_ride_bias\n';if(!src.includes(anchor))throw Error('DIG地形評価式の位置を確認できません');return src.replace('assign costfactor\n',bias+'assign costfactor\n').replace(anchor,'    add contextual_ride_bias dig_terrain_penalty\n');}
+const api={digTerrainChoice,tuneDigPreferences,DEFAULT,LIMIT,STEP,STYLE_SPECS,PREFERENCE_CHOICES,SIGNAL_TRIAL_COST,BACKROAD_BIAS,normalizePreferences,normalize,isDefault,key,tuneFastTravelPreferences,tuneProfile};
 root.BNaviRouteTuning=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

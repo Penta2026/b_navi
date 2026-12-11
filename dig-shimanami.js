@@ -22,7 +22,7 @@ const ROAD_TYPES=/^(primary|secondary|tertiary|unclassified|residential)(?:_link
 function perimeterQuery(stages,router,preferences={coast:true}){
  const ids=[...new Set(stages.filter(s=>s.type==='road'&&!s.wide&&!s.mainlandCrossing&&Number.isInteger(s.island)&&s.island>=0&&s.island<=5).map(s=>s.island))];
  if(!ids.length)return null;
- return '[out:json][timeout:25];('+ids.map(i=>{const p=router.ISLANDS[i],area='(around:6500,'+p.join(',')+')';return 'way'+area+'["highway"~"^(primary|secondary|tertiary|unclassified|residential)$"]["access"!~"^(no|private)$"]["motor_vehicle"!~"^(no|private)$"]["motorcycle"!~"^(no|private)$"];way'+area+'["natural"="coastline"];'+(preferences.river?'way'+area+'["waterway"~"^(river|stream)$"];':'')+(preferences.mountain?'way'+area+'["natural"="wood"];way'+area+'["landuse"="forest"];node'+area+'["natural"="peak"];':'');}).join('')+');out tags geom;';
+ return '[out:json][timeout:25];('+ids.map(i=>{const p=router.ISLANDS[i],area='(around:6500,'+p.join(',')+')';return 'way["highway"~"^(primary|secondary|tertiary|unclassified|residential)$"]["access"!~"^(no|private)$"]["motor_vehicle"!~"^(no|private)$"]["motorcycle"!~"^(no|private)$"]'+area+';'+(preferences.coast?'way["natural"="coastline"]'+area+';':'')+(preferences.river?'way["waterway"~"^(river|stream)$"]'+area+';':'')+(preferences.mountain?'way["natural"="wood"]'+area+';way["landuse"="forest"]'+area+';node["natural"="peak"]'+area+';':'');}).join('')+');out tags geom;';
 }
 function anchorsForStage(stage,elements,router,nearest,vehicle,style,terrain=null,preferences=null){
  if(stage.wide||stage.mainlandCrossing||!Number.isInteger(stage.island)||stage.island<0||stage.island>5)return [];
@@ -34,7 +34,7 @@ function anchorsForStage(stage,elements,router,nearest,vehicle,style,terrain=nul
   if(!ROAD_TYPES.test(t.highway||'')||['yes'].includes(t.toll)||['yes'].includes(t.motorroad)||['yes'].includes(t.bridge)||['yes'].includes(t.tunnel)||['yes','designated'].includes(t.footway)||['access','vehicle','motor_vehicle','motorcycle',vehicle===0?'mofa':'moped'].some(k=>['no','private','destination','customers'].includes(t[k])))continue;
   if(t.access==='destination'||t.service||t.construction||t.route==='ferry')continue;
   const g=way.geometry||[];
-  for(let i=1;i<g.length-1;i+=Math.max(1,Math.floor(g.length/10))){
+  for(let i=0;i<g.length;i+=Math.max(1,Math.floor(g.length/10))){
    const p=[g[i].lat,g[i].lon];if(!p.every(Number.isFinite)||!router.inArea(p)||router.journeyRegion(p)!==stage.island)continue;
    const x=C.meters(stage.from,p),y=C.meters(p,stage.to),extra=x+y-direct;
    if(Math.min(x,y)<500||extra>Math.max(2500,direct*.65)||extra<100)continue;
