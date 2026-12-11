@@ -1711,7 +1711,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v46-dev9.5';
+const BNAVI_RUNNING_VERSION='v47';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1720,7 +1720,7 @@ function readDigStyle(){try{const d=JSON.parse(localStorage.getItem('bnavi.dig-s
 let guideDraft=null;
 function readDigDraft(){try{const d=JSON.parse(localStorage.getItem(DIG_DRAFT_KEY)||'null');return {start:typeof d?.start==='string'?d.start:'',via:Array.isArray(d?.via)?d.via.filter(x=>typeof x==='string').slice(0,50):[]}}catch{return {start:'',via:[]}}}
 function digPoints(){const base=$('start').value.trim();if(!base)throw Error('拠点を登録してね。');if(!state.via.length)throw Error('経由地を1つ以上登録してね。');if(state.via.length>50)throw Error('経由地は50件までだよ。');const p=parsePoint(base),via=state.via.map(parsePoint);if(via.some(q=>q[0]===p[0]&&q[1]===p[1]))throw Error('拠点とは異なる経由地を登録してね。');return [p,...via,p.slice()]}
-function bindJourneyMode(){const button=$('journey-mode-toggle');if(!button)return;
+function bindJourneyMode(){let button=$('journey-mode-toggle');if(!button){const settings=$('settings-btn');if(!settings||!$('dig-vehicle-fields'))return;button=document.createElement('button');button.id='journey-mode-toggle';button.type='button';button.className='journey-mode-trigger';settings.before(button)}button.classList?.remove('plain');
 const saveStyle=()=>{const vehicle=$('dig-vehicle').value,style=$('dig-style').value;$('dig-style-note').textContent=DIG_STYLE_NOTES[style]||'';try{localStorage.setItem('bnavi.dig-style.v1',JSON.stringify({vehicle,style}))}catch{}};const initialStyle=readDigStyle();$('dig-vehicle').value=initialStyle.vehicle;$('dig-style').value=initialStyle.style;for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',saveStyle);saveStyle();
 let digResult=null,digSelected=0,digBusy=false,digToken=0,digSignature='',adopted=null,adoptedSig='';
 const routeKeys=['routeType','routes','currentGpx','gpsPoints','turnCues','cumKm','activeRoutingVehicle','activeRoutingMode','activeRouteTuning','customRouting','shimanamiBigMode','shimanamiPlanPoints','shimanamiWebBuilt','islandLegs','islandIndex','awaitingBridge','biwakoBridgeActive','manualDetour','manualDetourLegIndex','activeTargets','targetIndex','lastInputHash'];
@@ -1780,7 +1780,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-phase95-v46');
+   url.searchParams.set('bnavi_build','20261211-dig-header-v47');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
