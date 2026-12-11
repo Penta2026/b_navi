@@ -547,3 +547,5 @@ body.dig-mode #goal-summary,body.dig-mode #goal-coordinate-details,body.dig-mode
 #dig-preferences[hidden],#dig-width-label[hidden]{display:none!important}#dig-preferences label{display:block;margin:6px 0}#dig-preferences select{width:100%}
 
 body.dig-mode.navigation-active #sidebar .side-inner>section:first-of-type{pointer-events:none;opacity:.65}body.dig-mode #dig-adopt{margin-top:8px}body.dig-mode #dig-adopt-status{font-size:12px;color:#554178}
+
+#dig-library{margin-top:8px}#dig-library input,#dig-library select{width:100%;margin:5px 0}body.dig-mode.navigation-active #dig-candidate-panel,body.dig-mode.navigation-active #dig-preferences,body.dig-mode.navigation-active #dig-vehicle-fields{pointer-events:none;opacity:.6}

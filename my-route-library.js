@@ -14,7 +14,8 @@ function normalize(entry){
  const vehicle=Number(entry.vehicle);if(!Number.isInteger(vehicle)||vehicle<0||vehicle>2)throw Error('排気量区分が不正です。');
  const route=entry.route;
  if(!route||!Array.isArray(route.sections)||!route.sections.length||!route.sections.some(s=>Array.isArray(s.points)&&s.points.length>=2))throw Error('経路計算してから保存してね。');
- if(!['normal','imported','shimanami','kanmon50'].includes(route.type))throw Error('対応していない経路形式です。');
+ if(!['normal','imported','shimanami','kanmon50','dig'].includes(route.type))throw Error('対応していない経路形式です。');
+ if(route.type==='dig'&&(!route.digRecord||route.digRecord.vehicle!==vehicle))throw Error('ディグ保存条件が不正です。');
  const model={name,vehicle,tuning:entry.tuning||null,start:String(entry.start||'').slice(0,100),goal:String(entry.goal||'').slice(0,100),via:Array.isArray(entry.via)?entry.via.slice(0,50).map(x=>String(x).slice(0,100)):[],route};
  if(encoder.encode(JSON.stringify(model)).length>MAX_BYTES)throw Error('ルートが大きすぎます（12MBまで）。');
  return model;
@@ -39,6 +40,7 @@ async function save(entry,existingId){
  const rows=await list();
  const prior=existingId?await get(existingId):null;
  if(existingId&&!prior)throw Error('上書き先が見つかりません。');
+ if(prior&&((prior.route.type==='dig')!==(item.route.type==='dig')))throw Error('異なるモードのルートを上書きできません。');
  if(!prior&&rows.length>=MAX)throw Error('マイルートは30件まで。不要なルートを削除してね。');
  const now=new Date().toISOString();
  const id=prior?.id||((root.crypto&&typeof root.crypto.randomUUID==='function')?root.crypto.randomUUID():'r-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
