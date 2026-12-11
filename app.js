@@ -1490,18 +1490,21 @@ function cueText(desc){const name={'start':'出発です','destination':'目的�
 
 /* Phase 14: virtual fixes drive the same ordered progress, arrival and bridge
  * handoff as real navigation. No geolocation watcher or track recorder calls. */
+function demoEnabled(){return $('demo-enable')?.checked===true&&window.matchMedia?.('(hover: hover) and (pointer: fine)')?.matches===true&&!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent||'')&&!(navigator.maxTouchPoints>1&&/Mac/i.test(navigator.platform||''));}
 function syncDigDemoControls(){
  const panel=$('dig-demo-controls');if(!panel)return;
- const dig=!!window.BNaviJourneyMode?.isDig?.();
- panel.hidden=!state.digDemo;
- const quick=$('dig-demo-quick');if(quick){quick.hidden=!dig||state.navActive||!window.BNaviJourneyMode?.hasAdopted?.();quick.disabled=!!window.BNaviJourneyMode?.isBusy?.()||freeRideInProgress();}
- if(dig)$('demo-on').disabled=!window.BNaviJourneyMode.hasAdopted?.()||state.navActive||freeRideInProgress()||window.BNaviJourneyMode.isBusy?.();
+ const dig=!!window.BNaviJourneyMode?.isDig?.(),enabled=demoEnabled();
+ panel.hidden=!enabled||!state.digDemo;
+ $('demo-on').hidden=!enabled;$('demo-off').hidden=!enabled;
+ const quick=$('dig-demo-quick');if(quick){quick.hidden=!enabled||!dig||state.navActive||!window.BNaviJourneyMode?.hasAdopted?.();quick.disabled=!!window.BNaviJourneyMode?.isBusy?.()||freeRideInProgress();}
+ if(!enabled)$('demo-on').disabled=true;else if(!dig)$('demo-on').disabled=state.navActive||!!state.demoTimer||!['normal','imported'].includes(state.routeType)||state.gpsPoints.length<2;else $('demo-on').disabled=!window.BNaviJourneyMode.hasAdopted?.()||state.navActive||freeRideInProgress()||window.BNaviJourneyMode.isBusy?.();
  $('demo-off').disabled=!state.demoTimer&&!state.digDemo;
  $('dig-demo-pause').textContent=state.demoPaused?'▶ 再生':'Ⅱ 一時停止';
  $('dig-demo-step').disabled=!state.demoPaused||state.navPaused||state.finishing||state.rerouting||!!window.BNaviJourneyMode?.isBusy?.();
  if($('dig-demo-jump'))$('dig-demo-jump').disabled=$('dig-demo-step').disabled;
 }
 function startDigDemo(){
+ if(!demoEnabled())return;
  if(state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing()||!window.BNaviJourneyMode?.hasAdopted?.()||window.BNaviJourneyMode?.isBusy?.())return;
  stopGps();stopDemo();window.BNaviJourneyMode.restoreSession?.();
  if(state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}
@@ -1553,13 +1556,15 @@ function digDemoTick(distance){
  syncDigDemoControls();
 }
 function bindDigDemo(){
+ const toggle=$('demo-enable');if(toggle){toggle.checked=false;toggle.addEventListener('change',()=>{if(!demoEnabled())stopDemo();syncDigDemoControls()});window.matchMedia?.('(hover: hover) and (pointer: fine)')?.addEventListener?.('change',()=>{if(!demoEnabled()){toggle.checked=false;stopDemo()}syncDigDemoControls()});}
+ window.addEventListener('pageshow',()=>{if(toggle&&!state.demoTimer){toggle.checked=false;syncDigDemoControls()}});
  $('dig-demo-quick')?.addEventListener('click',startDigDemo);
  $('dig-demo-jump')?.addEventListener('click',()=>{if(state.digDemo&&state.demoPaused)digDemoTick(500)});
  $('dig-demo-pause')?.addEventListener('click',()=>{if(!state.digDemo)return;state.demoPaused=!state.demoPaused;syncDigDemoControls()});
  $('dig-demo-step')?.addEventListener('click',()=>{if(state.digDemo&&state.demoPaused)digDemoTick(20)});
 }
 
-function startDemo(){if(window.BNaviJourneyMode?.isDig()){startDigDemo();return;}if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
+function startDemo(){if(!demoEnabled())return;if(window.BNaviJourneyMode?.isDig()){startDigDemo();return;}if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
 // Android ShimanamiIslandHandoff: pause <=65m from current leg end AND <=160m remaining;
 // resume <=90m from next island leg start. Bridge reference line is never a navigable GPX.
 function loadIslandGuidance(i){
@@ -1693,7 +1698,7 @@ function storedRouteMismatch(data,vehicle,mode,currentPrefs){
  }
  return null;
 }
-async function restoreOfflineRoute(){const version=routePlanVersion;try{const data=await BNaviOfflineRouteStore.load();if(version!==routePlanVersion)return;if(!data){$('offline-status').textContent='まだ保存済みの経路はありません。';return}if(!Array.isArray(data.sections)||!data.sections.length)throw Error('保存データが壊れています');
+async function restoreOfflineRoute(){if(window.BNaviJourneyMode?.isDig())return;const version=routePlanVersion;try{const data=await BNaviOfflineRouteStore.load();if(version!==routePlanVersion||window.BNaviJourneyMode?.isDig())return;if(!data){$('offline-status').textContent='まだ保存済みの経路はありません。';return}if(!Array.isArray(data.sections)||!data.sections.length)throw Error('保存データが壊れています');
  const mismatch=storedRouteMismatch(data,Number($('vehicle').value),routingMode(),currentPreferences());
  if(mismatch){$('offline-status').textContent=mismatch;setMessage(mismatch,true);return;}
  restoringOffline=true;
@@ -1836,7 +1841,7 @@ const saveDraft=()=>{try{localStorage.setItem(DIG_DRAFT_KEY,JSON.stringify({star
 const updateInputStatus=()=>{if(journeyMode!=='dig')return;renderCompare();if((digResult&&digSignature!==signature())||(adopted&&adoptedSig!==signature())){clearDigResult();syncNavigationButtons();}const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
 const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-candidate-panel').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('dig-preferences').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
 window.BNaviJourneyMode={getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
-button.addEventListener('click',()=>{if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
+button.addEventListener('click',()=>{if(window.BNaviExplore?.isBrowsing())window.BNaviExplore.setBrowsing(false);if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null;}guideRoute=snapshot();blankRoute();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();comparison.reset();renderCompare();adopted=null;adoptedSig='';digResult=null;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';$('dig-adopt-status').textContent='';$('dig-adopt').disabled=true;$('dig-export').disabled=true;$('dig-save').disabled=true;$('dig-named-save').disabled=true;Object.assign(state,guideRoute);guideRoute=null;journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
 render();renderVia();refreshMap();fitMarkers();syncNavigationButtons();setPick('start');});
