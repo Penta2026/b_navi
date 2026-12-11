@@ -1538,7 +1538,8 @@ function digDemoTick(distance){
  if(state.routeType!=='shimanami'){const i=state.digTargetIndices?.[state.targetIndex];if(Number.isInteger(i))cap=Math.min(end,cum[i]);}
  const target=state.activeTargets[state.targetIndex];
  state.demoDistance=BNaviDigDemo.advance(state.demoDistance,distance/1000,cap);
- const pos=BNaviDigDemo.pointAt(points,cum,state.demoDistance);
+ const fix=BNaviDigDemo.vertexAt(points,cum,state.demoDistance);
+ const pos=fix?.point;
  if(!pos)return;
  state.location=pos;state.gpsAccuracy=5;state.lastGpsFixAt=Date.now();
  if(state.demoDistance>.06||state.islandIndex>0)state.hasDeparted=true;
@@ -1788,7 +1789,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v55-dev14.1';
+const BNAVI_RUNNING_VERSION='v55-dev14.2';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1881,7 +1882,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261211-dig-demo-hud-v55-14.1');
+   url.searchParams.set('bnavi_build','20261211-dig-demo-position-v55-14.2');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
