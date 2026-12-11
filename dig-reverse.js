@@ -24,5 +24,61 @@ function midPlan({track,progress,origin,stops,targetIndex}){const p=track?.point
 // pending stop, return to base by a fresh legal road route.
 const back=p.slice(0,progress+1).reverse(),other=p.slice(progress).reverse();const path=[...back,...other.slice(1)];const marks=[{point:origin,index:0},{point:base,index:back.length-1}];let from=back.length-1;for(const target of pending){let nearest=Infinity,j=-1;for(let k=from;k<path.length;k++){const gap=C.meters(target,path[k]);if(gap<nearest){nearest=gap;j=k}if(nearest<=100&&gap>nearest+120)break}if(j<0||nearest>100)throw Error('未訪問経由地の逆順位置を確認できません');marks.push({point:target,index:j});from=j}const end=from;const mandatory=marks.length+1;if(mandatory>52)throw Error('経由地が多すぎます');const cum=[0];for(let i=1;i<=end;i++)cum.push(cum[i-1]+C.meters(path[i-1],path[i]));const slots=Math.min(48,52-mandatory);for(let i=1;i<=slots;i++){const distance=cum.at(-1)*i/(slots+1),j=cum.findIndex(x=>x>=distance);if(j>0&&j<end&&!marks.some(m=>m.index===j))marks.push({point:path[j],index:j})}marks.sort((x,y)=>x.index-y.index);return {targets:[...pending,base],requested:[...marks.map(x=>x.point),base],referenceMeters:cum.at(-1)+C.length(p.slice(0,progress+1))+C.length(p.slice(progress))}}
 async function midReverse({track,progress,origin,stops,targetIndex,baselineMeters,query,access}){const plan=midPlan({track,progress,origin,stops,targetIndex});const r=await query(plan.requested);const t=r.track;if(!Array.isArray(t?.points)||t.points.length<2||t.points.length>100000||!t.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))throw Error('逆方向の道路形状が不正です');if(C.meters(t.points[0],origin)>35||C.meters(t.points.at(-1),stops[0])>100)throw Error('現在地・拠点への接続を確認できません');checkAnchors(t,plan.requested);if(!Array.isArray(t.cues)||t.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=t.points.length||typeof c.desc!=='string'))throw Error('逆方向の音声指示が不正です');const meters=C.length(t.points);if(meters<=0||meters>baselineMeters*1.7)throw Error('逆方向の残り距離が上限を超えています');if(access)access(t.points);return {track:t,targets:plan.targets,meters}}
-const api={turns,direction,rank,anchors,rebuild,pairStages,roadAnchors,checkAnchors,rebuildIsland,spliceTrack,tail,localDetour,midPlan,midReverse};root.BNaviDigReverse=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+
+/* Session-only island reverse. Split planning from installation; no mutation of the saved loop. */
+function islandMidPlan(record,{origin,targetIndex,track,progress,sectionIndex,router,stages}){
+ if(![2,3].includes(record.version)||!Number.isInteger(targetIndex)||targetIndex<0||targetIndex>=record.stops.length-1)throw Error('島渡りの進行状態が不正です');
+ const s=stages[sectionIndex],p=track?.points;
+ if(!s||s.type!=='road'||s.wide||s.mainlandCrossing||!Number.isInteger(s.island)||s.island<0||s.island>5)throw Error('島内一般道でのみ逆転できます');
+ if(!Number.isInteger(progress)||!p?.[progress]||C.meters(origin,p[progress])>35||router.journeyRegion(origin)!==s.island)throw Error('島内の現在位置を確認できません');
+ if(C.meters(origin,record.sections[sectionIndex].points[0])<100||C.meters(origin,record.sections[sectionIndex].points.at(-1))<100)throw Error('橋・IC・区間端の近くでは逆転できません');
+ const base=record.stops[0],pending=record.stops.slice(targetIndex+1,-1).reverse();
+ const targets=[...pending,base],points=[origin,...targets];
+ if(points.length>52)throw Error('経由地が多すぎます');
+ return {points,targets,sectionIndex};
+}
+function verifySessionTrack(track,from,to,maxEnd=100){
+ if(!Array.isArray(track?.points)||track.points.length<2||track.points.length>100000||!track.points.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))||C.meters(track.points[0],from)>35||C.meters(track.points.at(-1),to)>maxEnd)throw Error('逆方向の接続が不正です');
+ if(!Array.isArray(track.cues)||track.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=track.points.length||typeof c.desc!=='string'))throw Error('逆方向の案内指示が不正です');
+}
+async function islandMidReverse(record,o){
+ const {router,geometry,refs,big,large,query,bridgePreview,isCurrent=()=>true,onProgress=()=>{}}=o;
+ const check=()=>{if(!isCurrent())throw Error('走行状態が変わりました')};
+ const oldStages=record.version===2?router.plan(record.stops,record.vehicle,geometry,refs):large.plan(record.stops,router,big,record.gates);
+ const plan=islandMidPlan(record,{...o,stages:oldStages});check();
+ // Reverse the actual outstanding destination order using fresh legal roads.
+ // A same-island first target is valid; do not require crossing a bridge unnecessarily.
+ const guarded=async(p,s)=>{check();const r=await query(p,record,s);check();verifySessionTrack(r.track,p[0],p.at(-1),s.toRole==='bridge'?25:100);return r};
+ let sections,guidance=null;
+ if(record.version===2){
+  const r=await router.compose(plan.points,record.vehicle,1,{geometry,refs,bridgePreview,onProgress,query:(p,v,m,s)=>guarded(p,s)});
+  const report=router.verifyPlan(r,plan.points);if(!report.ok)throw Error(report.errors.join('／'));
+  sections=r.sections;guidance=r.guidance;
+ }else{
+  // large.plan expects a closed loop. Build each open leg with a temporary
+  // closed pair, retain only its outbound checkpoint, then renumber.
+  const stages=[];
+  for(let i=1;i<plan.points.length;i++){
+   const a=plan.points[i-1],b=plan.points[i];
+   if(router.journeyRegion(a)===router.journeyRegion(b)){stages.push({type:'road',from:a,to:b,checkpoint:i,checkpointEnd:true,island:router.journeyRegion(a),wide:false});continue}
+   const pair=large.plan([a,b,a],router,big,record.gates);
+   stages.push(...pair.filter(s=>s.checkpoint===1).map(s=>({...s,checkpoint:i})));
+  }
+  if(!stages.length||stages.length>36)throw Error('逆転区間数が不正です');
+  sections=[];
+  for(let i=0;i<stages.length;i++){
+   const s=stages[i];check();onProgress({index:i+1,total:stages.length});
+   const t=s.type==='road'&&C.meters(s.from,s.to)<2?{points:[s.from,s.to],cues:[]}:(await guarded([s.from,s.to],s)).track;
+   const verified=large.checkTrack(s,t,big,refs);
+   if(sections.length&&C.meters(sections.at(-1).points.at(-1),verified.points[0])>30)throw Error('逆転区間の接続が不正です');
+   sections.push({...s,...verified,label:s.type==='highway'?'しまなみ高速接続':'逆方向一般道',color:s.type==='highway'?'#287a9c':'#7957b5',width:5});
+  }
+ }
+ check();const meters=sections.reduce((n,s)=>n+C.length(s.points),0);
+ if(!Number.isFinite(meters)||meters<=0||meters>record.baselineMeters*1.7)throw Error('逆方向の残り距離が上限を超えています');
+ if(C.meters(sections[0].points[0],o.origin)>35)throw Error('現在地との接続が不正です');
+ return {...plan,sections,guidance,meters};
+}
+
+const api={islandMidPlan,islandMidReverse,turns,direction,rank,anchors,rebuild,pairStages,roadAnchors,checkAnchors,rebuildIsland,spliceTrack,tail,localDetour,midPlan,midReverse};root.BNaviDigReverse=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
