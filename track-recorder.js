@@ -81,7 +81,5 @@
  }
  function discard(){if(active){alert('走行記録中です。先に走行を終了してね。');return}if(!confirm('保存待ちの走行記録を破棄しますか？'))return;record=null;lastStamp=0;newSegment=false;localStorage.removeItem(KEY);el('track-copy-text').value='';el('track-copy-manual').hidden=true;render()}
  try{const old=JSON.parse(localStorage.getItem(KEY)||'null');if(old&&Array.isArray(old.points)){record=old;active=false;lastStamp=old.points.at(-1)?.t||0}}catch{}
- const exportDialog=el('track-export-dialog');
- if(exportDialog){el('track-open-settings').addEventListener('click',()=>{el('settings-dialog').close();el('track-export-slot').append(el('track-panel'));exportDialog.showModal()});el('track-export-close').addEventListener('click',()=>exportDialog.close());exportDialog.addEventListener('close',()=>el('track-panel-home').append(el('track-panel')))}
  el('track-save').addEventListener('click',save);el('track-share').addEventListener('click',share);el('track-copy').addEventListener('click',copyTrack);el('track-discard').addEventListener('click',discard);render();window.BNaviTrack={start,add,stop,xml,formatFilename,getFilename:filename,getState:()=>({active,count:record?.points.length||0})};
 })();
