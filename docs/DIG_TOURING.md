@@ -17,3 +17,4 @@ Phase 10.2: island candidate adoption, version 2 segmented records, validate sta
 Phase 10.3 initial large motorcycle support: mapped shared ramp/ordinary road nodes, fixed motorway-enabled connector only between stop islands, local DIG legs, real GPX. Intermediate islands transit. Strict seam and bridge proximity checks, bounded corridor; directional ramp access and actual motorway edge verification outstanding.
 Phase 10.4: integration tests with mocked external routing, ordered progress on sparse route geometry, GPX and restored-record checks. Actual browser and live routing still outstanding.
 Release UI: single terrain selector (mountain/coast/river), default coast, retired DIG-only backroad and signal overrides. Guide options unchanged.
+v49: add default automatic terrain (no explicit terrain bias), preserve terrain when restoring saved routes; skip optional terrain discovery in automatic mode.
