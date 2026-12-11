@@ -27,3 +27,4 @@ Phase 13.1: reverse saved island itineraries (versions 2 and 3) using reverse pl
 Phase 13.2a: manual local detour reconnects to original suffix before next checkpoint, ordinary DIG and small island roads only. Original adopted GPX and saved record remain intact. Mid-trip full reversal deferred; no automatic reroute.
 Phase 13.2b: ordinary DIG mid-trip reverse, explicit confirmation including possible intermediate base pass, pending stops reversed, passed stops not required again, session-only route and fresh hints. No island mid-trip reverse or chained reverse after detour.
 Phase 13.2c: large island DIG local detour only within identified ordinary-road section, with IC buffers and unchanged highway suffix. One temporary change per guidance session; no motorway detours.
+- v54-dev13.2d 初版: 島内一般道から現在地→未訪問経由地逆順→元拠点を新規計算。13.2bの元軌跡逆方向アンカー踏襲とは異なる（未実装）。小型橋参考線・大型高速区間分離、区間端100m以内・広域・橋・高速では拒否、GPS精度35m、距離170%上限、案内セッションのみ。保存原本不変。再変更制限あり。CI・実機・実BRouter未確認。main 13.2c維持。
