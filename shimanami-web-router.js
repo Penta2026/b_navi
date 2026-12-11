@@ -189,7 +189,7 @@ async function compose(points,vehicle,mode,{geometry,refs,query,bridgePreview,on
        // A waypoint precisely at the bridge anchor needs no invented road.
        route={profile:null,track:{points:[stage.from,stage.to],cues:[]},gpx:null,anchorOnly:true};
      }else{
-       try{route=await query(stage.via?[stage.from,...stage.via,stage.to]:[stage.from,stage.to],vehicle,mode);}
+       try{route=await query(stage.via?[stage.from,...stage.via,stage.to]:[stage.from,stage.to],vehicle,mode,stage);}
        catch(error){throw Error('経由区間'+stage.checkpoint+'（道路 '+index+'/'+roadStages.length+'）：'+String(error?.message||error));}
      }
      const checked=validateRoad(stage,route.track);
