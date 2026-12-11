@@ -1,7 +1,7 @@
 name: DIG development checks
 on:
   push:
-    branches: [dig-touring-v46, main, shimanami-dig-v48, feature/dig-island-mid-reverse-13.2d, feature/dig-demo-phase14, feature/dig-demo-hud-14.1, fix/dig-demo-position-14.2, fix/dig-island-region-14.3]
+    branches: [dig-touring-v46, main, shimanami-dig-v48, feature/dig-island-mid-reverse-13.2d, feature/dig-demo-phase14, feature/dig-demo-hud-14.1, fix/dig-demo-position-14.2, fix/dig-island-region-14.3, fix/dig-checkpoint-order-14.4]
   workflow_dispatch:
 jobs:
   phase1:
