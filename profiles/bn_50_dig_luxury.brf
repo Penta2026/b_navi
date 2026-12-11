@@ -67,15 +67,8 @@ assign contextual_ride_bias
 
 assign costfactor
     # Explicitly permitted small-motorbike paths may be tolled; they are NOT motorways.
-    switch highway=path|cycleway
-        switch access=no|private 10000
-        switch vehicle=no|private 10000
-        switch motorroad=yes 10000
-        switch moped=no 10000
-        switch mofa=no 10000
-        switch moped=yes|designated 12
-        switch mofa=yes|designated 12 10000
-        switch highway=footway|pedestrian|steps|bridleway|construction|proposed|abandoned 10000
+    switch highway=path|cycleway 10000
+    switch highway=footway|pedestrian|steps|bridleway|construction|proposed|abandoned 10000
     switch access=no|private 10000
     switch vehicle=no|private 10000
     switch motor_vehicle=no|private 10000
