@@ -1808,7 +1808,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.7';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.8';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1897,6 +1897,35 @@ $('dig-named-save').addEventListener('click',async()=>{if(!idle()||!window.BNavi
 $('dig-named-load').addEventListener('click',async()=>{if(!idle())return;const id=$('dig-named-select').value;if(!id)return;try{const item=await BNaviMyRouteLibrary.get(id);if(!idle()||$('dig-named-select').value!==id)return;if(item?.route?.type!=='dig')throw Error('ディグルートではありません');loadRecord(item.route.digRecord);$('dig-name').value=item.name}catch(e){$('dig-adopt-status').textContent=e.message}});
 $('dig-named-delete').addEventListener('click',async()=>{if(!idle())return;const id=$('dig-named-select').value;if(!id)return;try{const item=await BNaviMyRouteLibrary.get(id);if(!idle()||item?.route?.type!=='dig')return;if(!window.confirm('保存済みディグ「'+item.name+'」を削除する？'))return;await BNaviMyRouteLibrary.drop(id);await refreshDigLibrary()}catch(e){$('dig-adopt-status').textContent=e.message}});
 for(const id of ['dig-vehicle','dig-style'])$(id).addEventListener('change',()=>{clearDigResult();renderCompare();refreshMap();syncNavigationButtons()});for(const id of optionIds)$(id).addEventListener('change',()=>{$('dig-width-label').hidden=prefs().ride!=='cruise';try{localStorage.setItem('bnavi.dig-options.v1',JSON.stringify(prefs()))}catch{}clearDigResult();renderCompare();refreshMap();syncNavigationButtons()});render();}
+// A new script can be served to an older installed PWA document. Never label it
+// as a complete updated UI; request a fresh HTML navigation once, without deleting data.
+function checkWeatherShell(){
+ const ids=['weather-toggle','weather-panel','map-weather-radar-toggle','map-rain-avoid','weather-radar-layer','weather-icons-layer','weather-route-layer'];
+ const modules=['BNaviWeather','BNaviWeatherMap','BNaviWeatherUI','BNaviWeatherAvoid','BNaviRainGuide','BNaviRainDig','BNaviRainIsland','BNaviRainLive'];
+ const complete=ids.every(id=>!!$(id))&&modules.every(name=>!!window[name]);
+ if(complete)return true;
+ const indicator=$('bnavi-runtime-build');if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION+' / 画面更新が必要';
+ const bar=document.querySelector('.topbar .topright');
+ if(bar&&!$('bnavi-shell-recovery')){
+  const button=document.createElement('button');button.id='bnavi-shell-recovery';button.type='button';button.textContent='↻ 画面更新';button.title='天気機能の画面を最新版に更新';
+  button.style.cssText='display:inline-flex!important;align-items:center;flex:0 0 auto;min-height:38px;padding:4px 8px;background:#167b9a;color:white;border:1px solid #8bd9ee;border-radius:8px;font-size:12px;white-space:nowrap';
+  bar.insertBefore(button,$('journey-mode-toggle')||null);
+  button.addEventListener('click',()=>recover(true));
+ }
+ function recover(manual){
+  if(navigator.onLine===false){if(indicator)indicator.textContent='オフライン：画面更新には通信が必要';return;}
+  if(!/^https?:$/.test(location.protocol))return;
+  const url=new URL(location.href);
+  if(!manual&&url.searchParams.get('shell_recovery')===BNAVI_RUNNING_VERSION)return;
+  url.searchParams.set('shell_recovery',BNAVI_RUNNING_VERSION);url.searchParams.set('refresh',String(Date.now()));
+  // The recovery navigation is network-only in the new worker. Old workers also
+  // use network-first HTML, with no pre-existing entry for this unique URL.
+  location.replace(url.href);
+ }
+ // A mixed shell is only detected during startup, before route restoration.
+ recover(false);
+ return false;
+}
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
@@ -1923,7 +1952,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261213-weather-avoid-release-v56-15.6.7');
+   url.searchParams.set('bnavi_build','20261213-weather-shell-recovery-v56-15.6.8');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
@@ -1942,8 +1971,8 @@ function bindAppUpdater(){
  }
 }
 
-bindAppUpdater();bindJourneyMode();bindRouteComparison();bindDigDemo();
-window.BNaviWeatherUI?.bind({announceWeather:speakWeather,getRoute:()=>{if(!canVoiceNavigate()||!state.routes.length||window.BNaviJourneyMode?.isBusy?.())return null;return {id:state.routes,sections:state.routeType==='shimanami'?state.routes:state.gpsPoints.length>=2?[{type:'road',points:state.gpsPoints}]:[]}},getLocation:()=>state.digDemo||state.demoTimer?null:state.location,getCenter:()=>[map.lat,map.lon],getMarkers,isBusy:()=>state.navActive||freeRideInProgress()||!!state.demoTimer||!!window.BNaviExplore?.isBrowsing()});
+bindAppUpdater();const bnaviWeatherShellReady=checkWeatherShell();bindJourneyMode();bindRouteComparison();bindDigDemo();
+if(bnaviWeatherShellReady)window.BNaviWeatherUI?.bind({announceWeather:speakWeather,getRoute:()=>{if(!canVoiceNavigate()||!state.routes.length||window.BNaviJourneyMode?.isBusy?.())return null;return {id:state.routes,sections:state.routeType==='shimanami'?state.routes:state.gpsPoints.length>=2?[{type:'road',points:state.gpsPoints}]:[]}},getLocation:()=>state.digDemo||state.demoTimer?null:state.location,getCenter:()=>[map.lat,map.lon],getMarkers,isBusy:()=>state.navActive||freeRideInProgress()||!!state.demoTimer||!!window.BNaviExplore?.isBrowsing()});
 // Standalone rain search: never called by calculate() or ordinary preferences.
 // Island search preserves the original bridge geometry and checkpoint metadata.
 function rainIslandRoad(stage,track,version){
@@ -2097,5 +2126,5 @@ function bindRainGuide(){
   redraw:refreshMap
  });
 }
-bindRainGuide();
+if(bnaviWeatherShellReady)bindRainGuide();
 updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
