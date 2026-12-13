@@ -26,8 +26,8 @@ function plan({points,cues,cum,origin,from=0,to=points.length-1,progress=null,ta
 }
 function splice(p,track){
  if(!Array.isArray(track?.points)||track.points.length<2||!track.points.every(W.valid)||!Array.isArray(track.cues)||track.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=track.points.length||typeof c.desc!=='string'))throw Error('回避候補の案内情報が不正です');
- if(C.meters(track.points[0],p.origin)>35||C.meters(track.points.at(-1),p.join)>25)throw Error('現在地・元の道路への接続を確認できません');
- const exact=C.meters(track.points.at(-1),p.join)<.01,tail=p.points.slice(p.end+(exact?1:0)),offset=track.points.length-(exact?1:0);
+ if(C.meters(track.points[0],p.origin)>35||C.meters(track.points.at(-1),p.join)>1)throw Error('現在地・元の道路への接続を確認できません');
+ const exact=C.meters(track.points.at(-1),p.join)<=1,tail=p.points.slice(p.end+(exact?1:0)),offset=track.points.length-(exact?1:0);
  const points=[...track.points,...tail],cues=[...track.cues.filter(c=>c.desc!=='destination'&&c.desc!=='start'),...p.cues.filter(c=>c.offset>=p.end).map(c=>({...c,offset:offset+c.offset-p.end}))].map(c=>({...c,point:points[c.offset]}));
  return {points,cues};
 }
