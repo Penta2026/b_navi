@@ -1090,7 +1090,7 @@ function speak(text,forced=false){
  }catch(e){$('nav-status').textContent='音声を開始できません：'+e.message;return false;}
 }
 function speakWeather(text){if(!state.navActive||state.navPaused||state.finishing||state.rerouting||state.digDemo||state.demoTimer||state.awaitingBridge||window.BNaviRideMode?.isRadarVisible?.()||!voiceOptions.enabled)return false;try{const synth=window.speechSynthesis;if(!synth||!window.SpeechSynthesisUtterance||synth.speaking||synth.pending)return false;const u=new SpeechSynthesisUtterance(text);VOICE.apply(u,voiceOptions,synth.getVoices?.()||[]);synth.speak(u);return true}catch{return false}}
-function weatherProgress(index,nearest,turnMeters){if(!state.navActive||state.digDemo||state.demoTimer)return;window.BNaviWeatherAlert?.tick({points:state.gpsPoints,cum:state.cumKm,index,accuracy:state.gpsAccuracy,nearestMeters:nearest*1000,turnMeters,blocked:state.navPaused||state.finishing||state.rerouting||state.awaitingBridge||!!window.BNaviRideMode?.isRadarVisible?.()||!voiceOptions.enabled});}
+function weatherProgress(index,nearest,turnMeters){if(!state.navActive||state.digDemo||state.demoTimer)return;state.laneTurnMeters=turnMeters;window.BNaviWeatherAlert?.tick({points:state.gpsPoints,cum:state.cumKm,index,accuracy:state.gpsAccuracy,nearestMeters:nearest*1000,turnMeters,blocked:state.navPaused||state.finishing||state.rerouting||state.awaitingBridge||!!window.BNaviRideMode?.isRadarVisible?.()||!voiceOptions.enabled});}
 function canVoiceNavigate(){if(window.BNaviJourneyMode?.isDig())return Boolean(window.BNaviJourneyMode.hasAdopted?.());return (['normal','imported'].includes(state.routeType)&&state.gpsPoints.length>1)||(state.routeType==='shimanami'&&state.routes.some(s=>s.type==='road'));}
 // Show a deliberately small navigation-only panel, rather than the route editor.
 // GPS progress remains in the original #nav-status for normal editing and tests.
@@ -1481,7 +1481,7 @@ function startVoiceGuidance(){
  if(!window.isSecureContext||!navigator.geolocation){$('nav-status').textContent='音声案内にGPSが必要です。HTTPSと位置情報の許可を確認してね。';return;}
  // Browser/iOS speech begins directly inside the button click, before any geolocation permission prompt.
  if(freeRideInProgress())window.BNaviRideMode?.stop?.(true);
- if(window.BNaviJourneyMode?.isDig())window.BNaviJourneyMode.restoreSession?.();if(window.BNaviJourneyMode?.isDig()&&state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}beginTargetSequence();state.navActive=true;window.BNaviWeatherSession?.beginRide();window.BNaviTrack?.start('nav');state.saidCues=new Set();state.followGps=true;
+ if(window.BNaviJourneyMode?.isDig())window.BNaviJourneyMode.restoreSession?.();if(window.BNaviJourneyMode?.isDig()&&state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}beginTargetSequence();state.navActive=true;window.BNaviLanePanelSession?.resetVoice();window.BNaviWeatherSession?.beginRide();window.BNaviTrack?.start('nav');state.saidCues=new Set();state.followGps=true;
  window.BNaviCloseRouteSheet?.();
  syncNavigationButtons();
  const hasHints=state.routeType==='shimanami'?state.islandLegs.some(x=>x.turnCues?.length):state.turnCues.length>0;
@@ -1491,7 +1491,7 @@ function startVoiceGuidance(){
  startGps();
 }
 function stopVoiceGuidance(stopTracking=true){
- window.BNaviLanePanelSession?.clear();
+ window.BNaviLanePanelSession?.clear();window.BNaviLanePanelSession?.resetVoice();
  window.BNaviWeatherSession?.endRide();
  if(state.digDemo){stopDigDemo();return;}
  if($('next-destination-dialog').open)$('next-destination-dialog').close();
@@ -1672,7 +1672,7 @@ function startGps(){
  if(!navigator.geolocation){showGpsMessage('このブラウザでは位置情報を利用できません。');$('gps-status').textContent='GPS非対応';return;}
  state.followGps=true;state.gpsNotified=false;state.heading={heading:null,at:-Infinity};map.setGpsHeading(null);showGpsMessage('現在地を取得中…位置情報の許可を確認してね。');
  const generation=++gpsWatchGeneration;
- const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.digDemo)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsSpeed=pos.coords.speed;state.lastGpsFixAt=Date.now();state.laneGpsHeading=Number.isFinite(pos.coords.heading)&&pos.coords.heading>=0&&pos.coords.heading<360&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=2?pos.coords.heading:null;updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}window.BNaviRainGuideSession?.refresh?.();window.BNaviLanePanelSession?.tick();if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
+ const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.digDemo)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsSpeed=pos.coords.speed;state.lastGpsFixAt=Date.now();state.laneTurnMeters=null;state.laneGpsHeading=Number.isFinite(pos.coords.heading)&&pos.coords.heading>=0&&pos.coords.heading<360&&Number.isFinite(pos.coords.speed)&&pos.coords.speed>=2?pos.coords.heading:null;updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}window.BNaviRainGuideSession?.refresh?.();window.BNaviLanePanelSession?.tick();if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
  const err=x=>{if(generation!==gpsWatchGeneration)return;const msg=x.code===1?'位置情報が拒否されています。ブラウザのサイト設定で許可してね。':x.code===2?'位置を取得できません。GPS・通信・端末の位置情報設定を確認してね。':'取得が時間切れです。屋外などで再試行してね。';$('gps-status').textContent='GPS失敗';showGpsMessage(msg);if(state.navActive){stopVoiceGuidance(false);$('nav-status').textContent='GPSエラー：'+msg;}stopGps();};
  $('gps-on').disabled=true;$('gps-off').disabled=false;state.watchId=navigator.geolocation.watchPosition(ok,err,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
 }
@@ -1811,7 +1811,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v57-dev16.5';
+const BNAVI_RUNNING_VERSION='v57-dev16.6';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1909,16 +1909,17 @@ function lanePanelSnapshot(){
  const dig=!!window.BNaviJourneyMode?.isDig(),progress=dig&&Number.isInteger(state.digProgressIndex)?state.cumKm[state.digProgressIndex]*1000:null;
  const heading=state.laneGpsHeading;
  if(!Number.isFinite(heading))return null; // GPS course, not the map angle or a retained old heading.
- return {points:state.gpsPoints,routeKey:routePlanVersion+':'+state.islandIndex+':'+state.activeRoutingVehicle,fixAt:state.lastGpsFixAt,fix:{position:state.location.slice(),accuracy:state.gpsAccuracy,heading,progress:Number.isFinite(progress)?progress:null,sectionType:'road'},vehicle:null};
+ return {points:state.gpsPoints,routeKey:routePlanVersion+':'+state.islandIndex+':'+state.activeRoutingVehicle,fixAt:state.lastGpsFixAt,fix:{position:state.location.slice(),accuracy:state.gpsAccuracy,heading,progress:Number.isFinite(progress)?progress:null,sectionType:'road'},vehicle:window.BNaviLaneVoice?.vehicleClass(state.activeRoutingVehicle,$(dig?'dig-vehicle':'vehicle')?.value)??null,voiceEnabled:$('lane-voice-enabled')?.checked===true&&voiceOptions.enabled,voiceBlocked:!!$('settings-dialog')?.open,turnMeters:state.laneTurnMeters};
 }
 function bindLanePanel(){
  const configured=document.querySelector('meta[name="bnavi-lane-data-base"]')?.content?.trim();
  let base=null;try{if(configured)base=new URL(configured,location.href).href}catch{}
- window.BNaviLanePanelSession=window.BNaviLanePanel?.bind({getSnapshot:lanePanelSnapshot,base});
+ const toggle=$('lane-voice-enabled');if(toggle&&window.BNaviLaneVoice){toggle.checked=BNaviLaneVoice.load(localStorage);toggle.addEventListener('change',()=>{BNaviLaneVoice.save(localStorage,toggle.checked);window.BNaviLanePanelSession?.invalidate()})}
+ window.BNaviLanePanelSession=window.BNaviLanePanel?.bind({getSnapshot:lanePanelSnapshot,base,announce:text=>{const current=lanePanelSnapshot();return !!current?.voiceEnabled&&!current.voiceBlocked&&speakWeather(text)}});
 }
 function checkWeatherShell(){
- const ids=['weather-toggle','weather-panel','map-weather-radar-toggle','map-rain-avoid','weather-radar-layer','weather-icons-layer','weather-route-layer','lane-guidance-panel'];
- const modules=['BNaviWeather','BNaviWeatherMap','BNaviWeatherUI','BNaviWeatherAvoid','BNaviRainGuide','BNaviRainDig','BNaviRainIsland','BNaviRainLive','BNaviLaneJunction','BNaviLaneData','BNaviLaneRules','BNaviLanePanel'];
+ const ids=['weather-toggle','weather-panel','map-weather-radar-toggle','map-rain-avoid','weather-radar-layer','weather-icons-layer','weather-route-layer','lane-guidance-panel','lane-voice-enabled'];
+ const modules=['BNaviWeather','BNaviWeatherMap','BNaviWeatherUI','BNaviWeatherAvoid','BNaviRainGuide','BNaviRainDig','BNaviRainIsland','BNaviRainLive','BNaviLaneJunction','BNaviLaneData','BNaviLaneRules','BNaviLaneVoice','BNaviLanePanel'];
  const complete=ids.every(id=>!!$(id))&&modules.every(name=>!!window[name]);
  if(complete){try{const url=new URL(location.href);if(url.searchParams.has('shell_recovery')){url.searchParams.delete('shell_recovery');url.searchParams.delete('refresh');history.replaceState(history.state,'',url.href)}}catch{}return true;}
  const indicator=$('bnavi-runtime-build');if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION+' / 画面更新が必要';
@@ -1969,7 +1970,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261214-lane-panel-v57-16.5');
+   url.searchParams.set('bnavi_build','20261214-lane-voice-v57-16.6');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
