@@ -1992,7 +1992,7 @@ function rainIslandDisplay(ctx,route,restore=false){
  $('route-label').textContent=restore?ctx.originalSettings.label:'しまなみ雨雲回避';refreshMap();syncNavigationButtons();
 }
 // Phase 15.6.6: session-only forward rain detour, never rewrite an adopted DIG record.
-const rainLiveKeys=['routes','gpsPoints','turnCues','cumKm','currentGpx','activeRoutingMode','activeRouteTuning','customRouting','islandLegs','digProgressIndex','digTargetIndices','saidCues'];
+const rainLiveKeys=['routes','gpsPoints','turnCues','cumKm','currentGpx','activeRoutingMode','activeRouteTuning','customRouting','islandLegs','digProgressIndex','digTargetIndices','saidCues','islandIndex','awaitingBridge'];
 function rainLiveReady(){
  return state.navActive&&!state.navPaused&&!state.finishing&&!state.rerouting&&!state.awaitingBridge&&!state.digDemo&&!state.demoTimer&&!freeRideInProgress()&&!window.BNaviExplore?.isBrowsing()&&!window.BNaviJourneyMode?.isBusy?.()&&!window.BNaviRideMode?.isRadarVisible?.()&&usePublicBrouter()&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&Date.now()-(state.lastGpsFixAt||0)<=10000&&!(Number.isFinite(state.lastGpsSpeed)&&state.lastGpsSpeed>0.8)&&!state.motionGate?.isMoving(performance.now());
 }
@@ -2034,7 +2034,7 @@ function rainLiveCurrent(ctx){
 }
 function rainLiveRestoreOriginal(){
  const saved=state.rainLive;if(!saved)return false;
- state.rainLive=null;Object.assign(state,saved.snapshot);state.arrivalPolicy?.reset();state.offRoutePolicy?.reset();window.BNaviWeatherAlert?.suspend();refreshMap();return true;
+ state.rainLive=null;Object.assign(state,saved.snapshot);if(!state.navActive&&state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0)}state.arrivalPolicy?.reset();state.offRoutePolicy?.reset();window.BNaviWeatherAlert?.suspend();refreshMap();return true;
 }
 function rainLiveApply(ctx,route){
  if(!rainLiveCurrent(ctx))throw Error('GPS位置または案内状態が変わりました。再検索してください。');
