@@ -25,7 +25,7 @@ async function searchGuide({baseline,stops,profile,depart,averageKmh=35,client,r
   query:async(option)=>{const r=await routeQuery(stops,profile,{alternativeIndex:option.alternativeIndex,nogos:option.stageNogos.filter(n=>n.stageIndex===0).map(({point,radius})=>({point,radius})),reviewArrival:false});if(!r?.track?.points||typeof r.gpx!=='string'||!r.gpx||r.arrivalReview)throw Error('候補の走行GPXを確認できません');return {sections:[{type:'road',points:r.track.points,gpx:r.gpx,label:'雨雲回避ルート',color:'#348b66',width:5}],mainGpx:r.gpx,profile}},
   validate:r=>orderedStops(r.sections[0].points,stops)});
 }
-function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client}){
+function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client,search=(ctx,options)=>searchGuide({...ctx,...options})}){
  const $=id=>document.getElementById(id),button=$('map-rain-avoid'),panel=$('map-rain-avoid-result'),status=$('map-rain-avoid-status'),adopt=$('map-rain-avoid-adopt'),back=$('map-rain-avoid-restore'),cancel=$('map-rain-avoid-cancel');
  if(!button||!panel||!status||!adopt||!back||!cancel)return null;
  let task=null,preview=null,saved=null;
@@ -39,7 +39,7 @@ function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client}){
   const controller=new AbortController(),job={context:ctx,controller};task=job;sync();say('雨雲回避：通過時刻の降雨予報を確認中');
   const limit=setTimeout(()=>controller.abort(),120000);
   const abort=new Promise((_,reject)=>controller.signal.addEventListener('abort',()=>reject(Error('雨雲回避検索を中止しました。元の経路を保持します。')),{once:true}));
-  try{const out=await Promise.race([searchGuide({baseline:ctx.baseline,stops:ctx.stops,profile:ctx.profile,depart:R.jst(Date.now()),averageKmh:ctx.averageKmh,client,routeQuery,current:()=>task===job&&valid(ctx),signal:controller.signal,onProgress:p=>{if(task===job&&valid(ctx))say(p.message)}}),abort]);
+  try{const out=await Promise.race([search(ctx,{depart:R.jst(Date.now()),averageKmh:ctx.averageKmh,client,routeQuery,current:()=>task===job&&valid(ctx),signal:controller.signal,onProgress:p=>{if(task===job&&valid(ctx))say(p.message)}}),abort]);
    if(task!==job||!valid(ctx))return;
    if(out.improved){preview={context:ctx,out};say('降雨予測 約'+out.base.wetKm.toFixed(1)+'→'+out.best.wetKm.toFixed(1)+'km ／ 距離 '+out.base.totalKm.toFixed(1)+'→'+out.best.totalKm.toFixed(1)+'km。緑の候補を確認して採用してください。')}
    else say(out.reason+'（通過時刻の概算）');
