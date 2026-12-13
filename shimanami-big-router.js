@@ -57,7 +57,7 @@
    throw Error('BRouterの道路計算プログラムが利用できません');
   const baseMode=Number(mode)===3?1:Number(mode);
   if(![0,1,2].includes(baseMode))throw Error('走り方が不正です');
-  const merged={points:[],cues:[]};let crossingLegs=0;
+  const merged={points:[],cues:[]},sections=[];let crossingLegs=0;
   for(const leg of journey.legs){
    const crossing=Boolean(leg.bridges.length);
    const base=baseTuning&&typeof baseTuning==='object'?baseTuning:null;
@@ -83,6 +83,7 @@
     if(gap>JOIN_GAP_METERS)
      throw Error('経由地'+(leg.index-1)+'の道路接続が'+Math.round(gap)+'m離れています。架空の接続線は挿入しません');
    }
+   sections.push({type:crossing?'highway':'road',points:track.points,cues:(track.cues||[]).filter(c=>Number.isInteger(c.offset)&&c.offset>=0&&c.offset<track.points.length),from:points[leg.index-1],to:points[leg.index],bridges:leg.bridges,wide:!crossing&&(!Number.isInteger(leg.from)||leg.from<0||leg.from>5),island:leg.from});
    const offset=merged.points.length;
    // Only BRouter-returned geometries contribute to the rideable GPX.
    merged.points.push(...track.points);
@@ -90,7 +91,7 @@
     merged.cues.push({...cue,offset:offset+cue.offset,point:track.points[cue.offset]});
   }
   return {track:merged,gpx:brouter.gpxFromTrack(merged,'Shimanami 126cc plus expressway crossing'),
-    crossingLegs,bridgeCount:journey.bridgeCount,legCount:journey.legs.length};
+    sections,crossingLegs,bridgeCount:journey.bridgeCount,legCount:journey.legs.length};
  }
  return Object.freeze({plan,potential,bridgeIndices,compose,checkBridgeProximity,BRIDGE_RADIUS_METERS,JOIN_GAP_METERS});
 });
