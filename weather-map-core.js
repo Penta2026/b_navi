@@ -1,0 +1,13 @@
+/* Weather map geometry and JMA nowcast metadata. No DOM or navigation state. */
+(function(root){'use strict';
+const BASE='https://www.jma.go.jp/bosai/jmatile/data/nowc/';
+const TIMES=BASE+'targetTimes_N1.json';
+function samples(map){const w=map.el.clientWidth,h=map.el.clientHeight;if(w<1||h<1)return [];const z=map.zoom,step=z<=7?1:z<=9?.25:z<=11?.06:z<=13?.015:.004;const seen=new Set(),out=[];for(const y of [.18,.5,.82])for(const x of [.18,.5,.82]){const p=map.screenToLatLon(w*x,h*y),lat=+(Math.round(p.lat/step)*step).toFixed(3),lon=+(Math.round(p.lon/step)*step).toFixed(3),k=lat+','+lon;if(lat<20||lat>46||lon<122||lon>154||seen.has(k))continue;seen.add(k);out.push([lat,lon]);}return out}
+function utc(s){if(typeof s!=='string'||!/^\d{14}$/.test(s))return NaN;const t=Date.parse(s.slice(0,4)+'-'+s.slice(4,6)+'-'+s.slice(6,8)+'T'+s.slice(8,10)+':'+s.slice(10,12)+':'+s.slice(12,14)+'Z');return t}
+function latest(raw,now=Date.now()){if(!Array.isArray(raw))throw Error('雨雲データ時刻が不正です');const a=raw.filter(x=>x&&x.basetime===x.validtime&&Number.isFinite(utc(x.validtime))&&utc(x.validtime)<=now+120000).sort((a,b)=>b.validtime.localeCompare(a.validtime))[0];if(!a||now-utc(a.validtime)>30*60000)throw Error('最新の雨雲データを確認できません');return {base:a.basetime,valid:a.validtime,time:utc(a.validtime)}}
+function project(p,z){const n=2**z,lat=Math.max(-85,Math.min(85,p.lat))*Math.PI/180;return {x:(p.lon+180)/360*n,y:(1-Math.asinh(Math.tan(lat))/Math.PI)/2*n}}
+function corner(x,y,z){const n=2**z;return [Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI,x/n*360-180]}
+function tiles(map){const w=map.el.clientWidth,h=map.el.clientHeight;if(w<1||h<1)return [];const corners=[[0,0],[w,0],[0,h],[w,h]].map(p=>map.screenToLatLon(...p));let z=Math.max(4,Math.min(10,Math.floor(map.zoom)));for(;z>=4;z--){const ps=corners.map(p=>project(p,z)),n=2**z,x0=Math.max(0,Math.floor(Math.min(...ps.map(p=>p.x)))),x1=Math.min(n-1,Math.floor(Math.max(...ps.map(p=>p.x)))),y0=Math.max(0,Math.floor(Math.min(...ps.map(p=>p.y)))),y1=Math.min(n-1,Math.floor(Math.max(...ps.map(p=>p.y))));if((x1-x0+1)*(y1-y0+1)>36)continue;const out=[];for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)out.push({z,x,y,nw:corner(x,y,z),se:corner(x+1,y+1,z)});return out}return []}
+function tileUrl(frame,t){if(!Number.isFinite(utc(frame?.base))||!Number.isFinite(utc(frame?.valid))||![t.z,t.x,t.y].every(Number.isInteger)||t.z<4||t.z>10||t.x<0||t.y<0||t.x>=2**t.z||t.y>=2**t.z)throw Error('雨雲タイルが不正です');return BASE+frame.base+'/none/'+frame.valid+'/surf/hrpns/'+t.z+'/'+t.x+'/'+t.y+'.png'}
+const api={TIMES,samples,latest,tiles,tileUrl,utc};root.BNaviWeatherMapCore=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window==='undefined'?globalThis:window);
