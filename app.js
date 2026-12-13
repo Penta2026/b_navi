@@ -8,6 +8,7 @@ const ROUTE_POLICIES=['ビギナー：狭い道と曲がりを抑え、走りや
 const MODES=[['ビギナー','一般','探索'],['ビギナー','一般','探索'],['ビギナー','一般','探索','ファストトラベル（高速・有料優先）']];
 // Incrementing this generation invalidates any route calculation still in flight.
 let routePlanVersion=0;
+let rainSearchController=null;
 const state={shimanamiPlanPoints:[],shimanamiWebBuilt:false,navActive:false,navPaused:false,finishing:false,rerouting:false,targetIndex:0,activeTargets:[],arrivalPolicy:null,offRoutePolicy:null,motionGate:null,lastRerouteError:-Infinity,followGps:true,heading:{heading:null,at:-Infinity},orientation:'north',pick:'start',via:[],routes:[],currentGpx:null,location:null,watchId:null,routeType:null,gpsPoints:[],lastInputHash:'',turnCues:[],demoTimer:null,demoIndex:0,digDemo:false,demoPaused:false,demoTrack:null,demoDistance:0,saidCues:new Set(),cumKm:[],islandLegs:[],islandIndex:0,awaitingBridge:false,gpsAccuracy:Infinity,shimanamiBigMode:false,manualDetour:null,manualDetourLegIndex:null,biwakoBridgeActive:false};
 // Temporary alternatives for ONE journey. This deliberately does not affect
 // the last saved navigation GPX; visual overlays never carry navigation cues.
@@ -116,7 +117,7 @@ function updateRoutePreferenceCollapseUI(){
  toggle.setAttribute('aria-expanded',String(!collapsed));
  toggle.textContent=collapsed?'▾ オプションを開く':'▴ オプションをしまう';
  status.hidden=!collapsed;
- if(collapsed)status.textContent='現在の設定：'+preferenceSummary();
+ if(collapsed)status.textContent='現在の設定：'+preferenceSummary()+($('route-rain-avoid')?.checked?' ＋ 雨雲回避':'');
 }
 function bindRoutePreferenceToggle(){
  const body=$('route-preference-body');
@@ -146,6 +147,7 @@ function bindRoutePreferenceHelp(){
  // Escape is handled by the native modal dialog. Focus returns to the ⓘ button.
 }
 function bindCustomRouteUI(){
+ $('route-rain-avoid')?.addEventListener('change',()=>{invalidateDisplayedRoute('雨雲回避');updateRoutePreferenceCollapseUI();});
  for(const input of document.querySelectorAll('input[name="route-view"],input[name="route-ride"]')){
   input.addEventListener('change',()=>{
    if(!input.checked)return;
@@ -305,6 +307,7 @@ function routeComparisonLabel(){
  if(p.backroad)opts.push('裏道');
  if(p.coast)opts.push('海沿い');
  if(p.signalUltra)opts.push('信号超回避');
+ if(state.rainAvoidApplied)opts.push('雨雲回避');
  if(biwakoBridgeSelected)opts.push('琵琶湖大橋');
  if(customEnabled)opts.push('詳細調整');
  if(state.via.length)opts.push('経由'+state.via.length+'件');
@@ -501,7 +504,7 @@ function sanitizeName(text){return text.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(
 function downloadGpx(xml,name){const blob=new Blob([xml],{type:'application/gpx+xml;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 function fitResult(){const points=state.routes.flatMap(x=>x.points);if(points.length)map.fit(sampled(points,4000));else fitMarkers();}
 function fitMarkers(){const x=getMarkers().map(m=>m.point);if(x.length)map.fit(x);}
-function clearResult(){state.biwakoBridgeActive=false;state.manualDetour=null;state.manualDetourLegIndex=null;state.shimanamiBigMode=false;$('shimanami-desk-tools').hidden=true;state.shimanamiPlanPoints=[];state.shimanamiWebBuilt=false;stopVoiceGuidance(false);stopDemo();state.islandLegs=[];state.islandIndex=0;state.awaitingBridge=false;state.turnCues=[];state.cumKm=[];$('demo-on').disabled=true;$('demo-off').disabled=true;state.routeType=null;state.currentGpx=null;state.routes=[];state.gpsPoints=[];$('save-gpx').disabled=true;$('route-label').textContent='未計算';$('metrics').textContent='計算すると距離や経路が表示されるよ。';$('route-segments').replaceChildren();refreshMap();syncNavigationButtons();}
+function clearResult(){state.rainAvoidApplied=false;rainSearchController?.abort();rainSearchController=null;state.biwakoBridgeActive=false;state.manualDetour=null;state.manualDetourLegIndex=null;state.shimanamiBigMode=false;$('shimanami-desk-tools').hidden=true;state.shimanamiPlanPoints=[];state.shimanamiWebBuilt=false;stopVoiceGuidance(false);stopDemo();state.islandLegs=[];state.islandIndex=0;state.awaitingBridge=false;state.turnCues=[];state.cumKm=[];$('demo-on').disabled=true;$('demo-off').disabled=true;state.routeType=null;state.currentGpx=null;state.routes=[];state.gpsPoints=[];$('save-gpx').disabled=true;$('route-label').textContent='未計算';$('metrics').textContent='計算すると距離や経路が表示されるよ。';$('route-segments').replaceChildren();refreshMap();syncNavigationButtons();}
 function invalidateDisplayedRoute(label){
  // Displayed geometry is a snapshot of its calculated vehicle and profile.
  // Never silently reuse a 125cc moped bridge for a 126cc+ bike.
@@ -743,6 +746,18 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
   }
  }
   if(version!==routePlanVersion)return;
+ let rainNote='';
+ if($('route-rain-avoid')?.checked){
+  if(coastPlan){rainNote='雨雲回避：海沿い経由との同時比較は未対応のため海沿いルートを保持。';}
+  else if(result.arrivalReview){rainNote='雨雲回避：到着位置の補正確認が必要なため、通常ルートを保持。';}
+  else if(!window.BNaviWeatherAvoid||!window.BNaviWeather){rainNote='雨雲回避：予報モジュール未読込。通常ルートを保持。';}
+  else{const ac=new AbortController();rainSearchController=ac;const timer=setTimeout(()=>ac.abort(),120000);const baseline=result,vehicle=state.activeRoutingVehicle,mode=state.activeRoutingMode,tuning=state.activeRouteTuning;try{
+   const client=BNaviWeather.createClient((...args)=>fetch(...args));const speed=35;
+   const out=await BNaviWeatherAvoid.search({baseline,stops:routedPoints,depart:BNaviWeatherRouteCore.jst(Date.now()),averageKmh:speed,client,signal:ac.signal,current:()=>version===routePlanVersion&&!ac.signal.aborted,onProgress:m=>{if(version===routePlanVersion)setMessage(m)},query:opts=>BNaviPublicBrouter.query(routedPoints,vehicle,mode,fetch,null,tuning,{...opts,reviewArrival:false}),validate:c=>{if(c.arrivalReview||routedPoints.some(p=>BNaviRideLogic.distanceToPolyline(p,c.track.points)>300))return false;if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(c.track.points);if(coastPlan?.assessment){return false;}return true;}});
+   if(version!==routePlanVersion)return;result=out.route;state.rainAvoidApplied=result!==baseline;rainNote='雨雲回避：'+out.reason+'。予報上の降雨区間 約'+out.base.wetKm.toFixed(1)+'→'+out.best.wetKm.toFixed(1)+'km（'+(out.best.unknown?'未取得地点あり、':'')+'平均35km/h・概算）。';
+  }catch(e){if(version!==routePlanVersion)return;rainNote='雨雲回避：予報または比較を完了できず、通常ルートを保持。';}finally{clearTimeout(timer);if(rainSearchController===ac)rainSearchController=null;}}
+ }
+ if(version!==routePlanVersion)return;
  // BRouter can terminate on a road far from a factory's representative
  // geocoder point. Never silently claim that road is a valid entrance.
  if(result.arrivalReview){
@@ -759,7 +774,7 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:coastPlan?.prechecked?'沿岸コリドー評価済み道路ルート（景観未保証）':coastPlan?.fallback?'海岸線未照合・通常道路ルート（代替）':biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+rainNote+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
  if(version===routePlanVersion)rememberComparedRoute(version);
 }
@@ -778,6 +793,7 @@ updateApiSettings();
 async function postApi(path,points){const form=new URLSearchParams({vehicle:$('vehicle').value,mode:String(state.activeRoutingMode??routingMode()),points:points.map(fmt).join('|')});const response=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});const text=await response.text();if(!response.ok)throw new Error(text.slice(0,300));return {response,text};}
 async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window.BNaviJourneyMode?.isDig()){setMessage('ディグ専用ルート計算は開発中です。案内モードに戻してね。',true);return;}const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
  const userPoints=getRequestPoints();
+ if($('route-rain-avoid')?.checked&&!usePublicBrouter())throw Error('雨雲回避は公開BRouterの通常道路検索専用です。OFFにして再検索してください。');
  state.activeRoutingVehicle=Number($('vehicle').value);state.activeRoutingMode=routingMode();
   // Search-time geographic screening; actual bridge crossing is verified after routing.
   if(!biwakoBridgeSelected&&usePublicBrouter()&&
@@ -817,12 +833,13 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
   const choice=await askBigDecision();
   if(version!==routePlanVersion)return;
   if(choice===null){setMessage('しまなみ島渡りの確認を閉じたので、探索を中止したよ。');return;}
-  if(choice==='cross'){if(p.coast)throw Error('しまなみ大型バイク島渡りと海岸道路の強制経由はまだ併用できません。海沿いをOFFにしてね。');await calculateBigShimanami(points,version);return;}
+  if(choice==='cross'){if($('route-rain-avoid')?.checked)throw Error('しまなみ専用島渡りの雨雲回避は未対応です。OFFにして再検索してください。');if(p.coast)throw Error('しまなみ大型バイク島渡りと海岸道路の強制経由はまだ併用できません。海沿いをOFFにしてね。');await calculateBigShimanami(points,version);return;}
  }
  if(!usePublicBrouter()&&customEnabled&&!BNaviRouteTuning.isDefault(state.activeRouteTuning,state.activeRoutingVehicle))throw Error('保存済みの詳細ルート調整は、現在の経路サーバーに対応していません。');setMessage('BRouter計算中。道路データを照合しています…');
  if(usePublicBrouter()){
    if(Number($('vehicle').value)<=1&&(typeof BNaviShimanamiWebRouter==='undefined'||typeof BNaviShimanamiWebRouter.journeyRegion!=='function'))throw Error('しまなみ判定モジュールが読み込まれていません。アプリを再読み込みしてね。');
    if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value)){
+    if($('route-rain-avoid')?.checked)throw Error('しまなみ原付専用島渡りの雨雲回避は未対応です。OFFにして再検索してください。');
     if(p.coast)throw Error('しまなみ原付専用の橋渡りでは海岸道路の強制経由をまだ適用できません。海沿いオプションをOFFにしてね。');
     await calculateShimanamiWeb(points,version);
    }
@@ -1804,7 +1821,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.5.1';
+const BNAVI_RUNNING_VERSION='v56-dev15.6';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1898,7 +1915,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261213-weather-radar-toggle-v56-15.5.1');
+   url.searchParams.set('bnavi_build','20261213-weather-avoid-v56-15.6');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
