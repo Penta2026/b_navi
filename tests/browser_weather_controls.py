@@ -32,6 +32,8 @@ with sync_playwright() as p:
   page.locator('#map-weather-radar-toggle').click();assert page.locator('#map-rain-avoid').is_visible()
   page.locator('#map-weather-radar-toggle').click();assert not page.locator('#map-rain-avoid').is_visible()
   page.locator('#journey-mode-toggle').click();check('weather-toggle');check('map-weather-radar-toggle')
+  assert not errors,errors
+  assert page.locator('#bnavi-runtime-build').inner_text()=='v56-dev15.6.8'
   print('PASS buttons and actual click, guide/DIG',width)
   page.close()
  # Public delivery check is independent of existing PWA caches.
