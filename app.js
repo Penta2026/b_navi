@@ -1799,7 +1799,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.1';
+const BNAVI_RUNNING_VERSION='v56-dev15.2';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1893,7 +1893,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261213-weather-point-v56-15.1');
+   url.searchParams.set('bnavi_build','20261213-weather-map-v56-15.2');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
