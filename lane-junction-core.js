@@ -3,7 +3,7 @@
  * All distances in metres; coordinates [latitude, longitude].
  * No routing, GPS watcher, network or display side effects. */
 (function(root){'use strict';
-const P=Object.freeze({ahead:800,accuracy:35,offRoute:35,nodeTolerance:12,armAngle:30,armOffset:12,ambiguityDistance:45,maxCandidates:20});
+const P=Object.freeze({ahead:800,accuracy:35,offRoute:35,nodeTolerance:8,armAngle:30,armOffset:12,armTolerance:8,ambiguityDistance:45,maxCandidates:20});
 const major=new Set(['trunk','primary','secondary','tertiary']);
 const roads=new Set([...major,'unclassified','residential','living_street','service']);
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180;
@@ -55,7 +55,7 @@ function armInfo(j,a){
  const p=at(path,P.armOffset);return {...a,armPoint:p,azimuth:bearing(j.point,p)};
 }
 function matchArm(arms,point,azimuth,direction){
- const candidates=arms.filter(a=>(a.direction===direction||a.direction==='both')&&Math.abs(delta(a.azimuth,azimuth))<=P.armAngle&&meters(a.armPoint,point)<=12);
+ const candidates=arms.filter(a=>(a.direction===direction||a.direction==='both')&&Math.abs(delta(a.azimuth,azimuth))<=P.armAngle&&meters(a.armPoint,point)<=P.armTolerance);
  return candidates.length===1?candidates[0]:null;
 }
 function inspect(route,j,hit){
@@ -82,9 +82,9 @@ function ahead(route,junctions,fix){
  const end=Math.min(route.length,pos.distance+P.ahead),out=[];
  for(const j of junctions){if(!valid(j?.point))continue;
   // Nearby geographic coordinates alone are insufficient: inspect connected arms.
-  const hits=projections(route,j.point,pos.distance+5,end,P.nodeTolerance);
+  const hits=projections(route,j.point,Math.max(0,pos.distance-20),Math.min(route.length,end+20),P.nodeTolerance);
   const accepted=[];
-  for(const h of hits){const item=inspect(route,j,h);if(item&&!accepted.some(x=>Math.abs(x.routeDistance-item.routeDistance)<20))accepted.push(item)}
+  for(const h of hits){if(hits.some(x=>Math.abs(x.distance-h.distance)<20&&x.error+0.1<h.error))continue;if(h.distance<pos.distance+5||h.distance>end)continue;const item=inspect(route,j,h);if(item&&!accepted.some(x=>Math.abs(x.routeDistance-item.routeDistance)<20))accepted.push(item)}
   for(const item of accepted)out.push({...item,distanceMeters:Math.round(item.routeDistance-pos.distance)});
  }
  out.sort((a,b)=>a.routeDistance-b.routeDistance);
