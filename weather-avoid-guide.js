@@ -50,6 +50,7 @@ function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client}){
  cancel.addEventListener('click',cancelSearch);
  root.BNaviWeatherMap?.registerRainAvoid(run);
  const refresh=()=>{if(task&&!valid(task.context)){cancelSearch();return}if(preview&&!valid(preview.context)){preview=null;say('');sync();return}sync()};
+ new MutationObserver(()=>{refresh();redraw()}).observe($('map-rain-avoid-row'),{attributes:true,attributeFilter:['hidden']});
  return {refresh,paths:()=>{refresh();return preview?preview.out.route.sections.map(s=>({...s,color:'#348b66',width:6,dash:'10 5'})):[]}};
 }
 const api={neutralProfile,orderedStops,searchGuide,bind};root.BNaviRainGuide=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
