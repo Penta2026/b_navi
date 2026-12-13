@@ -1961,10 +1961,11 @@ function rainIslandGuideContext(){
   guidance=state.islandLegs;stages=BNaviShimanamiWebRouter.plan(stops,vehicle,BNaviShimanamiGeometry,BNaviBridgeReferences);
   sections=state.routes.map((s,i)=>{if(s.type==='bridge')return s;const g=guidance.find(x=>x.sectionIndex===i);if(!g)throw Error('島内案内区間を確認できません');return {...s,points:g.points,cues:g.turnCues,anchorOnly:s.anchorOnly||g.anchorOnly}});
   const verified=BNaviShimanamiWebRouter.verifyPlan({sections,guidance,bridges:sections.filter(s=>s.type==='bridge').length},stops);if(!verified.ok)throw Error(verified.errors.join('／'));
+  sections.forEach((s,i)=>{const stage=stages[i];if(!stage||s.type!==stage.type)throw Error('島渡り区間が不一致です');if(s.type==='bridge'){if(s.bridgeIndex!==stage.bridgeIndex||!s.referenceOnly||s.gpx)throw Error('橋参考線が不正です')}else{BNaviShimanamiWebRouter.validateRoad(stage,{points:s.points});const g=guidance.find(x=>x.sectionIndex===i);if(g.checkpointAfter!==(stage.checkpointEnd?stage.checkpoint:null))throw Error('経由順序が不一致です')}});
  }
  return {kind:'islandGuide',large,stages,stops,version:routePlanVersion,routeRef:state.routes,trackRef:state.gpsPoints,baseline:{sections,mainGpx:state.currentGpx,guidance},profile:{vehicle,mode:1,tuning:null},averageKmh:Math.min(100,Math.max(10,Number($('weather-route-speed')?.value)||35)),originalSettings:{vehicle,mode,tuning:state.activeRouteTuning,custom:state.customRouting,label:$('route-label').textContent}};
 }
-function rainIslandGuideCurrent(ctx){try{const c=rainGuideContext();return c.kind==='islandGuide'&&c.large===ctx.large&&c.version===ctx.version&&c.routeRef===ctx.routeRef&&c.trackRef===ctx.trackRef&&c.baseline.mainGpx===ctx.baseline.mainGpx}catch{return false}}
+function rainIslandGuideCurrent(ctx){if(window.BNaviExplore?.isBrowsing())return false;try{const c=rainGuideContext();return c.kind==='islandGuide'&&c.large===ctx.large&&c.version===ctx.version&&c.routeRef===ctx.routeRef&&c.trackRef===ctx.trackRef&&c.baseline.mainGpx===ctx.baseline.mainGpx}catch{return false}}
 function rainIslandSearch(ctx,options){
  const dig=ctx.kind==='dig',v=dig?ctx.record.version:ctx.large?3:2;
  const buildCandidate=next=>{
