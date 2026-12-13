@@ -45,7 +45,7 @@ function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client,confi
    else say(out.reason+'（通過時刻の概算）');
   }catch(e){if(task===job&&radar())say(String(e.message||e))}finally{clearTimeout(limit);if(task===job){task=null;sync();redraw()}}
  }
- adopt.addEventListener('click',()=>{if(!preview||!valid(preview.context)){cancelSearch();return}const p=preview;if(!confirmApply(p.context)||!valid(p.context))return;preview=null;try{const original=saved?.original||p.context;const active=apply(p.context,p.out.route);saved={original,active};say(p.context.kind==='live'?'一時回避を採用。元の道路へ合流します。停車位置が変わる前なら復帰できます。':'雨雲回避候補を採用。元の経路に戻せます（出発前・経路変更前）。')}catch(e){say(String(e.message||e))}sync();redraw()});
+ adopt.addEventListener('click',()=>{if(!preview||!valid(preview.context)){cancelSearch();return}const p=preview;if(!confirmApply(p.context)||!valid(p.context))return;preview=null;try{const original=saved?.active?.kind===p.context.kind&&isCurrent(saved.active)?saved.original:p.context;const active=apply(p.context,p.out.route);saved={original,active};say(p.context.kind==='live'?'一時回避を採用。元の道路へ合流します。停車位置が変わる前なら復帰できます。':'雨雲回避候補を採用。元の経路に戻せます（出発前・経路変更前）。')}catch(e){say(String(e.message||e))}sync();redraw()});
  back.addEventListener('click',()=>{if(!saved||!valid(saved.active)){saved=null;sync();return}if(!confirmRestore(saved.active)||!valid(saved.active))return;try{restore(saved.original);saved=null;preview=null;say('元の経路に戻しました。')}catch(e){say(String(e.message||e))}sync();redraw()});
  cancel.addEventListener('click',cancelSearch);
  root.BNaviWeatherMap?.registerRainAvoid(run);
