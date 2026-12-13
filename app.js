@@ -1799,7 +1799,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.2';
+const BNAVI_RUNNING_VERSION='v56-dev15.3';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1893,7 +1893,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261213-weather-map-v56-15.2');
+   url.searchParams.set('bnavi_build','20261213-weather-route-v56-15.3');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
@@ -1913,5 +1913,5 @@ function bindAppUpdater(){
 }
 
 bindAppUpdater();bindJourneyMode();bindRouteComparison();bindDigDemo();
-window.BNaviWeatherUI?.bind({getLocation:()=>state.digDemo||state.demoTimer?null:state.location,getCenter:()=>[map.lat,map.lon],getMarkers,isBusy:()=>state.navActive||freeRideInProgress()||!!state.demoTimer||!!window.BNaviExplore?.isBrowsing()});
+window.BNaviWeatherUI?.bind({getRoute:()=>{if(!canVoiceNavigate()||!state.routes.length||window.BNaviJourneyMode?.isBusy?.())return null;return {id:state.routes,sections:state.routeType==='shimanami'?state.routes:state.gpsPoints.length>=2?[{type:'road',points:state.gpsPoints}]:[]}},getLocation:()=>state.digDemo||state.demoTimer?null:state.location,getCenter:()=>[map.lat,map.lon],getMarkers,isBusy:()=>state.navActive||freeRideInProgress()||!!state.demoTimer||!!window.BNaviExplore?.isBrowsing()});
 updateModes();loadTuning();restore();bindTuning();bindCustomRouteUI();bindRoutePreferenceHelp();bindRoutePreferenceToggle();bindBiwakoDecisionDialog();bindShimanamiBigDialog();bindPresetUI();bindMyRouteUI();renderVia();updatePointSummaries();syncNavigationButtons();refreshMap();fitMarkers();refreshServer();setPick('start');restoreOfflineRoute();
