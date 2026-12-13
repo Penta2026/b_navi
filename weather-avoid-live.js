@@ -18,7 +18,7 @@ function plan({points,cues,cum,origin,from=0,to=points.length-1,progress=null,ta
  let lo=from,hi=to;
  if(Number.isInteger(progress)){if(progress<from||progress>to)throw Error('現在の進行区間を確認できません');lo=progress;while(lo>from&&cum[progress]-cum[lo]<.15)lo--;hi=progress;while(hi<to&&cum[hi]-cum[progress]<.2)hi++}
  const hit=locate(points,cum,origin,lo,hi);let limit=Math.min(cum[to]-.1,hit.km+maxKm);
- if(target){let targetKm=null;const sy=111195,sx=111320*Math.cos(target[0]*Math.PI/180);for(let j=hit.i;j<to;j++){const a=points[j],b=points[j+1],ax=(a[1]-target[1])*sx,ay=(a[0]-target[0])*sy,dx=(b[1]-a[1])*sx,dy=(b[0]-a[0])*sy,n=dx*dx+dy*dy,t=Math.max(j===hit.i?hit.t:0,Math.min(1,n?-(ax*dx+ay*dy)/n:0));if(Math.hypot(ax+t*dx,ay+t*dy)<=300){targetKm=cum[j]+t*(cum[j+1]-cum[j]);break}}if(targetKm!==null)limit=Math.min(limit,targetKm-.25)}
+ if(target){let targetKm=null;const sy=111195,sx=111320*Math.cos(target[0]*Math.PI/180);for(let j=hit.i;j<to;j++){const a=points[j],b=points[j+1],ax=(a[1]-target[1])*sx,ay=(a[0]-target[0])*sy,dx=(b[1]-a[1])*sx,dy=(b[0]-a[0])*sy,n=dx*dx+dy*dy,t=Math.max(j===hit.i?hit.t:0,Math.min(1,n?-(ax*dx+ay*dy)/n:0));if(Math.hypot(ax+t*dx,ay+t*dy)<=300){targetKm=cum[j]+t*(cum[j+1]-cum[j]);break}}if(targetKm===null&&to===points.length-1)throw Error('次の経由地が確認できません');if(targetKm!==null)limit=Math.min(limit,targetKm-.25)}
  let end=hit.i+1;while(end+1<=to&&cum[end+1]<=limit)end++;
  if(cum[end]>limit||cum[end]-hit.km<1)throw Error('次の経由地・橋・ICまでに安全な回避と合流区間を確保できません');
  const segment=[hit.point,...points.slice(hit.i+1,end+1)];
