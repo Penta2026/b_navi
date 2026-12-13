@@ -2,12 +2,15 @@
 (function(root){'use strict';
 const C=root.BNaviWeatherMapCore,W=root.BNaviWeather,NS='http://www.w3.org/2000/svg';
 const $=id=>document.getElementById(id),svg=(tag,attrs)=>{const n=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n};
+let avoidHandler=null;
 let enabled=false,manualRadar=false,map=null,icons=[],frame=null,iconKey='',wantKey='',lastIcon=0,lastRadar=0,iconReq=null,radarReq=null,timer=null,poll=null,tiles=new Map();
 const status=(id,s)=>{const n=$(id);if(n)n.textContent=s;if(id==='weather-radar-status'){const m=$('map-weather-radar-status');if(m){m.textContent=s;m.hidden=!onRadar()||!s}}};
 const onIcons=()=>enabled&&$('weather-icons')?.checked;
 const onRadar=()=>manualRadar||!!(enabled&&$('weather-radar')?.checked);
 const running=()=>enabled||manualRadar;
-function syncRadarButton(){const b=$('map-weather-radar-toggle');if(b){b.setAttribute('aria-pressed',String(onRadar()));b.title=onRadar()?'雨雲実況を非表示':'雨雲実況を表示';b.setAttribute('aria-label',b.title)}}
+function syncRadarButton(){const b=$('map-weather-radar-toggle');if(b){b.setAttribute('aria-pressed',String(onRadar()));b.title=onRadar()?'雨雲実況を非表示':'雨雲実況を表示';b.setAttribute('aria-label',b.title)}const row=$('map-rain-avoid-row');if(row)row.hidden=!onRadar();if(!onRadar()){const n=$('map-rain-avoid-status');if(n){n.hidden=true;n.textContent=''}}}
+function registerRainAvoid(handler){if(handler!==null&&typeof handler!=='function')throw Error('雨雲回避ハンドラーが不正です');avoidHandler=handler}
+function requestRainAvoid(){if(!onRadar()||document.body.classList.contains('exploration-browse'))return false;if(avoidHandler){avoidHandler();return true}const n=$('map-rain-avoid-status');if(n){n.textContent='雨雲回避検索は次工程で対応予定です。現在の経路は変更しません。';n.hidden=false}return false}
 function clearRadar(){for(const n of tiles.values())n.remove();tiles.clear();frame=null;lastRadar=0}
 function stopRadar(){radarReq?.abort();radarReq=null;clearRadar();$('weather-radar-layer')?.replaceChildren();status('weather-radar-status','')}
 function stopIcons(){iconReq?.abort();iconReq=null;icons=[];iconKey=wantKey='';lastIcon=0;$('weather-icons-layer')?.replaceChildren();status('weather-map-status','')}
@@ -27,8 +30,9 @@ function bind(){
  $('weather-icons')?.addEventListener('change',reconcile);
  $('weather-radar')?.addEventListener('change',()=>{manualRadar=false;reconcile()});
  $('map-weather-radar-toggle')?.addEventListener('click',()=>setRadar(!onRadar()));
+ $('map-rain-avoid')?.addEventListener('click',requestRainAvoid);
  new MutationObserver(()=>{if(document.body.classList.contains('exploration-browse')&&running()){manualRadar=false;setEnabled(false)}}).observe(document.body,{attributes:true,attributeFilter:['class']});
  syncRadarButton();
 }
-root.BNaviWeatherMap={bind,setEnabled,setRadar,frame:render};
+root.BNaviWeatherMap={bind,setEnabled,setRadar,isRadarOn:onRadar,registerRainAvoid,frame:render};
 })(window);
