@@ -39,10 +39,10 @@ function tile(t,m,k){
 }
 function createClient({base,fetcher=(...a)=>fetch(...a),storage=null,now=()=>Date.now(),online=()=>true}={}){
  const url=new URL(base);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||!url.pathname.endsWith('/'))throw Error('車線データ配信先を確認してください');
- const mem=new Map(),inflight=new Map();
+ const mem=new Map();
  const save=async(k,v)=>{mem.delete(k);mem.set(k,v);while(mem.size>MAX_CACHE)mem.delete(mem.keys().next().value);try{await storage?.put(k,v)}catch{}};
  const read=async k=>{if(mem.has(k)){const v=mem.get(k);mem.delete(k);mem.set(k,v);return v}try{return await storage?.get(k)||null}catch{return null}};
- async function fetchJson(path,signal){const r=await fetcher(new URL(path,url).href,{signal,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('車線データ HTTP '+r.status);const len=Number(r.headers?.get('content-length'));if(len>MAX_BYTES)throw Error('車線データ容量上限');const text=await r.text();if(new TextEncoder().encode(text).length>MAX_BYTES)throw Error('車線データ容量上限');return JSON.parse(text)}
+ async function fetchJson(path,signal){const ac=new AbortController(),cancel=()=>ac.abort();if(signal?.aborted)throw Error('車線取得を中止しました');signal?.addEventListener('abort',cancel,{once:true});const timer=setTimeout(cancel,12000);try{const r=await fetcher(new URL(path,url).href,{signal:ac.signal,cache:'no-store',credentials:'omit'});if(!r.ok)throw Error('車線データ HTTP '+r.status);const len=Number(r.headers?.get('content-length'));if(len>MAX_BYTES)throw Error('車線データ容量上限');const text=await r.text();if(ac.signal.aborted)throw Error('車線取得を中止しました');if(new TextEncoder().encode(text).length>MAX_BYTES)throw Error('車線データ容量上限');return JSON.parse(text)}finally{clearTimeout(timer);signal?.removeEventListener('abort',cancel)}}
  const fresh=m=>now()-Date.parse(m.dataAt)<=ageDays[m.source]*86400000;
  async function getManifest(source,signal){
   const k=source+'/manifest.json',cached=await read(k);
@@ -69,7 +69,8 @@ function createClient({base,fetcher=(...a)=>fetch(...a),storage=null,now=()=>Dat
    status.complete=keys.every(k=>status.tiles[k]==='ready');if(status.state==='ready'&&!status.complete)status.state='partial';
    if(source==='osm')result.junctions=rows;else result.regulations=rows;
   }
-  result.candidates=L.ahead(route,result.junctions,fix);
+  // Only complete, current OSM corridor coverage can produce candidate hints.
+  result.candidates=result.sources.osm?.complete?L.ahead(route,result.junctions,fix):[];
   return result;
  }
  return {load};
