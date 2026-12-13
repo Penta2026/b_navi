@@ -45,11 +45,11 @@ function bind({getContext,isCurrent,routeQuery,apply,restore,redraw,client}){
    else say(out.reason+'（通過時刻の概算）');
   }catch(e){if(task===job&&radar())say(String(e.message||e))}finally{clearTimeout(limit);if(task===job){task=null;sync();redraw()}}
  }
- adopt.addEventListener('click',()=>{if(!preview||!valid(preview.context)){cancelSearch();return}const p=preview;preview=null;try{const original=saved?.original||p.context;const active=apply(p.context,p.out.route);saved={original,active};say('雨雲回避候補を採用。元の経路に戻せます（今回の起動中）。')}catch(e){say(String(e.message||e))}sync();redraw()});
+ adopt.addEventListener('click',()=>{if(!preview||!valid(preview.context)){cancelSearch();return}const p=preview;preview=null;try{const original=saved?.original||p.context;const active=apply(p.context,p.out.route);saved={original,active};say('雨雲回避候補を採用。元の経路に戻せます（出発前・経路変更前）。')}catch(e){say(String(e.message||e))}sync();redraw()});
  back.addEventListener('click',()=>{if(!saved||!valid(saved.active)){saved=null;sync();return}try{restore(saved.original);saved=null;preview=null;say('元の経路に戻しました。')}catch(e){say(String(e.message||e))}sync();redraw()});
  cancel.addEventListener('click',cancelSearch);
  root.BNaviWeatherMap?.registerRainAvoid(run);
- const refresh=()=>{if(task&&!valid(task.context)){cancelSearch();return}if(preview&&!valid(preview.context)){preview=null;say('');sync();return}sync()};
+ const refresh=()=>{if(task&&!valid(task.context)){cancelSearch();return}if(preview&&!valid(preview.context)){preview=null;say('');sync();redraw();return}sync()};
  new MutationObserver(()=>{refresh();redraw()}).observe($('map-rain-avoid-row'),{attributes:true,attributeFilter:['hidden']});
  return {refresh,paths:()=>{refresh();return preview?preview.out.route.sections.map(s=>({...s,color:'#348b66',width:6,dash:'10 5'})):[]}};
 }
