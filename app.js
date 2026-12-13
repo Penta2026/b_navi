@@ -1095,6 +1095,7 @@ function canVoiceNavigate(){if(window.BNaviJourneyMode?.isDig())return Boolean(w
 // Show a deliberately small navigation-only panel, rather than the route editor.
 // GPS progress remains in the original #nav-status for normal editing and tests.
 function manualDetourUnavailable(){
+ if(state.rainLive)return '一時雨雲回避中は手動迂回できません';
  if(window.BNaviJourneyMode?.isDig())return window.BNaviJourneyMode.detourReason?.()||null;
  if(!state.navActive)return '音声案内中のみ利用できます';
  if(state.navPaused||state.finishing||state.rerouting)return '現在の案内処理が終わってから試してね';
@@ -1443,6 +1444,7 @@ function clearPassedLocalDetour(position,accuracy){
 }
 function observeOffRoute(position,accuracy){
  if(window.BNaviJourneyMode?.isDig())return;
+ if(state.rainLive&&(state.shimanamiBigMode||state.routeType==='shimanami'))return;
  if(!state.navActive||state.navPaused||state.finishing||state.rerouting)return;
  // Only moving bikes can reroute: indoor GPS jumps cannot trigger new routes.
  if(!state.motionGate?.isMoving(performance.now())){state.offRoutePolicy?.reset();return;}
@@ -1491,7 +1493,7 @@ function stopVoiceGuidance(stopTracking=true){
  window.BNaviWeatherSession?.endRide();
  if(state.digDemo){stopDigDemo();return;}
  if($('next-destination-dialog').open)$('next-destination-dialog').close();
- if(state.navActive)window.BNaviTrack?.stop();state.navActive=false;state.navPaused=false;state.finishing=false;window.BNaviRideMode?.closeNavRadar?.();window.speechSynthesis?.cancel?.();if(stopTracking)stopGps();syncNavigationButtons();
+ if(state.navActive)window.BNaviTrack?.stop();state.navActive=false;state.navPaused=false;state.finishing=false;rainLiveRestoreOriginal();window.BNaviRideMode?.closeNavRadar?.();window.speechSynthesis?.cancel?.();if(stopTracking)stopGps();syncNavigationButtons();
  if(stopTracking)$('nav-status').textContent='案内終了。';
 }
 function voiceTest(){const ok=speak('音声テストです。およそ100メートル先、右方向です。',true);
@@ -1667,7 +1669,7 @@ function startGps(){
  if(!navigator.geolocation){showGpsMessage('このブラウザでは位置情報を利用できません。');$('gps-status').textContent='GPS非対応';return;}
  state.followGps=true;state.gpsNotified=false;state.heading={heading:null,at:-Infinity};map.setGpsHeading(null);showGpsMessage('現在地を取得中…位置情報の許可を確認してね。');
  const generation=++gpsWatchGeneration;
- const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.digDemo)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsFixAt=Date.now();updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
+ const ok=pos=>{if(generation!==gpsWatchGeneration)return;if(state.digDemo)return;if(state.navActive&&!state.navPaused&&!state.finishing)window.BNaviTrack?.add(pos);state.location=[pos.coords.latitude,pos.coords.longitude];state.gpsAccuracy=pos.coords.accuracy;state.lastGpsSpeed=pos.coords.speed;state.lastGpsFixAt=Date.now();updateHeadingFromPosition(pos);state.motionGate?.observe(state.location,state.gpsAccuracy,pos.coords.speed,performance.now());$('gps-status').textContent=`位置取得 ±${Math.round(pos.coords.accuracy)}m${Number.isFinite(state.heading.heading)?'・進行方位あり':'・方位待ち'}`;if(state.followGps)map.center(...state.location,Math.max(map.zoom,16));refreshMap();window.BNaviRideMode?.updateNavigationRadar?.(state.location,state.heading.heading);const arrived=(state.navActive&&!state.navPaused)?observeDestination(state.location,state.gpsAccuracy,'nav'):false;if(!arrived&&!state.navPaused&&!state.finishing)updateGpsProgress();if(!arrived){clearPassedLocalDetour(state.location,state.gpsAccuracy);observeOffRoute(state.location,state.gpsAccuracy);}if(!state.gpsNotified){showGpsMessage(`現在地を表示中（精度 ±${Math.round(pos.coords.accuracy)}m）`,3300);state.gpsNotified=true;}};
  const err=x=>{if(generation!==gpsWatchGeneration)return;const msg=x.code===1?'位置情報が拒否されています。ブラウザのサイト設定で許可してね。':x.code===2?'位置を取得できません。GPS・通信・端末の位置情報設定を確認してね。':'取得が時間切れです。屋外などで再試行してね。';$('gps-status').textContent='GPS失敗';showGpsMessage(msg);if(state.navActive){stopVoiceGuidance(false);$('nav-status').textContent='GPSエラー：'+msg;}stopGps();};
  $('gps-on').disabled=true;$('gps-off').disabled=false;state.watchId=navigator.geolocation.watchPosition(ok,err,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
 }
@@ -1689,8 +1691,8 @@ $('zoom-in').addEventListener('click',()=>map.setZoom(map.zoom+1));$('zoom-out')
 let restoringOffline=false;
 let offlineSaveTimer=null;
 function offlinePayload(){return {type:state.routeType,activeRouteTuning:state.activeRouteTuning,activeRoutingVehicle:state.activeRoutingVehicle,activeRoutingMode:state.activeRoutingMode,customRouting:state.customRouting,shimanamiBigMode:state.shimanamiBigMode,sections:state.routes.map(x=>({type:x.type,points:x.points,color:x.color,width:x.width,dash:x.dash,label:x.label,gpx:x.gpx,bridgeIndex:x.bridgeIndex,referenceOnly:x.referenceOnly,stageCheckpoint:x.stageCheckpoint})),mainGpx:state.currentGpx,shimanamiPlanPoints:state.shimanamiPlanPoints,shimanamiWebBuilt:state.shimanamiWebBuilt,islandLegs:state.islandLegs.map(x=>({name:x.name,points:x.points,turnCues:x.turnCues,bridgeAfter:x.bridgeAfter,sectionIndex:x.sectionIndex,checkpointAfter:x.checkpointAfter,wide:!!x.wide,mainlandCrossing:x.mainlandCrossing||null}))}}
-function queueOfflineSave(){if(restoringOffline||window.BNaviJourneyMode?.isDig())return;if(offlineSaveTimer)clearTimeout(offlineSaveTimer);offlineSaveTimer=setTimeout(()=>saveOfflineRoute(),200)}
-async function saveOfflineRoute(){if(window.BNaviJourneyMode?.isDig())return;try{if(!state.routeType||!state.routes.length)throw Error('ルートまたはGPXを先に読み込んでね');await BNaviOfflineRouteStore.save(offlinePayload());$('offline-status').textContent='この端末に経路を保存したよ。通信がなくても読み込めます。'}catch(e){$('offline-status').textContent='端末保存できませんでした：'+e.message}}
+function queueOfflineSave(){if(state.rainLive)return;if(restoringOffline||window.BNaviJourneyMode?.isDig())return;if(offlineSaveTimer)clearTimeout(offlineSaveTimer);offlineSaveTimer=setTimeout(()=>saveOfflineRoute(),200)}
+async function saveOfflineRoute(){if(state.rainLive){$('offline-status').textContent='一時雨雲回避は保存しません。案内終了後に元の経路を保存してください。';return}if(window.BNaviJourneyMode?.isDig())return;try{if(!state.routeType||!state.routes.length)throw Error('ルートまたはGPXを先に読み込んでね');await BNaviOfflineRouteStore.save(offlinePayload());$('offline-status').textContent='この端末に経路を保存したよ。通信がなくても読み込めます。'}catch(e){$('offline-status').textContent='端末保存できませんでした：'+e.message}}
 function storedRouteMismatch(data,vehicle,mode,currentPrefs){
  if(!data||data.activeRoutingVehicle===undefined||data.activeRoutingVehicle===null||
    ![0,1,2].includes(Number(data.activeRoutingVehicle)))
@@ -1806,7 +1808,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.5';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.6';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1874,7 +1876,7 @@ const rainDigApply=(ctx,route)=>{
  adopt(r);return rainDigContext();
 };
 const rainDigRestore=ctx=>{if(journeyMode!=='dig'||!ctx?.record||state.navActive||digBusy||freeRideInProgress()||ctx.signature!==signature())throw Error('元の周遊条件が変更されました。');adopt(ctx.record)};
-window.BNaviJourneyMode={rainDigContext,rainDigCurrent,rainDigApply,rainDigRestore,getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getAdoptedStops:()=>adopted?.stops?.map(p=>p.slice()),previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
+window.BNaviJourneyMode={rainLiveRecord:()=>adopted,rainLiveDigInfo:()=>{if(!adopted||adoptedSig!==signature()||sessionChanged||digBusy||reversing)throw Error('ディグ確定経路または一時変更状態を確認できません。');return {record:adopted,access}},rainDigContext,rainDigCurrent,rainDigApply,rainDigRestore,getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getAdoptedStops:()=>adopted?.stops?.map(p=>p.slice()),previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
 button.addEventListener('click',()=>{if(window.BNaviExplore?.isBrowsing())window.BNaviExplore.setBrowsing?.(false);if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null;}guideRoute=snapshot();blankRoute();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();comparison.reset();renderCompare();adopted=null;adoptedSig='';digResult=null;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';$('dig-adopt-status').textContent='';$('dig-adopt').disabled=true;$('dig-export').disabled=true;$('dig-save').disabled=true;$('dig-named-save').disabled=true;Object.assign(state,guideRoute);guideRoute=null;journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}
@@ -1921,7 +1923,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261213-weather-avoid-island-v56-15.6.5');
+   url.searchParams.set('bnavi_build','20261213-weather-avoid-live-v56-15.6.6');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
@@ -1989,6 +1991,72 @@ function rainIslandDisplay(ctx,route,restore=false){
  else{routeView('shimanami',route.sections,null,'島内道路を更新しました。橋参考線は変更していません。',{keepView:true,skipOfflineSave:true});state.shimanamiWebBuilt=true;state.shimanamiPlanPoints=ctx.stops;state.islandLegs=route.guidance;loadIslandGuidance(0);}
  $('route-label').textContent=restore?ctx.originalSettings.label:'しまなみ雨雲回避';refreshMap();syncNavigationButtons();
 }
+// Phase 15.6.6: session-only forward rain detour, never rewrite an adopted DIG record.
+const rainLiveKeys=['routes','gpsPoints','turnCues','cumKm','currentGpx','activeRoutingMode','activeRouteTuning','customRouting','islandLegs','digProgressIndex','digTargetIndices','saidCues'];
+function rainLiveReady(){
+ return state.navActive&&!state.navPaused&&!state.finishing&&!state.rerouting&&!state.awaitingBridge&&!state.digDemo&&!state.demoTimer&&!freeRideInProgress()&&!window.BNaviExplore?.isBrowsing()&&!window.BNaviJourneyMode?.isBusy?.()&&!window.BNaviRideMode?.isRadarVisible?.()&&usePublicBrouter()&&!!state.location&&Number.isFinite(state.gpsAccuracy)&&state.gpsAccuracy<=35&&Date.now()-(state.lastGpsFixAt||0)<=10000&&!(Number.isFinite(state.lastGpsSpeed)&&state.lastGpsSpeed>0.8)&&!state.motionGate?.isMoving(performance.now());
+}
+function rainLiveContext(){
+ if(!rainLiveReady())throw Error('安全な場所に停車し、GPS精度35m以内の現在地を取得してください。橋区間・案内処理中は操作できません。');
+ if(state.rainLive)throw Error('一時雨雲回避中です。元の道路へ合流して案内を続けてください。再検索は次の案内から利用できます。');
+ if(!['normal','shimanami'].includes(state.routeType)||state.manualDetour||state.biwakoBridgeActive)throw Error('専用接続・別の迂回中・読込GPXでは雨雲回避できません。');
+ const dig=!!window.BNaviJourneyMode?.isDig(),info=dig?window.BNaviJourneyMode.rainLiveDigInfo():null;
+ const vehicle=Number(state.activeRoutingVehicle),points=state.gpsPoints,cues=state.turnCues,cum=state.cumKm,origin=state.location.slice(),remainingTargets=state.activeTargets.slice(state.targetIndex).map(p=>p.slice());
+ if(![0,1,2].includes(vehicle)||!remainingTargets.length||points.length<2||cum.length!==points.length)throw Error('案内経路・残りの経由地を確認できません。');
+ const small=state.routeType==='shimanami',large=state.shimanamiBigMode;let from=0,to=points.length-1,stage=null,leg=null,sectionIndex=null;
+ if(small){
+  leg=state.islandLegs[state.islandIndex];sectionIndex=leg?.sectionIndex;
+  if(!leg||!Number.isInteger(sectionIndex)||state.routes[sectionIndex]?.type!=='road'||leg.wide||leg.mainlandCrossing||leg.anchorOnly)throw Error('橋・広域接続道路の雨雲回避は停止しています。');
+  const stops=dig?info.record.stops:state.shimanamiPlanPoints;
+  if(!stops?.length)throw Error('島渡り区間情報がありません。');
+  stage=BNaviShimanamiWebRouter.plan(stops,vehicle,BNaviShimanamiGeometry,BNaviBridgeReferences)[sectionIndex];
+  if(!stage||stage.type!=='road'||BNaviRainIsland.fixed(stage)||!Number.isInteger(stage.island)||stage.island<0||stage.island>5)throw Error('島内一般道路の区間を確認できません。');
+ }else if(large){
+  if(dig){const record=info.record;if(record.version!==3)throw Error('大型島渡りの区間情報が不正です。');const ranges=BNaviDigBig.roadRanges(record);const i=ranges.findIndex(r=>state.digProgressIndex>=r.start&&state.digProgressIndex<=r.end);const range=ranges[i];stage=record.sections[i];if(!range||!stage||range.type!=='road'||range.wide)throw Error('高速・IC・広域区間では雨雲回避できません。');from=range.start;to=range.end;}
+  else{const meta=state.rainBigSections;if(!meta||meta.gpx!==state.currentGpx||meta.routes!==state.routes)throw Error('大型島渡りの区間情報がありません。');let off=0;const hits=[];for(const s of meta.sections){const end=off+s.points.length-1;if(s.type==='road'&&!BNaviRainIsland.fixed(s)&&s.points.length>1){try{BNaviRainLive.locate(points,cum,origin,off,end);hits.push({s,from:off,to:end})}catch{}}off=end+1}if(off!==points.length||hits.length!==1)throw Error('大型島内の現在の一般道を特定できません。');stage=hits[0].s;from=hits[0].from;to=hits[0].to;}
+  if(BNaviRainIsland.fixed(stage)||!Number.isInteger(stage.island)||stage.island<0||stage.island>5)throw Error('高速・広域区間の回避はできません。');
+ }
+ if(stage&&(!BNaviShimanamiWebRouter.inArea(origin)||BNaviShimanamiWebRouter.journeyRegion(origin)!==stage.island))throw Error('現在地が島内一般道と一致しません。');
+ const next=small&&leg.checkpointAfter!==state.targetIndex+1?null:remainingTargets[0];
+ const p=BNaviRainLive.plan({points,cues,cum,origin,from,to,progress:dig?state.digProgressIndex||0:null,target:next});
+ const profile=small||large||dig?{vehicle,mode:1,tuning:null}:BNaviRainGuide.neutralProfile(vehicle,state.activeRoutingMode,state.activeRouteTuning);
+ const maxDistanceKm=dig?info.record.baselineMeters*1.7/1000-(info.record.meters/1000-p.localKm):Infinity;
+ if(maxDistanceKm<=0)throw Error('ディグ距離上限内に回避経路を確保できません。');
+ const validateTrack=track=>{if(stage){BNaviDigBig.verifyDetour(track,stage,BNaviShimanamiWebRouter)}else if(dig)info.access(track.points,vehicle,true);else BNaviDigAccess.check(track.points,vehicle,BNaviShimanamiWebRouter,BNaviShimanamiBigRouter,{track:true})};
+ const validateRemaining=track=>{if(small){if(BNaviShimanamiWebRouter.meters(track.points.at(-1),points.at(-1))>1)throw Error('橋・経由地への元の接続を維持できません。');if(next&&!BNaviRainGuide.orderedStops(track.points,[origin,next]))throw Error('次の経由地を確認できません。');}else{if(!BNaviRainGuide.orderedStops(track.points,[origin,...remainingTargets]))throw Error('残りの経由地順序を確認できません。');if(dig)BNaviDigRide.targetIndices(BNaviDigRide.densify(track).points,[origin,...remainingTargets]);}};
+ return {kind:'live',plan:p,profile,averageKmh:Math.min(100,Math.max(10,Number($('weather-route-speed')?.value)||35)),maxDistanceKm,validateTrack,validateRemaining,dig,record:info?.record,small,large,leg,sectionIndex,origin,routeRef:state.routes,trackRef:points,targetRef:state.activeTargets,targetIndex:state.targetIndex,islandIndex:state.islandIndex,version:routePlanVersion};
+}
+function rainLiveCurrent(ctx){
+ if(!ctx||!rainLiveReady()||ctx.version!==routePlanVersion||ctx.routeRef!==state.routes||ctx.trackRef!==state.gpsPoints||ctx.targetRef!==state.activeTargets||ctx.targetIndex!==state.targetIndex||ctx.islandIndex!==state.islandIndex||ctx.dig!==!!window.BNaviJourneyMode?.isDig()||BNaviRideLogic.meters(ctx.origin,state.location)>35)return false;
+ if(ctx.dig&&window.BNaviJourneyMode?.rainLiveRecord?.()!==ctx.record)return false;
+ if(ctx.active)return state.rainLive?.active===ctx;
+ return !state.rainLive&&(!ctx.small||state.islandLegs[state.islandIndex]===ctx.leg);
+}
+function rainLiveRestoreOriginal(){
+ const saved=state.rainLive;if(!saved)return false;
+ state.rainLive=null;Object.assign(state,saved.snapshot);state.arrivalPolicy?.reset();state.offRoutePolicy?.reset();window.BNaviWeatherAlert?.suspend();refreshMap();return true;
+}
+function rainLiveApply(ctx,route){
+ if(!rainLiveCurrent(ctx))throw Error('GPS位置または案内状態が変わりました。再検索してください。');
+ ctx.validateTrack(route.connector);ctx.validateRemaining(route.remaining);
+ const track=ctx.dig?BNaviDigRide.densify(route.remaining):route.remaining;
+ const targets=state.activeTargets.slice(state.targetIndex);
+ const indices=ctx.dig&&!ctx.small?BNaviDigRide.targetIndices(track.points,[ctx.origin,...targets]):null;
+ const snapshot=Object.fromEntries(rainLiveKeys.map(k=>[k,state[k]]));
+ const cum=BNaviRainLive.cumulative(track.points),gpx=ctx.small?null:BNaviPublicBrouter.gpxFromTrack(track,'Rain avoidance (temporary)');
+ state.rainLive={snapshot,original:ctx,active:null};
+ state.gpsPoints=track.points;state.turnCues=track.cues;state.cumKm=cum;state.digProgressIndex=0;state.saidCues=new Set();
+ if(ctx.small){state.islandLegs=state.islandLegs.map((l,i)=>i===ctx.islandIndex?{...l,points:track.points,turnCues:track.cues}:l);state.routes=state.routes.map((s,i)=>i===ctx.sectionIndex?{...s,points:track.points,gpx:null,label:'島内一時雨雲回避'}:s)}
+ else{state.currentGpx=gpx;state.routes=[{type:'road',points:ctx.trackRef,color:'#a0a0a0',width:3,label:'元の経路'},{type:'road',points:track.points,color:'#348b66',width:5,label:'一時雨雲回避・残り経路'}];if(indices)state.digTargetIndices=[...Array(ctx.targetIndex).fill(0),...indices]}
+ if(!ctx.dig&&!ctx.large&&!ctx.small){state.activeRoutingMode=ctx.profile.mode;state.activeRouteTuning=ctx.profile.tuning;state.customRouting=!!ctx.profile.tuning}
+ if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null}
+ const active={...ctx,active:true,routeRef:state.routes,trackRef:state.gpsPoints};state.rainLive.active=active;
+ state.arrivalPolicy?.reset();state.offRoutePolicy?.reset();window.BNaviWeatherAlert?.suspend();$('nav-status').textContent='雨雲回避を採用しました。元の道路に合流して案内を継続します。';refreshMap();syncNavigationHud();return active;
+}
+function rainLiveRestore(ctx){
+ if(!state.rainLive||state.rainLive.original!==ctx||!rainLiveCurrent(state.rainLive.active))throw Error('停車位置または案内区間が変わったため、ここから元の道路へは戻せません。案内中の合流経路を継続してください。');
+ rainLiveRestoreOriginal();$('nav-status').textContent='元の経路に戻しました。';syncNavigationHud();
+}
 function rainGuideContext(){
  if(window.BNaviJourneyMode?.isDig())throw Error('ディグの雨雲回避は15.6.4で対応します。');
  if(state.navActive||state.navPaused||state.finishing||state.rerouting||state.digDemo||state.demoTimer||freeRideInProgress())throw Error('走行途中の雨雲回避は15.6.6で対応します。今回は出発前に検索してください。');
@@ -2018,10 +2086,13 @@ function rainGuideDisplay(route,settings,message){
 }
 function bindRainGuide(){
  window.BNaviRainGuideSession=window.BNaviRainGuide?.bind({
-  getContext:()=>window.BNaviJourneyMode?.isDig()?window.BNaviJourneyMode.rainDigContext():rainGuideContext(),isCurrent:ctx=>ctx?.kind==='dig'?window.BNaviJourneyMode?.rainDigCurrent(ctx):ctx?.kind==='islandGuide'?rainIslandGuideCurrent(ctx):rainGuideCurrent(ctx),search:(ctx,options)=>ctx.kind==='islandGuide'||ctx.kind==='dig'&&ctx.record.version>1?rainIslandSearch(ctx,options):ctx.kind==='dig'?BNaviRainDig.searchDig({...ctx,...options}):BNaviRainGuide.searchGuide({...ctx,...options}),client:BNaviWeather.createClient((...args)=>fetch(...args)),
+  getContext:()=>state.navActive?rainLiveContext():window.BNaviJourneyMode?.isDig()?window.BNaviJourneyMode.rainDigContext():rainGuideContext(),isCurrent:ctx=>ctx?.kind==='live'?rainLiveCurrent(ctx):ctx?.kind==='dig'?window.BNaviJourneyMode?.rainDigCurrent(ctx):ctx?.kind==='islandGuide'?rainIslandGuideCurrent(ctx):rainGuideCurrent(ctx),search:(ctx,options)=>ctx.kind==='live'?BNaviRainLive.searchLive({...ctx,...options}):ctx.kind==='islandGuide'||ctx.kind==='dig'&&ctx.record.version>1?rainIslandSearch(ctx,options):ctx.kind==='dig'?BNaviRainDig.searchDig({...ctx,...options}):BNaviRainGuide.searchGuide({...ctx,...options}),client:BNaviWeather.createClient((...args)=>fetch(...args)),
   routeQuery:(points,profile,options)=>BNaviPublicBrouter.query(points,profile.vehicle,profile.mode,fetch,null,profile.tuning,options),
-  apply:(ctx,route)=>{if(ctx.kind==='dig')return window.BNaviJourneyMode.rainDigApply(ctx,route);if(ctx.kind==='islandGuide'){if(!rainIslandGuideCurrent(ctx))throw Error('島渡り経路が変更されました');rainIslandDisplay(ctx,route);return rainGuideContext()}if(!rainGuideCurrent(ctx)||!BNaviRainGuide.orderedStops(route.sections[0].points,ctx.stops))throw Error('経路が変更されました。再検索してください。');rainGuideDisplay(route,{...ctx.profile,custom:!!ctx.profile.tuning,label:'雨雲回避'},'雨雲回避ルートを採用しました。走行条件・経由地を維持し、追加の好みは適用していません。予報は概算です。');return rainGuideContext()},
-  restore:ctx=>ctx.kind==='dig'?window.BNaviJourneyMode.rainDigRestore(ctx):ctx.kind==='islandGuide'?rainIslandDisplay(ctx,ctx.baseline,true):rainGuideDisplay(ctx.baseline,ctx.originalSettings,'元の通常ルートに戻しました。'),
+  apply:(ctx,route)=>{if(ctx.kind==='live')return rainLiveApply(ctx,route);if(ctx.kind==='dig')return window.BNaviJourneyMode.rainDigApply(ctx,route);if(ctx.kind==='islandGuide'){if(!rainIslandGuideCurrent(ctx))throw Error('島渡り経路が変更されました');rainIslandDisplay(ctx,route);return rainGuideContext()}if(!rainGuideCurrent(ctx)||!BNaviRainGuide.orderedStops(route.sections[0].points,ctx.stops))throw Error('経路が変更されました。再検索してください。');rainGuideDisplay(route,{...ctx.profile,custom:!!ctx.profile.tuning,label:'雨雲回避'},'雨雲回避ルートを採用しました。走行条件・経由地を維持し、追加の好みは適用していません。予報は概算です。');return rainGuideContext()},
+  restore:ctx=>ctx.kind==='live'?rainLiveRestore(ctx):ctx.kind==='dig'?window.BNaviJourneyMode.rainDigRestore(ctx):ctx.kind==='islandGuide'?rainIslandDisplay(ctx,ctx.baseline,true):rainGuideDisplay(ctx.baseline,ctx.originalSettings,'元の通常ルートに戻しました。'),
+  confirmSearch:ctx=>ctx.kind!=='live'||window.confirm('安全な場所に停車していますか？ 現在地から前方の雨雲回避候補を検索します。'),
+  confirmApply:ctx=>ctx.kind!=='live'||window.confirm('停車したままですか？ 一時回避経路を採用して案内を継続します。'),
+  confirmRestore:ctx=>ctx.kind!=='live'||window.confirm('停車したまま元の経路に戻しますか？'),
   redraw:refreshMap
  });
 }
