@@ -23,17 +23,17 @@ function render(panel,view){
  if(view.lanes.length&&view.lanes.length<=8){const row=make('div','lane-panel-row','');row.style.gridTemplateColumns='repeat('+view.lanes.length+',minmax(0,1fr))';
  for(const l of view.lanes){const cell=make('div','lane-panel-cell'+(l.match?' lane-match':'')+(l.restricted?' lane-restricted':''),'',row);cell.setAttribute('aria-label','左から'+l.index+'車線 '+l.label);make('span','lane-panel-arrow',l.arrows,cell);make('span','lane-panel-label',l.index+' '+(l.restricted?l.label:''),cell)}}
  else if(view.lanes.length)make('div','lane-panel-note',view.lanes.length+'車線（詳細表示対象外）');
- if(view.changes.length)make('div','lane-panel-note','地図上の進路変更制限：'+view.changes.join('・')+' 禁止');
+ if(view.changes.length)make('div','lane-panel-note','地図上の進路変更制限：'+view.changes.slice(0,8).join('・')+' 禁止'+(view.changes.length>8?' ほか':''));
  make('div','lane-panel-note',view.note);make('div','lane-panel-source',view.source);
 }
 function create({client,getSnapshot,display,now=()=>Date.now()}){
- let routeRef=null,route=null,signature=null,pending=null,data=null,loadedAt=0,lastView=null;
+ let routeRef=null,routeKey=null,route=null,signature=null,pending=null,data=null,loadedAt=0,lastView=null;
  const show=v=>{const k=v?JSON.stringify(v):null;if(k!==lastView){lastView=k;display(v)}};
  const cancel=()=>{pending?.controller.abort();pending=null;data=null;loadedAt=0;signature=null;show(null)};
- const clear=()=>{cancel();routeRef=null;route=null};
+ const clear=()=>{cancel();routeRef=null;routeKey=null;route=null};
  function context(){
   const s=getSnapshot();if(!s||s.blocked||!Array.isArray(s.points)||s.points.length<2||!Number.isFinite(s.fixAt)||now()-s.fixAt>MAX_FIX_AGE||now()-s.fixAt<0)return null;
-  if(routeRef!==s.points){clear();routeRef=s.points;try{route=J.prepare(s.points)}catch{return null}}
+  if(routeRef!==s.points||routeKey!==s.routeKey){clear();routeRef=s.points;routeKey=s.routeKey;try{route=J.prepare(s.points)}catch{return null}}
   if(!route)return null;const fix=s.fix;let keys;try{keys=D.corridor(route,fix)}catch{return null}if(!keys.length)return null;
   return {s,fix,keys,signature:keys.join('|')};
  }
@@ -58,14 +58,14 @@ function create({client,getSnapshot,display,now=()=>Date.now()}){
   }).catch(()=>{if(pending===task){pending=null;data=null;loadedAt=now();show(null)}});
  }
  // State invalidation never starts network work; useful during pause/bridge/route changes.
- function invalidate(){const c=context();if(!c||signature!==c.signature){clear();return}draw(c)}
+ function invalidate(){if(!client){clear();return}const c=context();if(!c||signature!==c.signature){clear();return}draw(c)}
  return {tick,clear,invalidate};
 }
 function bind({getSnapshot,client=null,base=null}){
  const panel=document.getElementById('lane-guidance-panel');if(!panel)return null;
  if(!client&&base){try{client=D.createClient({base,storage:D.cacheStorage(base),online:()=>navigator.onLine!==false})}catch{}}
  const c=create({client,getSnapshot,display:v=>render(panel,v)});
- if(client){const timer=setInterval(()=>c.invalidate(),1000);root.addEventListener('pagehide',()=>{clearInterval(timer);c.clear()},{once:true});new MutationObserver(()=>c.invalidate()).observe(document.body,{attributes:true,attributeFilter:['class']});}
+ if(client){let timer=setInterval(()=>c.invalidate(),1000);root.addEventListener('pagehide',()=>{clearInterval(timer);timer=null;c.clear()});root.addEventListener('pageshow',()=>{if(timer===null)timer=setInterval(()=>c.invalidate(),1000)});new MutationObserver(()=>c.invalidate()).observe(document.body,{attributes:true,attributeFilter:['class']});}
  return c;
 }
 const api={model,render,create,bind};root.BNaviLanePanel=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
