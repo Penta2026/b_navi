@@ -12,7 +12,7 @@ with sync_playwright() as p:
   page=browser.new_page(viewport={'width':w,'height':850})
   page.set_content(html)
   page.add_style_tag(content=(ROOT/'style.css').read_text())
-  for n in ['lane-junction-core','lane-data','lane-rules-core','lane-panel']:
+  for n in ['lane-junction-core','lane-data','lane-rules-core','lane-voice','lane-panel']:
    page.add_script_tag(content=(ROOT/(n+'.js')).read_text())
   page.evaluate("""() => {
    document.body.classList.add('navigation-active');
