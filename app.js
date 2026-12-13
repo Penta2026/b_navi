@@ -1903,7 +1903,7 @@ function checkWeatherShell(){
  const ids=['weather-toggle','weather-panel','map-weather-radar-toggle','map-rain-avoid','weather-radar-layer','weather-icons-layer','weather-route-layer'];
  const modules=['BNaviWeather','BNaviWeatherMap','BNaviWeatherUI','BNaviWeatherAvoid','BNaviRainGuide','BNaviRainDig','BNaviRainIsland','BNaviRainLive'];
  const complete=ids.every(id=>!!$(id))&&modules.every(name=>!!window[name]);
- if(complete)return true;
+ if(complete){try{const url=new URL(location.href);if(url.searchParams.has('shell_recovery')){url.searchParams.delete('shell_recovery');url.searchParams.delete('refresh');history.replaceState(history.state,'',url.href)}}catch{}return true;}
  const indicator=$('bnavi-runtime-build');if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION+' / 画面更新が必要';
  const bar=document.querySelector('.topbar .topright');
  if(bar&&!$('bnavi-shell-recovery')){
