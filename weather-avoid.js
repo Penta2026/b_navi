@@ -4,8 +4,8 @@
 (function(root){'use strict';
 const R=root.BNaviWeatherRouteCore||(typeof require==='function'?require('./weather-route-core.js'):null);
 const W=root.BNaviWeather||(typeof require==='function'?require('./weather-core.js'):null);
-const POLICY=Object.freeze({maxSamples:24,spacingKm:5,maxExtraRatio:.35,maxExtraKm:40,maxAreas:6,radius:2000,stopBufferKm:2.5,minImprovementKm:.5});
-const fixed=s=>s.fixed===true||s.referenceOnly===true||s.type!=='road';
+const POLICY=Object.freeze({maxSamples:36,spacingKm:5,maxExtraRatio:.35,maxExtraKm:40,maxAreas:6,radius:2000,stopBufferKm:2.5,minImprovementKm:.5});
+const fixed=s=>s.fixed===true||s.anchorOnly===true||s.referenceOnly===true||s.type!=='road';
 function prepare(route){
  const sections=route?.sections;
  if(!Array.isArray(sections)||!sections.length||sections.length>POLICY.maxSamples)throw Error('回避比較の区間数が不正または上限超過です');
@@ -15,9 +15,10 @@ function prepare(route){
   if(last){const gap=R.km(last,p[0]);if(gap>.15)throw Error('経路に未接続区間があります');gapKm+=gap;totalKm+=gap}
   const edges=[];let length=0;
   for(let j=1;j<p.length;j++){const d=R.km(p[j-1],p[j]);if(d>0){edges.push({a:p[j-1],b:p[j],start:length,end:length+d});length+=d}}
-  if(length<=0)throw Error('距離のない区間があります');
+  if(length<=0){if(fixed(s)) {last=p.at(-1);continue}throw Error('距離のない区間があります');}
   stages.push({index:i,type:s.type,fixed:fixed(s),start:totalKm,length,edges,count:1});totalKm+=length;last=p.at(-1);
  }
+ if(!stages.length)throw Error('走行距離を確認できません');
  const target=Math.min(POLICY.maxSamples,Math.max(stages.length,Math.ceil(totalKm/POLICY.spacingKm)));
  let count=stages.length;
  while(count<target){let best=stages[0];for(const s of stages)if(s.length/s.count>best.length/best.count)best=s;best.count++;count++}
@@ -57,7 +58,7 @@ async function search({baseline,stops,depart,averageKmh=35,client,query,validate
  const requests=[{alternativeIndex:1,stageNogos:[]}];
  requests.push(avoid.length?{alternativeIndex:0,stageNogos:avoid}:{alternativeIndex:2,stageNogos:[]});
  for(const option of requests){check();attempts++;notify('route','雨雲回避候補 '+attempts+'/'+requests.length,{attempt:attempts});
-  try{const route=await query(option,{signal});check();if(!preservesStages(baseline,route)||!(await validate(route))){check();rejected.push('区間構造・通行条件・経由地の検証不合格');continue}
+  try{const route=await query(option,{signal,baseRows:base.rows});check();if(!preservesStages(baseline,route)||!(await validate(route))){check();rejected.push('区間構造・通行条件・経由地の検証不合格');continue}
    check();const candidate=await evaluate(route,'candidate-weather');if(prefer(base.score,candidate.score,maxDistanceKm)&&(best===base||candidate.score.exposure<best.score.exposure)){best=candidate}else rejected.push('降雨改善・距離・予報条件を満たさない');
   }catch(e){check();rejected.push(String(e?.message||e).slice(0,180))}
  }
