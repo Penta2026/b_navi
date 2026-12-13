@@ -40,7 +40,7 @@ function parseArm(arm,mode){
  if(Number.isInteger(arm.lanes)&&arm.lanes!==n){issues.add('lane-count-conflict');return empty()}
  if(one!==0&&own(t,'lanes')&&count(t.lanes)!==n)issues.add('lane-count-conflict');
  if(one===0&&own(t,'lanes')&&own(t,'lanes:forward')&&own(t,'lanes:backward')){
-  const all=count(t.lanes),f=count(t['lanes:forward']),b=count(t['lanes:backward']),shared=own(t,'lanes:both_ways')?count(t['lanes:both_ways']):0;
+  const all=count(t.lanes),f=count(t['lanes:forward']),b=count(t['lanes:backward']),shared=own(t,'lanes:both_ways')&&t['lanes:both_ways']!=='0'?count(t['lanes:both_ways']):0;
   if(all===null||f===null||b===null||shared===null||all!==f+b+shared)issues.add('lane-count-conflict');
  }
  if(own(t,'lanes:both_ways')&&t['lanes:both_ways']!=='0')issues.add('shared-center-lane');
@@ -67,7 +67,7 @@ function restrictions(j,c,mode){
  if(!modes.includes(mode))issues.add('vehicle-unknown');
  if(j.restrictionCoverage!=='complete')issues.add('restriction-coverage-incomplete');
  for(const r of Array.isArray(j.relations)?j.relations:[]){
-  const t=r?.tags,m=r?.members;if(!t||!Array.isArray(m)){issues.add('relation-invalid');continue}
+  const t=r?.tags,m=r?.members;if(!t||!Array.isArray(m)||m.some(x=>!x||typeof x.role!=='string'||typeof x.type!=='string'||typeof x.ref!=='string')){issues.add('relation-invalid');continue}
   if(t.type==='connectivity'){issues.add('connectivity-unresolved');continue}
   if(t.type!=='restriction'&&!String(t.type).startsWith('restriction:')){issues.add('relation-invalid');continue}
   const from=m.filter(x=>x.role==='from'&&x.type==='w').map(x=>'w'+x.ref);
@@ -90,7 +90,7 @@ function restrictions(j,c,mode){
 }
 function analyze(candidate,junction,{vehicle=null,jartic=[],sourceStatus=null}={}){
  const issues=new Set(),empty=reason=>({state:'unknown',reason,lanes:[],boundaries:[],compatible:[],recommended:[],issues:[reason],legalPermission:'unknown'});
- if(!candidate||!junction||candidate.junctionId!==junction.id||junction.source!=='OSM'||junction.topologyVerified!==true||!Array.isArray(junction.arms))return empty('junction-unverified');
+ if(!Array.isArray(jartic)||!candidate||!junction||candidate.junctionId!==junction.id||junction.source!=='OSM'||junction.topologyVerified!==true||!Array.isArray(junction.arms))return empty('junction-unverified');
  if(sourceStatus&&(!sourceStatus.complete||sourceStatus.state!=='ready'))return empty('source-not-ready');
  const a=junction.arms.filter(x=>x.id===candidate.approachId&&x.wayId===candidate.approachWayId&&x.nodeId===junction.id&&x.connected===true),b=junction.arms.filter(x=>x.id===candidate.departureId&&x.wayId===candidate.departureWayId&&x.nodeId===junction.id&&x.connected===true&&['out','both'].includes(x.direction));
  if(a.length!==1||b.length!==1||a[0]===b[0])return empty('approach-unverified');
