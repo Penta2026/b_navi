@@ -25,7 +25,8 @@ function prepare(route){
  for(const s of stages){let j=0;for(let i=0;i<s.count;i++){const weightKm=s.length/s.count,d=(i+.5)*weightKm;while(j<s.edges.length-1&&s.edges[j].end<d)j++;const e=s.edges[j],t=Math.max(0,Math.min(1,(d-e.start)/(e.end-e.start)));samples.push({point:e.a.map((v,k)=>v+(e.b[k]-v)*t),distanceKm:s.start+d,weightKm,stageIndex:s.index,fixed:s.fixed})}}
  return {totalKm,gapKm,samples};
 }
-const validForecast=f=>!!f&&[f.precipitation,f.precipitation_probability,f.weather_code].every(Number.isFinite)&&f.precipitation>=0&&f.precipitation_probability>=0&&f.precipitation_probability<=100;
+const codes=new Set([0,1,2,3,45,48,51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99]);
+const validForecast=f=>!!f&&[f.precipitation,f.precipitation_probability,f.weather_code].every(Number.isFinite)&&codes.has(f.weather_code)&&f.precipitation>=0&&f.precipitation_probability>=0&&f.precipitation_probability<=100;
 const wet=f=>validForecast(f)&&(f.precipitation>0||f.precipitation_probability>=50||[51,53,55,56,57,61,63,65,66,67,71,73,75,77,80,81,82,85,86,95,96,99].includes(f.weather_code));
 const severe=f=>validForecast(f)&&(f.precipitation>=5||[95,96,99].includes(f.weather_code));
 function score(rows,plan){let wetKm=0,severeKm=0,exposure=0,unknownKm=0,unknown=0,fixedWetKm=0;for(const row of rows){const f=row.forecast,w=row.weightKm;if(!validForecast(f)){unknown++;unknownKm+=w;continue}if(wet(f)){wetKm+=w;if(row.fixed)fixedWetKm+=w}if(severe(f))severeKm+=w;exposure+=w*(f.precipitation_probability/100+Math.min(10,f.precipitation)/5+(wet(f)?1:0)+([95,96,99].includes(f.weather_code)?3:0))}
