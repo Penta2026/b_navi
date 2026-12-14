@@ -13,3 +13,6 @@ mainは未変更。fix/fuel-static-downloadで検証し、fuel-dataブランチ�
 
 ## 全国PBF方式からガソスタ限定取得への切替
 初回全国PBF CIは45分タイムアウト（ユーザー画面）。生成側のみOverpass nwr amenity=fuel/out center、2度グリッド逐次取得に変更。月1回、最大85リクエスト、10MiB応答、20分の処理予算、4秒間隔、502/503/504または輸送失敗のみ1回45秒待機後再試行。429等は停止。部分応答remark・不正座標・版日時異常・重複ID内容矛盾は公開しない。全区画完走後のみ9地方一括公開。失敗時は旧版維持（実行を跨ぐ永続再開は未実装）。最古のOSM日時を記録し、同時点スナップショットを保証しない。従来bboxによる重複・国外施設混入可能性あり。利用者側は静的JSONのみ、Overpassへのフォールバックなし。main未変更。初回実測・公開確認は未完了。
+
+## 初回手動生成
+Overpass CI 49202332676 は第1区画でタイムアウト後502、公開なし。Windows PCにGeofabrik日本全国PBFを保存し、build-fuel-local.batへドラッグ（Python 3.12推奨、pyランチャー必要）。pyosmiumのタグフィルタ・参照補完を使用し、ローカルで抽出。出力fuel-uploadの9 JSONとREADMEのみfuel-data/data/fuelへ登録。原本PBFは登録しない。ローカル処理自体の通信なし（依存のpip取得は別）。全国PBF実測およびWindows動作未確認。模擬抽出CIを追加。公開前に全9ファイルを検証し、公開後はverify_fuel_public.mjsで確認。mainは公開確認まで未変更。月次Overpass方式は失敗したため本番有効化の可否を改めて判断する。
