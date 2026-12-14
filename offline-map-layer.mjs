@@ -20,7 +20,7 @@ try{const saved=JSON.parse(localStorage.getItem(POI_PREF_KEY)||'{}');for(const i
 function applyPoiVisibility(map){
  for(const region of regions)for(const id of POI_IDS){
   const layer=prefix+region+'-poi-'+id+'-icon';
-  if(map.getLayer(layer))map.setLayoutProperty(layer,'visibility',poiPreferences[id]?'visible':'none');
+  if(map.getLayer(layer))map.setLayoutProperty(layer,'visibility',id!=='fuel'&&poiPreferences[id]?'visible':'none');
  }
 }
 function persistPoiVisibility(){

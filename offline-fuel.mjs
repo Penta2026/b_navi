@@ -1,33 +1,14 @@
-// B_Navi: download OSM fuel stations once per region; use saved OPFS data while riding.
-// Map data already stored under BikeNavigator/maps is never touched.
-// OSM © OpenStreetMap contributors (ODbL). Changes to fuel listings require re-download.
+// B_Navi: bundled national fuel snapshot; never query Overpass or download per region.
+// Existing OPFS fuel files are read-only fallback. Map data is untouched.
 const $=id=>document.getElementById(id);
 const STORAGE_DIR='fuel-stations';
 const FILE_NAME='stations.json';
-const SOURCE='bnavi-offline-fuel';
-const LAYER='bnavi-offline-fuel-icons';
-const IMAGE='bnavi-offline-fuel-symbol';
 const SVG_NS='http://www.w3.org/2000/svg';
 let fuelSvgGroup=null,fuelIconData=null;
-const API='https://overpass-api.de/api/interpreter';
-const REGIONS={
- chugoku:{name:'中国',box:[33.2,130.35,36.1,134.8]},
- shikoku:{name:'四国',box:[32.5,131.8,34.75,134.95]},
- kyushu:{name:'九州・奄美',box:[27.0,128.0,34.6,132.35]},
- okinawa:{name:'沖縄',box:[24.0,122.0,28.05,131.3]},
- kansai:{name:'関西',box:[33.3,134.0,36.7,137.15]},
- chubu:{name:'中部',box:[34.3,136.15,38.85,140.2]},
- kanto:{name:'関東',box:[34.65,138.2,37.5,141.3]},
- tohoku:{name:'東北',box:[36.65,139.0,41.75,142.45]},
- hokkaido:{name:'北海道',box:[41.2,139.1,45.75,146.15]}
-};
+import {REGIONS} from './fuel-static.mjs?v=20261214-static-v1';
+import {loadBundledFuel} from './fuel-bundled.mjs?v=20261214-fuel-bundled-v1';
 const status=$('offline-fuel-status');
-const button=$('offline-fuel-download');
-const cancel=$('offline-fuel-cancel');
-const regionSelect=$('offline-fuel-region');
-const progress=$('offline-fuel-progress');
 const report=msg=>{if(status)status.textContent=msg};
-let controller=null;
 async function fuelFolder(region,create=false){
  const root=await navigator.storage.getDirectory();
  const app=await root.getDirectoryHandle('BikeNavigator',{create});
@@ -43,78 +24,6 @@ async function readFuel(region){
   return parsed;
  }catch(e){if(e.name==='NotFoundError')return null;throw e}
 }
-function normalizeFuel(elements,region){
- const [south,west,north,east]=REGIONS[region].box;
- const used=new Set(),stations=[];
- for(const e of elements){
-  if(e?.tags?.amenity!=='fuel')continue;
-  const lat=Number(e.lat??e.center?.lat),lon=Number(e.lon??e.center?.lon);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<south||lat>north||lon<west||lon>east)continue;
-  const id=String(e.type)+'/'+String(e.id);
-  if(used.has(id))continue;used.add(id);
-  const name=String(e.tags.name||e.tags.brand||e.tags.operator||'ガソリンスタンド').slice(0,100);
-  stations.push({id,lat,lon,name});
- }
- if(stations.length===0)throw Error('ガソスタが0件でした。空のデータでは上書きしません');
- if(stations.length>40000)throw Error('取得件数が想定を超えました');
- return stations;
-}
-// Large requests are split into several bounded, sequential Overpass queries.
-// Save only after every part succeeds, so incomplete downloads never overwrite
-// an existing regional file. Public Overpass instances can throttle requests.
-function queryFor(box){
- return '[out:json][timeout:90];(nwr["amenity"="fuel"]('+box.join(',')+'););out center;';
-}
-function splitBox(box){
- const [south,west,north,east]=box;
- const rows=Math.max(1,Math.ceil((north-south)/2.7));
- const cols=Math.max(1,Math.ceil((east-west)/3.1));
- const parts=[];
- for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  parts.push([
-   +(south+(north-south)*row/rows).toFixed(6),
-   +(west+(east-west)*col/cols).toFixed(6),
-   +(south+(north-south)*(row+1)/rows).toFixed(6),
-   +(west+(east-west)*(col+1)/cols).toFixed(6)
-  ]);
- }
- return parts;
-}
-function delay(ms,signal){
- return new Promise((resolve,reject)=>{
-  if(signal?.aborted)return reject(new DOMException('中断しました','AbortError'));
-  const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms);
-  const abort=()=>{clearTimeout(timer);reject(new DOMException('中断しました','AbortError'))};
-  signal?.addEventListener('abort',abort,{once:true});
- });
-}
-async function fetchFuel(region,signal){
- const parts=splitBox(REGIONS[region].box),collected=[],seen=new Set();
- let osmTimestamp=null;
- for(let i=0;i<parts.length;i++){
-  if(i>0)await delay(2100,signal);
-  report(REGIONS[region].name+'のガソスタ取得中… '+(i+1)+'/'+parts.length+'区画（通信中）');
-  if(progress)progress.value=i/parts.length;
-  const response=await fetch(API,{method:'POST',body:new URLSearchParams({data:queryFor(parts[i])}),signal,cache:'no-store'});
-  if(!response.ok)throw Error('施設サーバー HTTP '+response.status+(response.status===429?'（混雑中・しばらく時間を空けて再試行）':''));
-  const data=await response.json();
-  if(!Array.isArray(data?.elements))throw Error('施設サーバーの応答形式が不正です');
-  for(const entry of data.elements){
-   const key=entry.type+'/'+entry.id;
-   if(!seen.has(key)){seen.add(key);collected.push(entry)}
-  }
-  osmTimestamp=data.osm3s?.timestamp_osm_base||osmTimestamp;
-  if(progress)progress.value=(i+1)/parts.length;
- }
- return {stations:normalizeFuel(collected,region),osmTimestamp};
-}
-async function saveFuel(region,payload){
- const dir=await fuelFolder(region,true);
- const file=await dir.getFileHandle(FILE_NAME,{create:true});
- const writer=await file.createWritable();
- try{await writer.write(JSON.stringify({version:1,region,updatedAt:new Date().toISOString(),...payload}));await writer.close();}
- catch(e){try{await writer.abort()}catch{}throw e}
-}
 function fuelGeoJSON(records){
  const features=[],seen=new Set();
  for(const record of records)for(const station of record.stations){
@@ -125,8 +34,8 @@ function fuelGeoJSON(records){
  }
  return {type:'FeatureCollection',features};
 }
-function addFuelIcon(map){
- if(map.hasImage(IMAGE))return;
+function addFuelIcon(){
+ if(fuelIconData)return;
  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=64;
  const ctx=canvas.getContext('2d');if(!ctx)return;
  ctx.beginPath();ctx.arc(32,32,28,0,Math.PI*2);
@@ -134,7 +43,6 @@ function addFuelIcon(map){
  ctx.font='37px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif';
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⛽',32,33,52);
  fuelIconData=canvas.toDataURL('image/png');
- map.addImage(IMAGE,ctx.getImageData(0,0,64,64),{pixelRatio:2});
 }
 let lastCount=0;
 let allFuelFeatures=[];
@@ -165,10 +73,20 @@ function updateVisibleFuel(){
  const gap=core.zoom<=11?105:core.zoom===12?76:core.zoom===13?46:0;
  const size=core.zoom<=11?22:core.zoom===12?25:core.zoom===13?28:32;
  const margin=size/2+5;
+ let bounds=null;
+ if(typeof core.screenToLatLon==='function'){
+  const corners=[[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>core.screenToLatLon(x,y));
+  if(corners.every(p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon))){
+   bounds=[Math.min(...corners.map(p=>p.lat)),Math.min(...corners.map(p=>p.lon)),Math.max(...corners.map(p=>p.lat)),Math.max(...corners.map(p=>p.lon))];
+   if(bounds[3]-bounds[1]>180)bounds=null;
+  }
+ }
  const angle=core.bearing*Math.PI/180,c=Math.cos(angle),sin=Math.sin(angle);
  const occupied=new Map(),nodes=document.createDocumentFragment();
  for(const feature of allFuelFeatures){
-  const [x,y]=core.screenPos([feature.geometry.coordinates[1],feature.geometry.coordinates[0]]);
+  const [lon,lat]=feature.geometry.coordinates;
+  if(bounds&&(lat<bounds[0]||lon<bounds[1]||lat>bounds[2]||lon>bounds[3]))continue;
+  const [x,y]=core.screenPos([lat,lon]);
   const dx=x-width/2,dy=y-height/2;
   const rx=dx*c-dy*sin+width/2,ry=dx*sin+dy*c+height/2;
   if(rx<margin||ry<margin||rx>width-margin||ry>height-margin)continue;
@@ -201,80 +119,46 @@ function updateVisibleFuel(){
  group.append(nodes);
 }
 function scheduleVisibleFuel(){updateVisibleFuel()}
-async function refresh(){
- const map=window.__bikeMap;
- if(!map||!map.isStyleLoaded())return;
- const records=[];
- for(const region of Object.keys(REGIONS)){
-  try{const record=await readFuel(region);if(record)records.push(record)}
-  catch(e){report('保存済みガソスタを読めません: '+e.message)}
+// Load once. A partial bundled snapshot is never displayed as complete.
+async function initialize(){
+ let records=[],mode='bundled',dataAt=null;
+ try{
+  const snapshot=await loadBundledFuel();records=snapshot.records;dataAt=snapshot.dataAt;
+  report('全国ガソスタ '+snapshot.uniqueCount.toLocaleString('ja-JP')+'件（OSM原本 '+dataAt.slice(0,10)+' UTC）。個別DL不要。');
+ }catch(e){
+  mode='legacy';
+  for(const region of Object.keys(REGIONS)){
+   try{const record=await readFuel(region);if(record)records.push(record)}catch{}
+  }
+  report(records.length?'全国同梱データを読めません。以前の端末保存分を表示中。オンラインでアプリを更新してね。':'全国ガソスタを読めません。オンラインでアプリを更新してね。');
  }
- const geo=fuelGeoJSON(records);lastCount=geo.features.length;
- allFuelFeatures=geo.features;
+ allFuelFeatures=fuelGeoJSON(records).features;lastCount=allFuelFeatures.length;
  window.__bnaviOfflineFuelCount=lastCount;
- addFuelIcon(map);
- // The dedicated foreground SVG prevents raster/vector basemaps covering icons.
- if(map.getLayer(LAYER))map.removeLayer(LAYER);
- if(map.getSource(SOURCE))map.removeSource(SOURCE);
- scheduleVisibleFuel();
- syncVisibility();
+ window.__bnaviFuelSnapshot={mode,dataAt,count:lastCount};
+ addFuelIcon();updateVisibleFuel();
 }
-function syncVisibility(){scheduleVisibleFuel();}
-// Update all labels from actual downloaded fuel files, preserving option values.
-let fuelMarksRequest=0;
-async function refreshFuelDownloadMarks(){
- const generation=++fuelMarksRequest;
- if(!regionSelect)return;
- const options=[...regionSelect.options];
- const results=await Promise.all(options.map(async option=>{
-  try{const record=await readFuel(option.value);return record?.stations?.length>0}
-  catch{return false}
- }));
- if(generation!==fuelMarksRequest)return;
- options.forEach((option,i)=>{
-  if(!option.dataset.originalLabel)option.dataset.originalLabel=option.textContent;
-  option.textContent=option.dataset.originalLabel+(results[i]?' 【済】':'');
+const prefKey='bnavi.offlinePoiOptions.v2';
+const toggle=document.querySelector('input[data-offline-poi="fuel"]');
+if(toggle){
+ try{toggle.checked=JSON.parse(localStorage.getItem(prefKey)||'{}').fuel===true}catch{}
+ toggle.addEventListener('change',()=>{
+  try{const p=JSON.parse(localStorage.getItem(prefKey)||'{}');p.fuel=toggle.checked;localStorage.setItem(prefKey,JSON.stringify(p))}catch{}
+  updateVisibleFuel();
  });
 }
-function updateSavedStatus(){
- const region=regionSelect?.value;
- if(!REGIONS[region])return;
- readFuel(region).then(data=>report(data
-  ?'保存済み：'+REGIONS[region].name+'地方 '+data.stations.length+'件（'+new Date(data.updatedAt).toLocaleDateString('ja-JP')+'取得）。地図で⛽をONにすると表示'
-  :'この地方のガソスタ情報は未保存。通信できるときに保存してね。')).catch(e=>report('ガソスタ保存情報の確認エラー：'+e.message));
-}
-button?.addEventListener('click',async()=>{
- const region=regionSelect?.value;
- if(!REGIONS[region]||controller)return;
- controller=new AbortController();
- button.disabled=true;regionSelect.disabled=true;if(cancel)cancel.disabled=false;
- if(progress)progress.value=0;
- report(REGIONS[region].name+'地方のガソスタをOSMから取得中…（通信が必要）');
- try{
-  const data=await fetchFuel(region,controller.signal);
-  await saveFuel(region,data);
-  await refreshFuelDownloadMarks();
-  await refresh();
-  report('✅ '+REGIONS[region].name+'地方 '+data.stations.length+'件のガソスタを端末に保存したよ。⛽をONにして表示できるよ。走行中は通信不要。');
- }catch(e){report((e.name==='AbortError'?'取得を中断したよ':'取得できなかったよ：'+e.message)+'。保存済みのガソスタデータはそのまま。')}
- finally{controller=null;button.disabled=false;regionSelect.disabled=false;if(cancel)cancel.disabled=true}
+document.getElementById('offline-poi-clear')?.addEventListener('click',()=>{
+ if(toggle)toggle.checked=false;
+ try{const p=JSON.parse(localStorage.getItem(prefKey)||'{}');p.fuel=false;localStorage.setItem(prefKey,JSON.stringify(p))}catch{}
+ updateVisibleFuel();
 });
-cancel?.addEventListener('click',()=>controller?.abort());
-regionSelect?.addEventListener('change',updateSavedStatus);
-window.addEventListener('pageshow',()=>refreshFuelDownloadMarks().catch(()=>{}));
-window.addEventListener('bnavi:offline-fuel-changed',()=>{refresh().catch(e=>report('施設地図の更新に失敗：'+e.message));});
-document.querySelector('input[data-offline-poi="fuel"]')?.addEventListener('change',syncVisibility);
-document.getElementById('offline-poi-clear')?.addEventListener('click',syncVisibility);
 function boot(){
- const map=window.__bikeMap;
- if(!map){setTimeout(boot,150);return;}
+ const core=window.__bnaviMapCore;
+ if(!core){setTimeout(boot,150);return;}
  window.__bnaviFuelOverlaySync=updateVisibleFuel;
- map.on('moveend',scheduleVisibleFuel);
- map.on('resize',scheduleVisibleFuel);
- map.on('load',()=>refresh().catch(e=>report('施設データ表示エラー：'+e.message)));
- map.on('style.load',()=>refresh().catch(e=>report('施設データ表示エラー：'+e.message)));
- refresh().catch(e=>report('施設データ表示エラー：'+e.message));
- refreshFuelDownloadMarks().catch(()=>{});
- updateSavedStatus();
+ // The bridge also invokes this callback when installed. Raster-only fallback
+ // uses the map frame hook until the bridge replaces it.
+ if(!core.onMapFrame)core.onMapFrame=updateVisibleFuel;
+ window.addEventListener('resize',updateVisibleFuel);
+ initialize().catch(e=>report('ガソスタ表示エラー：'+e.message));
 }
 boot();
