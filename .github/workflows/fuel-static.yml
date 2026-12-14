@@ -1,0 +1,66 @@
+name: Generate regional fuel JSON
+on:
+  push:
+    branches: [fix/fuel-static-download]
+    paths: ['.github/workflows/fuel-static.yml','tools/build_fuel_static.py','fuel-static.mjs']
+  workflow_dispatch:
+  schedule:
+    - cron: '23 18 1 * *'
+permissions:
+  contents: write
+concurrency:
+  group: fuel-static-publication
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y osmium-tool
+      - run: python -m pip install 'osmium>=4,<5'
+      - run: node --test tests/test_fuel_static.cjs
+      - name: Extract national fuel data
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --retry-all-errors --max-time 1800 https://download.geofabrik.de/asia/japan-latest.osm.pbf -o "$RUNNER_TEMP/japan.pbf"
+          stamp=$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$RUNNER_TEMP/japan.pbf")
+          test -n "$stamp"
+          osmium tags-filter "$RUNNER_TEMP/japan.pbf" nwr/amenity=fuel -o "$RUNNER_TEMP/fuel.pbf"
+          python tools/build_fuel_static.py "$RUNNER_TEMP/fuel.pbf" "$RUNNER_TEMP/fuel-json" --data-at "$stamp"
+          node --input-type=module -e "import {validateFuel,REGIONS} from './fuel-static.mjs';import fs from 'node:fs';for(const r of Object.keys(REGIONS))validateFuel(JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/fuel-json/'+r+'.json')),r)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regional-fuel-json
+          path: ${{ runner.temp }}/fuel-json/
+      - uses: actions/checkout@v4
+        with:
+          ref: fuel-data
+          path: publication
+      - name: Publish all regions in one commit
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import os,json,pathlib
+          new=pathlib.Path(os.environ['RUNNER_TEMP'])/'fuel-json'
+          old=pathlib.Path('publication/data/fuel')
+          for f in new.glob('*.json'):
+              if not (old/f.name).exists():continue
+              a=json.loads((old/f.name).read_text());b=json.loads(f.read_text())
+              if b['osmTimestamp']<a['osmTimestamp'] or len(b['stations'])<len(a['stations'])*0.8:raise SystemExit('Publication rejected: '+f.name)
+          PY
+          mkdir -p publication/data/fuel
+          cp "$RUNNER_TEMP"/fuel-json/* publication/data/fuel/
+          cd publication
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/fuel
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m 'Update regional OSM fuel data'
+          git push origin HEAD:fuel-data

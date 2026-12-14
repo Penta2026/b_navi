@@ -9,18 +9,7 @@ const LAYER='bnavi-offline-fuel-icons';
 const IMAGE='bnavi-offline-fuel-symbol';
 const SVG_NS='http://www.w3.org/2000/svg';
 let fuelSvgGroup=null,fuelIconData=null;
-const API='https://overpass-api.de/api/interpreter';
-const REGIONS={
- chugoku:{name:'中国',box:[33.2,130.35,36.1,134.8]},
- shikoku:{name:'四国',box:[32.5,131.8,34.75,134.95]},
- kyushu:{name:'九州・奄美',box:[27.0,128.0,34.6,132.35]},
- okinawa:{name:'沖縄',box:[24.0,122.0,28.05,131.3]},
- kansai:{name:'関西',box:[33.3,134.0,36.7,137.15]},
- chubu:{name:'中部',box:[34.3,136.15,38.85,140.2]},
- kanto:{name:'関東',box:[34.65,138.2,37.5,141.3]},
- tohoku:{name:'東北',box:[36.65,139.0,41.75,142.45]},
- hokkaido:{name:'北海道',box:[41.2,139.1,45.75,146.15]}
-};
+import {REGIONS,downloadFuel} from './fuel-static.mjs?v=20261214-static-v1';
 const status=$('offline-fuel-status');
 const button=$('offline-fuel-download');
 const cancel=$('offline-fuel-cancel');
@@ -43,70 +32,9 @@ async function readFuel(region){
   return parsed;
  }catch(e){if(e.name==='NotFoundError')return null;throw e}
 }
-function normalizeFuel(elements,region){
- const [south,west,north,east]=REGIONS[region].box;
- const used=new Set(),stations=[];
- for(const e of elements){
-  if(e?.tags?.amenity!=='fuel')continue;
-  const lat=Number(e.lat??e.center?.lat),lon=Number(e.lon??e.center?.lon);
-  if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat<south||lat>north||lon<west||lon>east)continue;
-  const id=String(e.type)+'/'+String(e.id);
-  if(used.has(id))continue;used.add(id);
-  const name=String(e.tags.name||e.tags.brand||e.tags.operator||'ガソリンスタンド').slice(0,100);
-  stations.push({id,lat,lon,name});
- }
- if(stations.length===0)throw Error('ガソスタが0件でした。空のデータでは上書きしません');
- if(stations.length>40000)throw Error('取得件数が想定を超えました');
- return stations;
-}
-// Large requests are split into several bounded, sequential Overpass queries.
-// Save only after every part succeeds, so incomplete downloads never overwrite
-// an existing regional file. Public Overpass instances can throttle requests.
-function queryFor(box){
- return '[out:json][timeout:90];(nwr["amenity"="fuel"]('+box.join(',')+'););out center;';
-}
-function splitBox(box){
- const [south,west,north,east]=box;
- const rows=Math.max(1,Math.ceil((north-south)/2.7));
- const cols=Math.max(1,Math.ceil((east-west)/3.1));
- const parts=[];
- for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
-  parts.push([
-   +(south+(north-south)*row/rows).toFixed(6),
-   +(west+(east-west)*col/cols).toFixed(6),
-   +(south+(north-south)*(row+1)/rows).toFixed(6),
-   +(west+(east-west)*(col+1)/cols).toFixed(6)
-  ]);
- }
- return parts;
-}
-function delay(ms,signal){
- return new Promise((resolve,reject)=>{
-  if(signal?.aborted)return reject(new DOMException('中断しました','AbortError'));
-  const timer=setTimeout(()=>{signal?.removeEventListener('abort',abort);resolve()},ms);
-  const abort=()=>{clearTimeout(timer);reject(new DOMException('中断しました','AbortError'))};
-  signal?.addEventListener('abort',abort,{once:true});
- });
-}
 async function fetchFuel(region,signal){
- const parts=splitBox(REGIONS[region].box),collected=[],seen=new Set();
- let osmTimestamp=null;
- for(let i=0;i<parts.length;i++){
-  if(i>0)await delay(2100,signal);
-  report(REGIONS[region].name+'のガソスタ取得中… '+(i+1)+'/'+parts.length+'区画（通信中）');
-  if(progress)progress.value=i/parts.length;
-  const response=await fetch(API,{method:'POST',body:new URLSearchParams({data:queryFor(parts[i])}),signal,cache:'no-store'});
-  if(!response.ok)throw Error('施設サーバー HTTP '+response.status+(response.status===429?'（混雑中・しばらく時間を空けて再試行）':''));
-  const data=await response.json();
-  if(!Array.isArray(data?.elements))throw Error('施設サーバーの応答形式が不正です');
-  for(const entry of data.elements){
-   const key=entry.type+'/'+entry.id;
-   if(!seen.has(key)){seen.add(key);collected.push(entry)}
-  }
-  osmTimestamp=data.osm3s?.timestamp_osm_base||osmTimestamp;
-  if(progress)progress.value=(i+1)/parts.length;
- }
- return {stations:normalizeFuel(collected,region),osmTimestamp};
+ report(REGIONS[region].name+'のガソスタ配信データ取得中…');
+ return downloadFuel(region,{signal,onProgress:v=>{if(progress)progress.value=v}});
 }
 async function saveFuel(region,payload){
  const dir=await fuelFolder(region,true);
@@ -249,10 +177,12 @@ button?.addEventListener('click',async()=>{
  controller=new AbortController();
  button.disabled=true;regionSelect.disabled=true;if(cancel)cancel.disabled=false;
  if(progress)progress.value=0;
- report(REGIONS[region].name+'地方のガソスタをOSMから取得中…（通信が必要）');
+ report(REGIONS[region].name+'地方のガソスタ配信データを取得中…（通信が必要）');
  try{
   const data=await fetchFuel(region,controller.signal);
+  if(controller.signal.aborted)throw new DOMException('中断しました','AbortError');
   await saveFuel(region,data);
+  if(progress)progress.value=1;
   await refreshFuelDownloadMarks();
   await refresh();
   report('✅ '+REGIONS[region].name+'地方 '+data.stations.length+'件のガソスタを端末に保存したよ。⛽をONにして表示できるよ。走行中は通信不要。');
