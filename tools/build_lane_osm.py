@@ -54,7 +54,7 @@ def arm(way_id,node_id,index,step,pts,tags):
     n=count(tags,travel,one)
     if n is not None and direction!='out':result['lanes']=n
     return result
-def build(input_path,output,version,data_at):
+def build(input_path,output,version,data_at,location_index='flex_mem'):
     import osmium
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}',version):raise ValueError('Invalid version')
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z',data_at):raise ValueError('Use UTC source timestamp')
@@ -96,7 +96,7 @@ def build(input_path,output,version,data_at):
             for m in r.members:
                 if m.type=='n' and m.role=='via' and m.ref in candidates:
                     restrictions[m.ref].append({'id':f'r{r.id}','tags':tags,'members':members})
-    Collect().apply_file(str(input_path),locations=True,idx='flex_mem')
+    Collect().apply_file(str(input_path),locations=True,idx=location_index)
     tiles=defaultdict(list)
     for n in sorted(candidates):
         a=arms[n]
@@ -123,4 +123,5 @@ if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('input',type=Path);p.add_argument('output',type=Path)
     p.add_argument('--version',required=True);p.add_argument('--data-at',required=True,help='Actual extract timestamp UTC YYYY-MM-DDTHH:MM:SSZ')
-    a=p.parse_args();build(a.input,a.output,a.version,a.data_at)
+    p.add_argument('--location-index',default='flex_mem',help='pyosmium index specification; use sparse_file_array,/path/to/new-index for disk-backed coordinates')
+    a=p.parse_args();build(a.input,a.output,a.version,a.data_at,a.location_index)
