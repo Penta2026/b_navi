@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --check offline-fuel.mjs && node --check fuel-static.mjs && node --check sw.js
-      - run: node --test tests/test_fuel_static.cjs
+      - run: node --test tests/test_fuel_static.cjs tests/test_fuel_bundled.cjs
       - name: Compare existing regression failures against unchanged main
         run: |
           git fetch --depth=1 origin c7347dbaa326b471778126fae488b230d24d57a9
@@ -45,4 +45,4 @@ jobs:
       - if: always()
         run: python -m playwright install chromium
       - if: always()
-        run: python tests/browser_fuel_static.py
+        run: python tests/browser_fuel_bundled.py
