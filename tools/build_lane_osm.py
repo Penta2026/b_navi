@@ -54,7 +54,7 @@ def arm(way_id,node_id,index,step,pts,tags):
     n=count(tags,travel,one)
     if n is not None and direction!='out':result['lanes']=n
     return result
-def build(input_path,output,version,data_at,location_index='flex_mem'):
+def build(input_path,output,version,data_at,location_index='flex_mem',benchmark=None):
     import osmium
     if not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}',version):raise ValueError('Invalid version')
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z',data_at):raise ValueError('Use UTC source timestamp')
@@ -107,6 +107,9 @@ def build(input_path,output,version,data_at,location_index='flex_mem'):
                 'grade':a[0]['grade'],'arms':a,'relations':restrictions[n],
                 'restrictionCoverage':'partial'}
         tiles[tile_key(point)].append(record)
+    if benchmark is not None:
+        benchmark(tiles,version,data_at)
+        return
     out=Path(output)/'osm';folder=out/version
     if folder.exists() or (out/'manifest.json').exists():raise ValueError('Use a new output folder; do not overwrite published versions')
     folder.mkdir(parents=True)

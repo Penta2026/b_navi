@@ -1,0 +1,35 @@
+name: Lane offline size benchmark
+on:
+  push:
+    branches: [feature/lane-guidance-16.7]
+    paths: ['.github/workflows/lane-offline-size.yml', 'tools/benchmark_lane_storage.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shikoku:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y osmium-tool time
+      - run: python -m pip install 'osmium>=4,<5'
+      - run: python tests/test_lane_storage_benchmark.py
+      - name: Measure actual Shikoku OSM
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/lane-size"
+          curl --fail --location --retry 3 --retry-all-errors --max-time 1200 https://download.geofabrik.de/asia/japan/shikoku-latest.osm.pbf -o "$RUNNER_TEMP/shikoku.pbf"
+          stamp=$(osmium fileinfo -g header.option.osmosis_replication_timestamp "$RUNNER_TEMP/shikoku.pbf")
+          test -n "$stamp"
+          sha256sum "$RUNNER_TEMP/shikoku.pbf" > "$RUNNER_TEMP/lane-size/source.sha256"
+          /usr/bin/time -v -o "$RUNNER_TEMP/lane-size/resources.txt" python tools/benchmark_lane_storage.py "$RUNNER_TEMP/shikoku.pbf" "$RUNNER_TEMP/lane-size/size.json" --version benchmark --data-at "$stamp"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shikoku-offline-size
+          path: ${{ runner.temp }}/lane-size/
+          if-no-files-found: warn
