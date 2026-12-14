@@ -18,3 +18,5 @@ jobs:
       - run: python tests/test_lane_tag_inventory.py
 
       - run: python tests/test_exclusive_turn_lanes.py
+
+      - run: python tests/test_turn_lane_topology.py
