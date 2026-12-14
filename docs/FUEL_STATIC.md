@@ -16,3 +16,6 @@ mainは未変更。fix/fuel-static-downloadで検証し、fuel-dataブランチ�
 
 ## 初回手動生成
 Overpass CI 49202332676 は第1区画でタイムアウト後502、公開なし。Windows PCにGeofabrik日本全国PBFを保存し、build-fuel-local.batへドラッグ（Python 3.12推奨、pyランチャー必要）。pyosmiumのタグフィルタ・参照補完を使用し、ローカルで抽出。出力fuel-uploadの9 JSONとREADMEのみfuel-data/data/fuelへ登録。原本PBFは登録しない。ローカル処理自体の通信なし（依存のpip取得は別）。全国PBF実測およびWindows動作未確認。模擬抽出CIを追加。公開前に全9ファイルを検証し、公開後はverify_fuel_public.mjsで確認。mainは公開確認まで未変更。月次Overpass方式は失敗したため本番有効化の可否を改めて判断する。
+
+## 手動抽出の旧原本対応
+ローカル実行のみ14日超のPBFを明示的に許可し、元のOSM日時とPC UTC日時、古さの警告を出す。元日時はJSONにもそのまま保持し、未来日時・不正日時は拒否する。自動生成は従来の鮮度判定を維持。前回CI 49204410525のBackReferenceWriter引数エラーを公式4.3仕様のrelation_depthに修正。旧原本の全9地方生成と日時保持の試験を追加。失敗を繰り返したOverpass自動生成のpush/cron起動は停止し、手動dispatchのみとする（初回手動公開優先）。main未変更、全国原本/Windows実機未検証。

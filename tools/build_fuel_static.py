@@ -43,10 +43,13 @@ def extract(src):
     if not rows or len(missing)>max(3,len(fuel)*.005):raise ValueError('Too many missing geometries: '+str(len(missing)))
     print('Fuel objects:',len(fuel),'unresolved geometries:',len(missing))
     return rows
-def write_regions(rows,stamp,out,source_note='Geofabrik Japan PBF'):
+def source_age(stamp,*,allow_old=False):
     at=datetime.strptime(stamp,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
     age=(datetime.now(timezone.utc)-at).total_seconds()
-    if age < -300 or age>14*86400:raise ValueError('Invalid source freshness')
+    if age < -300 or (age>14*86400 and not allow_old):raise ValueError('Invalid source freshness')
+    return age
+def write_regions(rows,stamp,out,source_note='Geofabrik Japan PBF',*,allow_old=False):
+    source_age(stamp,allow_old=allow_old)
     out.mkdir(parents=True,exist_ok=False)
     for region,(s,w,n,e) in REGIONS.items():
         stations=[r for r in rows if s<=r['lat']<=n and w<=r['lon']<=e]

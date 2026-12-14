@@ -1,11 +1,7 @@
 name: Generate regional fuel JSON
+# Monthly generation paused until a reliable source is established.
 on:
-  push:
-    branches: [fix/fuel-static-download]
-    paths: ['.github/workflows/fuel-static.yml','tools/build_fuel_static.py','tools/fetch_fuel_overpass.py','fuel-static.mjs']
   workflow_dispatch:
-  schedule:
-    - cron: '23 18 1 * *'
 permissions:
   contents: write
 concurrency:
