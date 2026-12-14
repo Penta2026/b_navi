@@ -73,7 +73,26 @@ function createStore({getRoot=()=>root.navigator.storage.getDirectory(),locks=ro
    return {state:'ready',records:t.records,version:a.manifest.version,dataAt:a.manifest.dataAt};
   }catch(e){return {state:'unavailable',records:[],reason:String(e.message||e)}}
  }
- return {install,getTile};
+ async function readCorridor(region,keys,{signal}={}){
+  if(!Array.isArray(keys)||!keys.length||keys.length>16||new Set(keys).size!==keys.length||!keys.every(k=>typeof k==='string'&&/^\d{1,4}_\d{1,4}$/.test(k)))throw Error('Invalid corridor keys');
+  const check=()=>{if(signal?.aborted)throw Error('Lane read cancelled')};
+  check();
+  try{
+   const dir=await regionDir(region),a=await active(dir),tiles=[];
+   // One active pointer for the whole read; installed folders are immutable.
+   for(const k of keys){
+    check();
+    if(!a.manifest.tiles.has(k)){tiles.push({key:k,state:'unavailable',records:[]});continue}
+    try{
+     const t=L.tile(await decode(await read(a.folder,k+'.json.gz')),a.manifest,k);
+     tiles.push({key:k,state:'ready',records:t.records});
+    }catch{tiles.push({key:k,state:'error',records:[]})}
+   }
+   check();fresh(a.manifest,now());
+   return {state:tiles.every(t=>t.state==='ready')?'ready':'partial',version:a.manifest.version,dataAt:a.manifest.dataAt,attribution:a.manifest.attribution,datasetKind:a.manifest.datasetKind||'unknown',tiles};
+  }catch(e){check();return {state:'unavailable',tiles:[]}}
+ }
+ return {install,getTile,readCorridor};
 }
 const api={createStore,MAX_TILE,MAX_REGION};root.BNaviLaneLocalStore=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
