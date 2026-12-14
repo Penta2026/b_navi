@@ -43,7 +43,7 @@ def extract(src):
     if not rows or len(missing)>max(3,len(fuel)*.005):raise ValueError('Too many missing geometries: '+str(len(missing)))
     print('Fuel objects:',len(fuel),'unresolved geometries:',len(missing))
     return rows
-def write_regions(rows,stamp,out):
+def write_regions(rows,stamp,out,source_note='Geofabrik Japan PBF'):
     at=datetime.strptime(stamp,'%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
     age=(datetime.now(timezone.utc)-at).total_seconds()
     if age < -300 or age>14*86400:raise ValueError('Invalid source freshness')
@@ -56,7 +56,7 @@ def write_regions(rows,stamp,out):
         if len(raw.encode())>8*1024*1024:raise ValueError('Oversize '+region)
         (out/(region+'.json')).write_text(raw,encoding='utf-8')
         print(region,len(stations),len(raw.encode()))
-    (out/'README.md').write_text('Data: © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright\\nSource: Geofabrik Japan PBF. Regional bounding boxes overlap; counts are not administrative totals. Derived database: ODbL 1.0.\\n'.replace('\\n','\n'),encoding='utf-8')
+    (out/'README.md').write_text('Data: © OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright\\nSource: '+source_note+'. Regional bounding boxes overlap; counts are not administrative totals. Derived database: ODbL 1.0.\\n'.replace('\\n','\n'),encoding='utf-8')
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('input',type=Path);p.add_argument('output',type=Path);p.add_argument('--data-at',required=True);a=p.parse_args()
     write_regions(extract(a.input),a.data_at,a.output)
