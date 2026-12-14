@@ -1,14 +1,29 @@
 name: Verify published fuel JSON
 on:
+  push:
+    branches: [fix/fuel-static-download]
+    paths: ['.github/workflows/fuel-public-check.yml','tools/verify_fuel_public.mjs']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tools/verify_fuel_public.mjs
+      - uses: actions/checkout@v4
+        with:
+          ref: fuel-data
+          path: published-data
+      - name: Verify all nine live static JSON responses and source bytes
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4; do
+            if node tools/verify_fuel_public.mjs published-data/data/fuel; then exit 0; fi
+            if [ "$attempt" -lt 4 ]; then sleep 30; fi
+          done
+          exit 1
