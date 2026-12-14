@@ -20,6 +20,7 @@ jobs:
       - run: node --test tests/test_fuel_static.cjs
       - name: Compare existing regression failures against unchanged main
         run: |
+          git fetch --depth=1 origin c7347dbaa326b471778126fae488b230d24d57a9
           git worktree add --detach "$RUNNER_TEMP/baseline" c7347dbaa326b471778126fae488b230d24d57a9
           set +e
           (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
