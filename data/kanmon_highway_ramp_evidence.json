@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "source": {
+    "filename": "export.json",
+    "sha256": "2df7083a285600b7b110e5a39a7b92ca33710696b65922480cc61282551e01c3",
+    "osmBase": "2026-12-16T23:50:16Z",
+    "ways": 275,
+    "attribution": "© OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright",
+    "origin": "user-supplied Overpass export; not independently retrieved"
+  },
+  "officialFacilityReference": "https://corp.w-nexco.co.jp/newly/kanmontn-refresh/tollage.html",
+  "officialDirectionReference": "https://corp.w-nexco.co.jp/newly/release/2025/07/corporate-release-kyushu-r7-0711a.html",
+  "vehicle": 2,
+  "referenceOnly": true,
+  "navigable": false,
+  "ordinaryRoadJoinVerified": false,
+  "brouterVerified": false,
+  "directions": [
+    {
+      "id": "honshu-to-kyushu",
+      "from": "下関IC",
+      "to": "門司港IC",
+      "entry": {
+        "node": 1353711603,
+        "point": [
+          33.9789403,
+          130.9499131
+        ],
+        "kind": "motorway_link boundary"
+      },
+      "exit": {
+        "node": 5091115087,
+        "point": [
+          33.9542552,
+          130.9778825
+        ],
+        "kind": "motorway_link boundary"
+      },
+      "bridgeWay": 139531689,
+      "meters": 4988.3,
+      "nodeCount": 138,
+      "ways": [
+        93471430,
+        1474395631,
+        93471431,
+        93471448,
+        288399367,
+        139531683,
+        139531692,
+        139531698,
+        139531688,
+        1167918084,
+        139531689,
+        1167918082,
+        79541597,
+        139528880,
+        88375139,
+        88375125,
+        139528881,
+        139528887,
+        139528882,
+        1474887795,
+        139528878,
+        522806678
+      ],
+      "missingMotorcycleAndTollTags": [
+        522806678
+      ]
+    },
+    {
+      "id": "kyushu-to-honshu",
+      "from": "門司港IC",
+      "to": "下関IC",
+      "entry": {
+        "node": 5091114642,
+        "point": [
+          33.9543954,
+          130.9779404
+        ],
+        "kind": "motorway_link boundary"
+      },
+      "exit": {
+        "node": 2611768597,
+        "point": [
+          33.9762503,
+          130.9474151
+        ],
+        "kind": "motorway_link boundary"
+      },
+      "bridgeWay": 569000669,
+      "meters": 4807.6,
+      "nodeCount": 126,
+      "ways": [
+        522806467,
+        88375173,
+        139528879,
+        139528889,
+        139528885,
+        139528886,
+        88375165,
+        88375164,
+        1113187027,
+        139528877,
+        139528884,
+        1167918083,
+        569000669,
+        1167918085,
+        139531691,
+        139531695,
+        139531694,
+        139531685,
+        139531700,
+        93471459,
+        1474395633,
+        93471463
+      ],
+      "missingMotorcycleAndTollTags": [
+        522806467
+      ]
+    }
+  ],
+  "limitations": [
+    "Directed shortest paths on supplied motorway/motorway_link graph; no turn restriction relations or ordinary roads included.",
+    "Boundary node coordinates are evidence, not approved routing waypoints.",
+    "Two links lack explicit motorcycle and toll tags; absence is not evidence of permission.",
+    "Distances approximate planar segment sums.",
+    "Moji-ko IC is distinct from Moji IC."
+  ]
+}
