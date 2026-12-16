@@ -45,3 +45,44 @@ test('same-island and 50cc searches do not get toll exception',async()=>{
   assert.equal(calls.length,1);assert.match(calls[0],/switch toll=yes 10000/);
  }
 });
+
+test('126cc ordinary crossing preserves motorway and motorroad gates',()=>{
+ const big=fs.readFileSync(path.join(__dirname,'../profiles/bn_big_general.brf'),'utf8');
+ const p=c.kanmon125Profile(big);assert.match(p,/switch highway=motorway\|motorway_link 10000/);
+ assert.equal(p.replace('    switch and toll=yes not highway=trunk 10000','    switch toll=yes 10000'),big);
+});
+test('50cc road audit refuses motorways, toll and vehicle tunnel',()=>{
+ const f=fixture();assert.throws(()=>c.auditPushRoad(f,c.trackFromGeoJSON(f)),/確認できません/);
+});
+test('50cc push route composes two separate GPX and one non-riding reference',async()=>{
+ global.location={href:'https://penta2026.github.io/b_navi/'};
+ const b=fs.readFileSync(path.join(__dirname,'../profiles/bn_50_general.brf'),'utf8');
+ const req=[];
+ const r=await c.queryKanmonPush([S,G],async(u,o)=>{
+  const url=String(u);
+  if(url.endsWith('.brf'))return new Response(b);
+  if(url.endsWith('/profile')){assert.match(o.body,/switch toll=yes 10000/);return new Response('{"id":"custom_push_mock"}');}
+  const pair=new URL(url).searchParams.get('lonlats').split('|').map(v=>v.split(',').map(Number).reverse());req.push(pair);
+  const end=pair[1],row=[String(Math.round(end[1]*1e6)),String(Math.round(end[0]*1e6)),'150000','highway=tertiary',''];
+  return Response.json({type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:pair.map(p=>[p[1],p[0]])},properties:{'track-length':'150000',messages:[['Longitude','Latitude','Distance','WayTags','NodeTags'],row],voicehints:[[1,100,0,0,0]]}}]});
+ });
+ assert.equal(req.length,2);assert.equal(r.legs.length,2);assert.equal(r.walk.length,4);assert.notEqual(r.legs[0].gpx,r.legs[1].gpx);
+});
+test('app separates pedestrian reference from road GPX and pauses road guidance',()=>{
+ const a=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ assert.match(a,/routeView\('kanmon50',\[roads\[0\],walk,roads\[1\]\],null/);
+ assert.match(a,/state\.routeType==='kanmon50'&&\(state\.awaitingBridge\|\|state\.islandIndex!==1\)/);
+ assert.match(a,/エンジンを止めて押し歩き/);
+});
+
+test('large bike tunnel search adds verified vehicle portal stops, not the pedestrian path',async()=>{
+ global.location={href:'https://penta2026.github.io/b_navi/'};
+ const big=fs.readFileSync(path.join(__dirname,'../profiles/bn_big_general.brf'),'utf8'),calls=[];
+ const r=await c.query([S,G],2,1,async(u,o)=>{
+  const s=String(u);if(s.endsWith('.brf'))return new Response(big);
+  if(s.endsWith('/profile'))return new Response('{"id":"custom_big_kanmon_via"}');
+  calls.push(new URL(u).searchParams.get('lonlats'));return Response.json(fixture());
+ },null,uiGeneralSettings(null,false,2),{allowLongGeneral:true});
+ assert.equal(calls[0],[S,N,Q,G].map(p=>p[1]+','+p[0]).join('|'));
+ assert.equal(r.kanmonAudit.tunnelRows,1);
+});

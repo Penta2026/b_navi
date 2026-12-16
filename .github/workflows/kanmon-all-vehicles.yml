@@ -1,0 +1,33 @@
+name: Kanmon all vehicle checks
+on:
+  push:
+    branches: [fix/kanmon-all-vehicles]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check public-brouter-client.js && node --check sw.js
+      - run: node --test tests/test_general_long_search.cjs tests/test_kanmon_125_long.cjs
+      - name: Compare existing failures with unchanged main
+        run: |
+          git fetch --depth=1 origin fe97d75a03a0396dbce7392bd2f229bc2863d8d6
+          git worktree add --detach "$RUNNER_TEMP/baseline" fe97d75a03a0396dbce7392bd2f229bc2863d8d6
+          set +e
+          (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
+          base=$?
+          node --test tests/test_*.cjs tests/*.test.cjs > "$RUNNER_TEMP/candidate.tap" 2>&1
+          candidate=$?
+          set -e
+          python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"
+      - name: Live 126cc Kanmon roadway
+        run: node tools/probe_kanmon_all_live.cjs big
+      - name: Live 50cc separate approach roads
+        if: always()
+        run: node tools/probe_kanmon_all_live.cjs push
