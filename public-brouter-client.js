@@ -253,12 +253,70 @@ function longGeneralProfile(base){
   throw Error('長距離一般道プロファイルの探索設定を安全に変更できません');
  return base.replace('---context:global','---context:global\n# Long-distance search: approximate first pass; no full refinement.\nassign pass1coefficient = 2.5\nassign pass2coefficient = -1');
 }
-async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false,kanmon125=false){
+// Phase 3: verified bridge carriageway references from user-supplied OSM
+// export (2026-12-16T23:50:16Z, ODbL). Internal motorway endpoints are
+// for isolated diagnostics only; never an IC or a navigation start/goal.
+const KANMON_HIGHWAY_LINES=Object.freeze({
+ 'honshu-to-kyushu':[[33.964882,130.9527913],[33.9643978,130.9537045],[33.9642827,130.9539166],[33.9592252,130.9636026],[33.959191,130.9636682],[33.9587507,130.9645319],[33.9585552,130.9649631],[33.9584821,130.9651353]],
+ 'kyushu-to-honshu':[[33.9573763,130.9667869],[33.9574153,130.9667082],[33.9579117,130.9657586],[33.9586723,130.9643931],[33.9591047,130.9635876],[33.9591306,130.963538],[33.9641845,130.9538415],[33.9647817,130.9527184]]
+});
+function kanmonHighwayProfile(base){
+ // Fixed, separate diagnostic derivative of bn_big_general; no original
+ // BRF is changed. Access, motorcycle, one-way and node rules stay intact.
+ const gates=['    switch toll=yes 10000','    switch motorroad=yes 10000','    switch highway=motorway|motorway_link 10000'];
+ if(gates.some(g=>base.split(g).length!==2)||!base.includes('assign costfactor\n'))throw Error('関門橋専用BRFの形式不一致');
+ return base.replace(gates[0],'    switch not highway=motorway 10000').replace(gates[1],'').replace(gates[2],'    switch highway=motorway 1.0');
+}
+function highwayReference(direction){
+ if(!Object.hasOwn(KANMON_HIGHWAY_LINES,direction))throw Error('関門橋の方向不正');
+ return KANMON_HIGHWAY_LINES[direction].map(p=>p.slice());
+}
+function auditKanmonHighway(raw,track,direction){
+ const line=highwayReference(direction),fail=()=>{throw Error('関門橋の方向別高速本線の照合に失敗しました')};
+ if(!Array.isArray(track?.points)||track.points.length<2||!track.points.every(validPoint)||!Number.isFinite(track.meters)||track.meters<=0)fail();
+ const origin=line[0],scaleX=111195*Math.cos(origin[0]*Math.PI/180),xy=p=>[(p[1]-origin[1])*scaleX,(p[0]-origin[0])*111195];
+ const ref=line.map(xy),total=ref.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p[0]-ref[i][0],p[1]-ref[i][1]),0);
+ function project(p){
+  const q=xy(p);let best={d:Infinity,s:0},offset=0;
+  for(let i=1;i<ref.length;i++){const a=ref[i-1],b=ref[i],x=b[0]-a[0],y=b[1]-a[1],len=Math.hypot(x,y),t=Math.max(0,Math.min(1,((q[0]-a[0])*x+(q[1]-a[1])*y)/(len*len)));const d=Math.hypot(q[0]-a[0]-t*x,q[1]-a[1]-t*y);if(d<best.d)best={d,s:offset+t*len};offset+=len;}
+  return best;
+ }
+ const pts=track.points;
+ if(geoMeters(pts[0],line[0])>8||geoMeters(pts.at(-1),line.at(-1))>8||Math.abs(track.meters-total)>Math.max(35,total*.035))fail();
+ let last=0;
+ for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],n=Math.max(1,Math.ceil(geoMeters(a,b)/20));if(n>200)fail();
+  for(let j=0;j<=n;j++){const q=project([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);if(q.d>8||q.s<last-2)fail();last=Math.max(last,q.s);}
+ }
+ if(last<total-8)fail();
+ const rows=raw?.features?.find(f=>f?.geometry?.type==='LineString')?.properties?.messages,h=rows?.[0];
+ if(!Array.isArray(h)||rows.length<2)fail();
+ const ix=['Longitude','Latitude','Distance','WayTags','NodeTags'].map(k=>h.indexOf(k));if(ix.some(i=>i<0))fail();
+ const [lo,la,di,wi,ni]=ix,bad=/(?:^|\s)(?:motorcycle=no|motorcycle=private|access=no|access=private|vehicle=no|vehicle=private|motor_vehicle=no|motor_vehicle=private|route=ferry)(?:\s|$)/;
+ let sum=0,progress=0,tail=null;
+ for(const r of rows.slice(1)){
+  if(!Array.isArray(r)||typeof r[wi]!=='string'||typeof r[ni]!=='string'||!/(?:^|\s)highway=motorway(?:\s|$)/.test(r[wi])||bad.test(r[wi]+' '+r[ni]))fail();
+  const p=[Number(r[la])/1e6,Number(r[lo])/1e6],d=Number(r[di]);if(!validPoint(p)||!Number.isFinite(d)||d<0)fail();
+  const q=project(p);if(q.d>8||q.s<progress-2||Math.abs(d-(q.s-progress))>Math.max(20,d*.04))fail();
+  progress=Math.max(progress,q.s);sum+=d;tail=p;
+ }
+ if(!tail||geoMeters(tail,pts.at(-1))>8||Math.abs(sum-track.meters)>Math.max(30,track.meters*.03))fail();
+ return {direction,bridgeWay:direction==='honshu-to-kyushu'?139531689:569000669,rows:rows.length-1,referenceMeters:total,navigable:false};
+}
+async function queryKanmonHighwayPreview(direction,netFetch=fetch,onProgress=null){
+ const line=highwayReference(direction);
+ const r=await query([line[0],line.at(-1)],2,1,netFetch,onProgress,null,{regionalHighway:direction});
+ // Deliberately return no GPX or cues: motorway-only endpoints are not
+ // suitable for actual navigation until IC and general-road joins pass.
+ return {direction,points:r.track.points,meters:r.track.meters,audit:r.kanmonHighwayAudit,baseProfile:r.baseProfile,navigable:false,referenceOnly:true};
+}
+async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false,kanmon125=false,regionalHighway=false){
  const url=new URL('./profiles/'+name+'.brf',location.href);
  const p=await netFetch(url,{cache:'no-store'});if(!p.ok)throw Error('走行プロファイルを取得できません HTTP '+p.status);
  const baseline=await p.text();if(!baseline.includes('---context:way')||!baseline.includes('---context:node'))throw Error('プロファイルが不正です');
  const digStyle=name.match(/_dig_(smart|adventure|luxury)$/)?.[1];
  let brf=digStyle&&custom?tuner.tuneDigPreferences(baseline,custom.preferences,vehicle,digStyle):custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
+ if(regionalHighway)brf=kanmonHighwayProfile(brf);
  if(kanmon125)brf=kanmon125Profile(brf);
  if(longGeneral)brf=longGeneralProfile(brf);
  let resp;
@@ -274,10 +332,10 @@ async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,
  const id=options.find(v=>typeof v==='string'&&/^(custom_|shared_)[A-Za-z0-9_-]+$/.test(v))||body.match(/(?:custom_|shared_)[A-Za-z0-9_-]+/)?.[0];
  if(!id)throw Error('BRouterのカスタムプロファイルIDを取得できません');IDS.set(cacheKey,id);return id;
 }
-async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral=false,kanmon125=false){
+async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral=false,kanmon125=false,regionalHighway=false){
  if(IDS.has(cacheKey))return IDS.get(cacheKey);
  if(!PENDING_UPLOADS.has(cacheKey)){
-  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125).finally(()=>PENDING_UPLOADS.delete(cacheKey));
+  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,regionalHighway).finally(()=>PENDING_UPLOADS.delete(cacheKey));
   PENDING_UPLOADS.set(cacheKey,task);
  }
  return PENDING_UPLOADS.get(cacheKey);
@@ -359,6 +417,11 @@ async function queryCarFallback(points,netFetch=fetch,reviewArrival=false){
 async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=null,requestOptions=null){
  const started=Date.now();const progress=(phase,message)=>{if(typeof onProgress==='function')onProgress({phase,message,elapsedMs:Date.now()-started})};
  if(!Array.isArray(points)||points.length<2||points.length>52||points.some(p=>!validPoint(p)))throw Error('経路地点が不正です');
+ const regionalHighway=requestOptions?.regionalHighway??null;
+ if(regionalHighway!==null){
+  const line=highwayReference(regionalHighway);
+  if(Number(vehicle)!==2||Number(mode)!==1||custom!=null||points.length!==2||JSON.stringify(points)!==JSON.stringify([line[0],line.at(-1)])||Object.keys(requestOptions).some(k=>k!=='regionalHighway'))throw Error('関門橋試験専用条件が不正です');
+ }
  const profile=requestOptions?.digStyle!==undefined?digProfileName(vehicle,requestOptions.digStyle):profileName(vehicle,mode);
  if(requestOptions?.digStyle!==undefined&&custom&&(!custom.preferences||Object.keys(custom).some(k=>k!=='preferences')))throw Error('ディグ追加オプション以外の調整は未対応です');
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
@@ -394,7 +457,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
   !requestOptions?.nogos?.length&&(requestOptions?.digStyle!==undefined||!isCustomized);
  const longGeneral=longDig||pushLeg||regionalTunnel||regionalRoad||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
- const cacheKey=regionalRoad?profile+':regional-road-v1:'+JSON.stringify(custom??null):longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=regionalHighway?profile+':kanmon-highway-diagnostic-v1':regionalRoad?profile+':regional-road-v1:'+JSON.stringify(custom??null):longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -410,7 +473,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
  // Exact cached results above remain available even during public backoff.
  if(netFetch===fetch&&!builtinCar)publicCoordinator.blocked();
- let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125);
+ let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway));
  // For the large-bike Kanmon search, split the server's search at the
  // observed road tunnel portals, not the interior or pedestrian entrances.
  // Original start/goal and returned road geometry remain unchanged.
@@ -445,7 +508,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   }
   if(!builtinCar&&[400,404].includes(r.status)){
    IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
-   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125);progress('route','公開BRouter：経路を再計算中…');
+   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway));progress('route','公開BRouter：経路を再計算中…');
    try{r=await calc()}catch(error){if(error?.code==='BROUTER_BACKOFF')throw error;throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}
    if(!r.ok)detail=await r.text();
   }
@@ -453,6 +516,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  }
  const raw=await r.json();
  const track=trackFromGeoJSON(raw);
+ const kanmonHighwayAudit=regionalHighway?auditKanmonHighway(raw,track,regionalHighway):null;
  const kanmonAudit=kanmon125?auditKanmon125(raw,track,points):null;
  if(pushLeg)auditPushRoad(raw,track);
  const regionalRoadAudit=regionalRoad?auditRegionalRoad(raw,track,Number(vehicle)):null;
@@ -464,12 +528,12 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={kanmonAudit,regionalRoadAudit,regionalEvidence:regionalRoad||regionalTunnel||regionalPush?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalEvidence:regionalRoad||regionalTunnel||regionalPush?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
-  gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
+  gpx:regionalHighway?null:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad};root.BNaviPublicBrouter=api;
+const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
