@@ -8,8 +8,14 @@ global.location={href:'https://penta2026.github.io/b_navi/'};
   const response=await fetch(url,{...opts,headers:{...opts.headers,Origin:'https://penta2026.github.io',Referer:'https://penta2026.github.io/b_navi/','User-Agent':'B_Navi development smoke test (Penta2026/b_navi)'}});
   console.log('HTTP',response.status,'CORS',response.headers.get('access-control-allow-origin'));
   if(!['*','https://penta2026.github.io'].includes(response.headers.get('access-control-allow-origin')))throw Error('CORS not verified');
+  if(String(url).includes('/brouter?')&&response.ok){
+   const raw=await response.clone().json();const feat=raw.features?.find(x=>x.geometry?.type==='LineString');const p=feat?.properties||{};
+   console.log('GeoJSON properties',Object.keys(p),'distance fields',Object.entries(p).filter(([k])=>/length|distance/i.test(k)),'hint sample',JSON.stringify(p.voicehints?.slice(0,3)),'points',feat?.geometry?.coordinates?.length);
+   console.log('messages sample',JSON.stringify(p.messages?.slice(0,4)).slice(0,2500));
+  }
   return response;
  },p=>console.log(p.phase,p.message),null,{allowLongGeneral:true,reviewArrival:true});
+ console.log('Parsed track',result.track.meters,result.track.points.length,result.track.cues.length,'hints',result.track.hintCount);
  if(!result.track.meters||result.track.meters<200000||result.track.meters>700000||!result.track.cues.length)throw Error('Route length or cues invalid');
  console.log('LIVE PASS',Math.round(result.track.meters/1000),'km',result.track.points.length,'points',result.track.cues.length,'cues',result.elapsedMs,'ms');
 })().catch(e=>{console.error(e.message);process.exitCode=1});
