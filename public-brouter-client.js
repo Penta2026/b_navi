@@ -36,8 +36,15 @@ function rememberRoute(key,result){
  ROUTE_RESULTS.delete(key);ROUTE_RESULTS.set(key,result);
  if(ROUTE_RESULTS.size>MAX_ROUTE_RESULTS)ROUTE_RESULTS.delete(ROUTE_RESULTS.keys().next().value);
 }
+function isWatchdogAbort(body){
+ return /thread[\s-]+priority[\s-]+watchdog/i.test(String(body||''));
+}
 function errorFromResponse(response,body,stage){
  const status=Number(response.status)||0,detail=String(body||'').trim();
+ if(isWatchdogAbort(detail)){
+  const error=Error('公開BRouter側が経路計算を中断しました（HTTP '+status+'・watchdog）。指定地点の接続不良とは限りません。連続検索は避け、時間を空けて同じ条件で再検索してください。');
+  error.code='BROUTER_WATCHDOG';return error;
+ }
  if(status===403&&/please[, ]*retry later|try again later|rate|limit/i.test(detail))
   return Error('公開BRouterが要求を一時的に受け付けませんでした（HTTP 403）。しまなみの計算を停止しました。しばらく間隔を空けて再検索してね。外部サービスの制限状況は確認できません。');
  if(status===403)return Error('公開BRouterが要求を拒否しました（HTTP 403）。'+stage+'を完了できません。接続制限などの可能性があります。');
@@ -128,8 +135,19 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  let r;
  try{r=await calc()}
  catch(error){throw Error('公開BRouterの道路経路計算で通信エラー（'+(error?.name==='TimeoutError'?'90秒で時間切れ':String(error?.message||error))+')。経由地を生成した後の通信段階で失敗しました。')}
- if(!r.ok&&[400,404].includes(r.status)){IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');try{r=await calc()}catch(error){throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}}
- if(!r.ok)throw errorFromResponse(r,await r.text(),'経路計算');
+ if(!r.ok){
+  let detail=await r.text();
+  // Watchdog rejection is server-side scheduling, not a stale profile.
+  // Respect shared-server capacity: no immediate retry or profile upload.
+  if(isWatchdogAbort(detail))throw errorFromResponse(r,detail,'経路計算');
+  if([400,404].includes(r.status)){
+   IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
+   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');
+   try{r=await calc()}catch(error){throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}
+   if(!r.ok)detail=await r.text();
+  }
+  if(!r.ok)throw errorFromResponse(r,detail,'経路計算');
+ }
  const track=trackFromGeoJSON(await r.json());
  const farMeters=(p,q)=>{const rad=Math.PI/180,dlat=(p[0]-q[0])*rad,dlon=(p[1]-q[1])*rad,a=Math.sin(dlat/2)**2+Math.cos(p[0]*rad)*Math.cos(q[0]*rad)*Math.sin(dlon/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,a)))};
  const startOffset=Math.round(farMeters(track.points[0],points[0]));

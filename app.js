@@ -917,7 +917,7 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
  }catch(e){
   if(version===routePlanVersion){
    const reason=String(e?.message||e);
-   const help=/no track found|HTTP 400/i.test(reason)
+   const help=e?.code!=='BROUTER_WATCHDOG'&&/no track found|HTTP 400/i.test(reason)
     ?' 指定地点と道路の接続、または通れる道路条件を確認できませんでした。目的地を道路上で選び直すか、追加オプションを変えて再検索してね。':'';
    setMessage('計算できなかったよ：'+reason+help,true);
   }
@@ -1838,7 +1838,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.9';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.10';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1982,7 +1982,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261216-biwako-single-v1');
+   url.searchParams.set('bnavi_build','20261216-brouter-watchdog-v1');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
