@@ -143,8 +143,9 @@ const KANMON_GATES=[[33.975192,130.947495],[33.9705,130.950425],
  [33.967231,130.952826],[33.959324,130.965791],[33.951447,130.969047]];
 function auditKanmon125(data,track,points){
  const fail=()=>{throw Error('関門トンネル車道と有料・通行禁止道路の照合に失敗したため、候補経路を採用しません');};
- if(!kanmon125Potential(points)||!track||!Array.isArray(track.points)||!track.meters)fail();
- const pts=track.points,forward=points[0][0]>=34.05;
+ const portalPair=points.length===2&&((geoMeters(points[0],KANMON_GATES[0])<10&&geoMeters(points[1],KANMON_GATES.at(-1))<10)||(geoMeters(points[1],KANMON_GATES[0])<10&&geoMeters(points[0],KANMON_GATES.at(-1))<10));
+ if((!kanmon125Potential(points)&&!portalPair)||!track||!Array.isArray(track.points)||!track.meters)fail();
+ const pts=track.points,forward=portalPair?geoMeters(points[0],KANMON_GATES[0])<10:points[0][0]>=34.05;
  const gates=forward?KANMON_GATES:[...KANMON_GATES].reverse();
  let cursor=0;
  for(const gate of gates){
@@ -340,7 +341,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
  // Default 126cc+ fasttravel uses the server's built-in car-fast profile.
  // Explicit additional preferences retain the existing custom model.
- const builtinCar=Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
+ const builtinCar=!requestOptions?.regionalTunnel&&Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
  // The standard UI always passes normalized preferences in ordinary modes.
  // isDefault intentionally treats that object as a customization because
  // standard preferences also compile the default signal cost. Keep that
@@ -354,7 +355,9 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const ordinaryGeneral=requestOptions?.allowLongGeneral===true&&[1,2].includes(Number(vehicle))&&Number(mode)===1&&
   requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
- const kanmon125=ordinaryGeneral&&kanmon125Potential(points);
+ const regionalTunnel=requestOptions?.regionalTunnel===true;
+ if(regionalTunnel&&(![1,2].includes(Number(vehicle))||points.length!==2||requestOptions?.allowCarFallback))throw Error('関門車道接続条件が不正です');
+ const kanmon125=regionalTunnel||ordinaryGeneral&&kanmon125Potential(points);
  const regionalPush=requestOptions?.regionalPushLeg===true;
  if(regionalPush&&(Number(vehicle)!==0||points.length!==2||requestOptions?.allowCarFallback))throw Error('人道接続条件が不正です');
  const pushLeg=regionalPush|| (requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&Number(mode)===1&&
@@ -364,8 +367,8 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   points.length>=3&&geoMeters(points[0],points.at(-1))<=.01&&
   points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
   !requestOptions?.nogos?.length&&(requestOptions?.digStyle!==undefined||!isCustomized);
- const longGeneral=longDig||pushLeg||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
- const cacheKey=longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?':kanmon125-v1':':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const longGeneral=longDig||pushLeg||regionalTunnel||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
+ const cacheKey=longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -385,7 +388,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  // For the large-bike Kanmon search, split the server's search at the
  // observed road tunnel portals, not the interior or pedestrian entrances.
  // Original start/goal and returned road geometry remain unchanged.
- const routePoints=kanmon125&&Number(vehicle)===2?
+ const routePoints=kanmon125&&!regionalTunnel&&Number(vehicle)===2?
   [points[0],...(points[0][0]>=34.05?[KANMON_GATES[0],KANMON_GATES.at(-1)]:[KANMON_GATES.at(-1),KANMON_GATES[0]]),points[1]]:points;
  const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',routePoints.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx',String(alternative));url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
  return publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});};
