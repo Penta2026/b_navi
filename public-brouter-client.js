@@ -195,10 +195,20 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  // Default 126cc+ fasttravel uses the server's built-in car-fast profile.
  // Explicit additional preferences retain the existing custom model.
  const builtinCar=Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
+ // The standard UI always passes normalized preferences in ordinary modes.
+ // isDefault intentionally treats that object as a customization because
+ // standard preferences also compile the default signal cost. Keep that
+ // compiled BRF, but recognize the absence of *additional* preferences.
+ const normalized=custom&&tuner?tuner.normalize(custom,vehicle):null;
+ const prefs=normalized?.preferences;
+ const standardGeneralPrefs=Boolean(prefs&&prefs.view==='normal'&&prefs.ride==='normal'&&
+  prefs.cruiseWidth==='standard'&&!prefs.backroad&&!prefs.coast&&!prefs.signalUltra&&
+  !normalized.style&&!normalized.explore&&!normalized.width&&!normalized.scenic&&
+  !normalized.allowMotorway&&!normalized.allowToll&&!normalized.biwakoBridgeToll);
  const longGeneral=requestOptions?.allowLongGeneral===true&&Number(vehicle)===2&&Number(mode)===1&&
-  requestOptions?.digStyle===undefined&&!isCustomized&&points.length===2&&geoMeters(points[0],points[1])>=180000&&
+  requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&geoMeters(points[0],points[1])>=180000&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
- const cacheKey=longGeneral?profile+':long-search-v1':builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=longGeneral?profile+':long-search-v2'+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -222,6 +232,11 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   // Watchdog rejection is server-side scheduling, not a stale profile.
   // Respect shared-server capacity: no immediate retry or profile upload.
   if(isWatchdogAbort(detail)){
+   if(longGeneral){
+    const error=errorFromResponse(r,detail,'経路計算');
+    error.message+=' 長距離軽量版は適用済みですが公開サーバーが中断しました。';
+    throw error;
+   }
    if(builtinCar&&requestOptions?.allowCarFallback===true&&alternative===0&&!nogos.length&&points.length<=25){
     progress('route','BRouter計算中断：OSRM標準自動車ルートを一度だけ検索中…');
     let fallback;

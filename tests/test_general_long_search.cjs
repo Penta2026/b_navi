@@ -34,3 +34,32 @@ test('reads real BRouter GeoJSON track-length string and keeps voice hints',()=>
  const data={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])},properties:{'track-length':'411392',voicehints:[[1,100,0,0,0]]}}]};
  const r=c.trackFromGeoJSON(data);assert.equal(r.meters,411392);assert.equal(r.cues.length,1);
 });
+
+const tuning=require('../route-tuning.js'),{uiGeneralSettings}=require('../tools/general_ui_settings.cjs');
+test('actual UI standard general settings select lightweight profile with identical compiled way/node costs',async()=>{
+ global.location={href:'https://penta2026.github.io/b_navi/'};
+ const custom=uiGeneralSettings();
+ assert.ok(custom.preferences);assert.equal(tuning.isDefault(custom,2),false);
+ const compiled=tuning.tuneProfile(base,custom,2,1);
+ const calls=[];const mock=async(u,o)=>{const s=String(u);calls.push([s,o]);
+ if(s.endsWith('.brf'))return new Response(base);
+ if(s.endsWith('/profile'))return new Response('{"id":"custom_general_ui_default"}');
+ return Response.json({type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])},properties:{voicehints:[[1,100,0,0,0]],'track-length':'411392'}}]});
+ };
+ const result=await c.query(pts,'2',1,mock,null,custom,{allowLongGeneral:true,reviewArrival:true,allowCarFallback:true});
+ const body=calls[1][1].body;assert.equal(body,c.longGeneralProfile(compiled));
+ assert.equal(body.slice(body.indexOf('---context:way')),compiled.slice(compiled.indexOf('---context:way')));
+ assert.match(result.profile,/近似探索/);assert.equal(result.track.meters,411392);
+});
+test('actual UI explicit preferences are not silently lightened or replaced',async()=>{
+ global.location={href:'https://penta2026.github.io/b_navi/'};
+ const custom=uiGeneralSettings({signalUltra:true});
+ let uploaded='';
+ await assert.rejects(c.query(pts,2,1,async(u,o)=>{const s=String(u);
+ if(s.endsWith('.brf'))return new Response(base);
+ if(s.endsWith('/profile')){uploaded=o.body;return new Response('{"id":"custom_general_ui_extra"}')}
+ return new Response('thread-priority-watchdog',{status:400});
+ },null,custom,{allowLongGeneral:true,reviewArrival:true}),/watchdog/);
+ assert.equal(uploaded,tuning.tuneProfile(base,custom,2,1));
+ assert.doesNotMatch(uploaded,/assign pass1coefficient = 2.5/);
+});
