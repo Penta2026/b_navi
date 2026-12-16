@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "revision": "20261217-stage2-v1",
+  "revision": "20261217-stage3-kanmon-ic-reference-v1",
   "reviewDate": "2026-12-17",
   "note": "Facilities and previous reference points only. Not verified vehicle gates; no automatic routing. No live availability.",
   "gateways": [
@@ -114,20 +114,20 @@
       "name": "下関IC",
       "region": "honshu",
       "kind": "ic",
-      "status": "identification-pending",
+      "status": "facility-confirmed",
       "point": null,
-      "source": "https://www.w-nexco.co.jp/",
-      "detail": "関門橋候補。公式個別IC・方向・一般道接続点の照合待ち"
+      "source": "https://corp.w-nexco.co.jp/newly/kanmontn-refresh/tollage.html",
+      "detail": "公式迂回路のICを確認済み。方向別一般道接続点とランプは未照合。座標は未登録。"
     },
     {
       "id": "kanmon-moji",
       "name": "門司IC",
       "region": "kyushu",
       "kind": "ic",
-      "status": "identification-pending",
+      "status": "facility-confirmed",
       "point": null,
-      "source": "https://www.w-nexco.co.jp/",
-      "detail": "関門橋候補。公式個別IC・方向・一般道接続点の照合待ち"
+      "source": "https://corp.w-nexco.co.jp/newly/kanmontn-refresh/tollage.html",
+      "detail": "公式迂回路のICを確認済み。方向別一般道接続点とランプは未照合。座標は未登録。"
     },
     {
       "id": "shimanami-north",
