@@ -111,6 +111,72 @@ function validateNogos(options){
   return {point:n.point,radius:n.radius};
  });
 }
+// Separate car-only fallback. No motorbike/custom route, avoidance or
+// special bridge itinerary is silently replaced by this provider.
+const CAR_SERVER='https://routing.openstreetmap.de/routed-car/route/v1/driving/';
+const osrmPace=createPacer(2500);
+function geoMeters(p,q){
+ const r=Math.PI/180,a=Math.sin((p[0]-q[0])*r/2)**2+Math.cos(p[0]*r)*Math.cos(q[0]*r)*Math.sin((p[1]-q[1])*r/2)**2;
+ return 12742000*Math.asin(Math.sqrt(Math.min(1,a)));
+}
+function osrmTrack(data,points,reviewArrival=false){
+ const route=data?.routes?.[0],wps=data?.waypoints;
+ if(data?.code!=='Ok'||!route||!Array.isArray(wps)||wps.length!==points.length||
+    !Array.isArray(route.legs)||route.legs.length!==points.length-1||
+    route.geometry?.type!=='LineString'||!Array.isArray(route.geometry.coordinates))
+  throw Error('OSRMから有効な道路経路が返りません');
+ const convert=p=>{
+  if(!Array.isArray(p)||p.length<2||!validPoint([p[1],p[0]]))throw Error('OSRM座標が不正です');
+  return [p[1],p[0]];
+ };
+ const pts=route.geometry.coordinates.map(convert);
+ if(pts.length<2||pts.length>100000||!Number.isFinite(route.distance)||route.distance<=0)throw Error('OSRM経路サイズが不正です');
+ // Check every requested stop in order, including its returned snapped point.
+ let wi=0;
+ for(let i=0;i<wps.length;i++){
+  const snap=convert(wps[i].location);
+  if(geoMeters(snap,points[i])>(i===wps.length-1&&reviewArrival?1500:300))
+   throw Error('OSRMの道路側地点が指定地点から離れています');
+  if(i===0||i===wps.length-1){
+   if(geoMeters(snap,i===0?pts[0]:pts.at(-1))>5)throw Error('OSRMの経路端点が一致しません');
+  }else{
+   while(wi<pts.length&&geoMeters(pts[wi],snap)>5)wi++;
+   if(wi===pts.length)throw Error('OSRMの中継地点順序を確認できません');
+  }
+ }
+ const cues=[];let cursor=0;
+ const mods={'left':'left','right':'right','slight left':'slight left','slight right':'slight right','sharp left':'sharp left','sharp right':'sharp right','uturn':'u-turn'};
+ for(const leg of route.legs){
+  if(!Array.isArray(leg.steps)||!leg.steps.length)throw Error('OSRMの案内区間がありません');
+  for(const step of leg.steps){
+   const m=step.maneuver;
+   if(!m||typeof m.type!=='string')throw Error('OSRMの案内形式が不正です');
+   const point=convert(m.location);
+   while(cursor<pts.length&&geoMeters(pts[cursor],point)>3)cursor++;
+   if(cursor===pts.length)throw Error('OSRM案内位置と道路経路が一致しません');
+   let desc=null;
+   if(['turn','end of road','fork','merge','on ramp','off ramp','continue','new name'].includes(m.type)){
+    desc=mods[m.modifier]||null;
+    if(m.type==='fork'&&['slight left','slight right'].includes(m.modifier))desc=m.modifier==='slight left'?'keep left':'keep right';
+   }else if(m.type==='roundabout'||m.type==='rotary')desc='roundabout';
+   else if(m.type==='arrive'&&cursor===pts.length-1)desc='destination';
+   if(desc)cues.push({offset:cursor,desc,point:pts[cursor],roundaboutExit:desc==='roundabout'&&Number.isInteger(m.exit)?m.exit:0});
+  }
+ }
+ const goalOffset=Math.round(geoMeters(pts.at(-1),points.at(-1)));
+ return {track:{points:pts,cues,hintCount:cues.length,meters:route.distance},arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:pts.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null};
+}
+async function queryCarFallback(points,netFetch=fetch,reviewArrival=false){
+ if(points.length<2||points.length>25||points.some(p=>!validPoint(p)))throw Error('OSRM代替計算の地点数・座標が不正です');
+ const url=new URL(CAR_SERVER+points.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';'));
+ url.searchParams.set('overview','full');url.searchParams.set('geometries','geojson');url.searchParams.set('steps','true');url.searchParams.set('alternatives','false');url.searchParams.set('continue_straight','true');
+ const request=()=>netFetch(url,{signal:AbortSignal.timeout(30000),credentials:'omit',cache:'no-store',referrerPolicy:'strict-origin-when-cross-origin'});
+ const response=await (netFetch===fetch?osrmPace(request):request());
+ if(!response.ok)throw Error('OSRM代替計算 HTTP '+response.status);
+ const raw=await response.text();
+ if(raw.length>16000000)throw Error('OSRM応答が大きすぎます');
+ return osrmTrack(JSON.parse(raw),points,reviewArrival);
+}
 async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=null,requestOptions=null){
  const started=Date.now();const progress=(phase,message)=>{if(typeof onProgress==='function')onProgress({phase,message,elapsedMs:Date.now()-started})};
  if(!Array.isArray(points)||points.length<2||points.length>52||points.some(p=>!validPoint(p)))throw Error('経路地点が不正です');
@@ -125,7 +191,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
- const resultKey=routeResultKey(cacheKey,points,nogos)+(reviewArrival?'|reviewArrival':'')+(alternative?'|alt:'+alternative:'');
+ const resultKey=routeResultKey(cacheKey,points,nogos)+(reviewArrival?'|reviewArrival':'')+(alternative?'|alt:'+alternative:'')+(requestOptions?.allowCarFallback===true?'|carFallback':'');
  if(netFetch===fetch&&ROUTE_RESULTS.has(resultKey)){
   const cached=ROUTE_RESULTS.get(resultKey);progress('done','保存済みの島内道路計算結果を再利用しました');
   return {...cached,elapsedMs:Date.now()-started,cached:true};
@@ -143,7 +209,18 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   let detail=await r.text();
   // Watchdog rejection is server-side scheduling, not a stale profile.
   // Respect shared-server capacity: no immediate retry or profile upload.
-  if(isWatchdogAbort(detail))throw errorFromResponse(r,detail,'経路計算');
+  if(isWatchdogAbort(detail)){
+   if(builtinCar&&requestOptions?.allowCarFallback===true&&alternative===0&&!nogos.length&&points.length<=25){
+    progress('route','BRouter計算中断：OSRM標準自動車ルートを一度だけ検索中…');
+    let fallback;
+    try{fallback=await queryCarFallback(points,netFetch,reviewArrival)}
+    catch(error){throw Error('BRouter計算中断・OSRM代替も失敗：'+String(error?.message||error));}
+    const result={...fallback,profile:'OSRM（標準自動車・代替）',gpx:gpxFromTrack(fallback.track,'OSRM / © OpenStreetMap contributors'),elapsedMs:Date.now()-started};
+    if(netFetch===fetch)rememberRoute(resultKey,result);
+    progress('done','OSRM標準自動車経路を受信しました');return result;
+   }
+   throw errorFromResponse(r,detail,'経路計算');
+  }
   if(!builtinCar&&[400,404].includes(r.status)){
    IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
    id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');
@@ -167,6 +244,6 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query};root.BNaviPublicBrouter=api;
+const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

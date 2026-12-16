@@ -712,7 +712,7 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
  const progress=info=>{if(version===routePlanVersion)setMessage(info.message);};
  let result=precomputed||await (biwakoBridgeSelected
   ?queryBiwakoRoad(points,$('vehicle').value,state.activeRoutingMode,progress,state.activeRouteTuning,{reviewArrival:true},version)
-  :BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,progress,state.activeRouteTuning,{reviewArrival:true}));
+  :BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,progress,state.activeRouteTuning,{reviewArrival:true,allowCarFallback:true}));
  let routedPoints=points;
  let coastRemoved=0;
  // Coast route is an explicit touring choice. Compare small automatic-via
@@ -768,7 +768,7 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:coastPlan?.prechecked?'沿岸コリドー評価済み道路ルート（景観未保証）':coastPlan?.fallback?'海岸線未照合・通常道路ルート（代替）':biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(result.profile.startsWith('car-fast')?'標準自動車経路のため二輪車固有の通行規制は現地標識で確認してね。':'')+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+((result.profile.startsWith('car-fast')||result.profile.startsWith('OSRM'))?'標準自動車経路のため二輪車固有の通行規制は現地標識で確認してね。':'')+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
  if(version===routePlanVersion)rememberComparedRoute(version);
 }
@@ -1838,7 +1838,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.11';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.12';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1982,7 +1982,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261216-fasttravel-car-v1');
+   url.searchParams.set('bnavi_build','20261216-fasttravel-osrm-v1');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
