@@ -787,14 +787,14 @@ updateApiSettings();
 async function postApi(path,points){const form=new URLSearchParams({vehicle:$('vehicle').value,mode:String(state.activeRoutingMode??routingMode()),points:points.map(fmt).join('|')});const response=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});const text=await response.text();if(!response.ok)throw new Error(text.slice(0,300));return {response,text};}
 async function calculateKanmonPush(points,version){
  const r=await BNaviPublicBrouter.queryKanmonPush(points,fetch,
-  p=>{if(version===routePlanVersion)setMessage(p.message);},state.activeRouteTuning,()=>version===routePlanVersion);
+  p=>{if(version===routePlanVersion)setMessage(p.message);},state.activeRouteTuning,()=>version===routePlanVersion,state.activeRoutingMode);
  if(version!==routePlanVersion)return;
  const roads=r.legs.map((leg,i)=>({type:'road',points:leg.track.points,color:'#06799b',width:5,
   label:i===0?'関門人道入口付近までの一般道':'関門人道出口付近からの一般道',gpx:leg.gpx}));
  const walk={type:'walk',points:r.walk,color:'#e64a64',width:4,dash:'8 7',
   label:'関門人道・約780m（エンジン停止・押し歩き／概略参考線）',referenceOnly:true};
  routeView('kanmon50',[roads[0],walk,roads[1]],null,
-  '関門人道で横断するよ。入口付近でエンジンを停止し、エレベーターと人道を押し歩き。通行時間は通常6〜22時、原付20円。現地標識・運用を確認してね。人道は走行GPXに含めません。');
+  '関門人道で横断するよ。入口付近でエンジンを停止し、エレベーターと人道を押し歩き。通行時間は通常6〜22時、原付20円。現地標識・運用を確認してね。人道は走行GPXに含めません。'+(state.activeRouteTuning?.preferences?.coast?' 海沿いはBRF水辺推定のみ適用（海岸道路への自動経由は未対応）。':''));
  state.islandLegs=roads.map((s,i)=>({name:i===0?'関門人道入口まで':'関門人道出口から',points:s.points,turnCues:gpxTurnCues(s.gpx),bridgeAfter:i===0,sectionIndex:i*2}));
  state.islandIndex=0;loadIslandGuidance(0);syncNavigationButtons();queueOfflineSave();
 }
@@ -844,7 +844,7 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
  if(!usePublicBrouter()&&customEnabled&&!BNaviRouteTuning.isDefault(state.activeRouteTuning,state.activeRoutingVehicle))throw Error('保存済みの詳細ルート調整は、現在の経路サーバーに対応していません。');setMessage('BRouter計算中。道路データを照合しています…');
  if(usePublicBrouter()){
    if(Number($('vehicle').value)<=1&&(typeof BNaviShimanamiWebRouter==='undefined'||typeof BNaviShimanamiWebRouter.journeyRegion!=='function'))throw Error('しまなみ判定モジュールが読み込まれていません。アプリを再読み込みしてね。');
-   if(state.activeRoutingVehicle===0&&state.activeRoutingMode===1&&!nonDefaultOptions&&!customEnabled&&BNaviPublicBrouter.kanmon125Potential(points)){
+   if(state.activeRoutingVehicle===0&&[0,1,2].includes(state.activeRoutingMode)&&BNaviPublicBrouter.kanmon125Potential(points)){
     await calculateKanmonPush(points,version);
    }
    else if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value)){
@@ -1856,7 +1856,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.19';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.20';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2000,7 +2000,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261216-route-coordinator-v1');
+   url.searchParams.set('bnavi_build','20261216-kanmon50-modes-v1');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){

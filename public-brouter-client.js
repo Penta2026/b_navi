@@ -207,13 +207,19 @@ function auditPushRoad(raw,track){
  // No actual road leg may pass the vehicle tunnel midpoint.
  if(track.points.some(p=>geoMeters(p,KANMON_GATES[2])<=100))fail();
 }
-async function queryKanmonPush(points,netFetch=fetch,onProgress=null,custom=null,isCurrent=()=>true){
+async function queryKanmonPush(points,netFetch=fetch,onProgress=null,custom=null,isCurrent=()=>true,mode=1){
  if(!kanmon125Potential(points))throw Error('関門人道の本州・九州接続条件を確認できません');
+ if(![0,1,2].includes(Number(mode))||custom?.biwakoBridgeToll||custom?.allowMotorway||custom?.allowToll)throw Error('関門人道の走行条件が不正です');
  const forward=points[0][0]>=34.05,portals=forward?KANMON_PUSH_PORTALS:[...KANMON_PUSH_PORTALS].reverse();
  const pairs=[[points[0],portals[0]],[portals[1],points[1]]],legs=[];
  for(let i=0;i<2;i++){
   if(!isCurrent())throw Error('経路計算を中止しました');
-  const r=await query(pairs[i],0,1,netFetch,onProgress,custom,{kanmonPushLeg:true});
+  let r;
+  try{
+   r=await query(pairs[i],0,Number(mode),netFetch,info=>{if(typeof onProgress==='function')onProgress({...info,message:'関門人道・道路区間 '+(i+1)+'/2：'+info.message});},custom,{kanmonPushLeg:true});
+  }catch(error){
+   const e=Error('関門人道・道路区間 '+(i+1)+'/2：'+String(error?.message||error));e.code=error?.code;throw e;
+  }
   if(!isCurrent())throw Error('経路計算を中止しました');
   const end=i===0?r.track.points.at(-1):r.track.points[0];
   if(geoMeters(end,portals[i])>120)throw Error('人道入口と走行道路が離れています。安全な接続を確認できません');
@@ -355,9 +361,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
  const kanmon125=ordinaryGeneral&&kanmon125Potential(points);
- const pushLeg=requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&Number(mode)===1&&
-  requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
+ const pushLeg=requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&[0,1,2].includes(Number(mode))&&
+  requestOptions?.digStyle===undefined&&!custom?.biwakoBridgeToll&&!custom?.allowMotorway&&!custom?.allowToll&&points.length===2&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
+ if(requestOptions?.kanmonPushLeg===true&&!pushLeg)throw Error('関門人道の道路区間条件が不正です');
  const longDig=requestOptions?.allowLongDig===true&&[0,1,2].includes(Number(vehicle))&&Number(mode)===1&&
   points.length>=3&&geoMeters(points[0],points.at(-1))<=.01&&
   points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
