@@ -58,18 +58,82 @@
   }
   return false;
  }
- function verify(track){
+ // Interior deck gates, not routing waypoints. A broad lateral corridor
+ // covers both parallel carriageways; actual BRouter geometry is retained.
+ const WEST_GATE=135.930,EAST_GATE=135.941;
+ const within=p=>Math.abs(p[0]-CENTER[0])<=0.008;
+ function crossingAudit(track){
+  const crossings=[];let excursion=null,invalid=false,previous=null;
+  const scale=111195*Math.cos(CENTER[0]*R);
+  function visit(p,index){
+   if(!within(p)){if(excursion?.depth>150)invalid=true;excursion=null;previous=null;return;}
+   const side=p[1]<=WEST_GATE?'west':p[1]>=EAST_GATE?'east':null;
+   if(side){
+    if(excursion){
+     if(side!==excursion.side)crossings.push({from:excursion.side,to:side,entryIndex:excursion.entryIndex,exitIndex:index});
+     else if(excursion.depth>150)invalid=true;
+     excursion=null;
+    }
+    previous={side,index};return;
+   }
+   if(!excursion&&previous)excursion={side:previous.side,entryIndex:previous.index,depth:0};
+   if(!excursion)return;
+   const progress=(excursion.side==='west'?p[1]-WEST_GATE:EAST_GATE-p[1])*scale;
+   if(excursion.depth-progress>100)invalid=true;
+   excursion.depth=Math.max(excursion.depth,progress);
+  }
+  visit(track[0],0);
+  for(let i=1;i<track.length;i++){
+   const a=track[i-1],b=track[i];
+   // Skip nonlocal segments; do not connect distinct visits through the lake.
+   if(Math.max(a[0],b[0])<CENTER[0]-.008||Math.min(a[0],b[0])>CENTER[0]+.008||
+      Math.max(a[1],b[1])<WEST_GATE-.005||Math.min(a[1],b[1])>EAST_GATE+.005){
+    if(excursion?.depth>150)invalid=true;excursion=null;previous=null;continue;
+   }
+   const n=Math.max(1,Math.ceil(meters(a,b)/25));
+   if(n>10000){invalid=true;continue;}
+   for(let j=1;j<=n;j++){const t=j/n;visit([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],i);}
+  }
+  if(excursion?.depth>150)invalid=true;
+  return {crossings,invalid};
+ }
+ function expectedDirection(points){
+  if(!Array.isArray(points))return null;
+  const pairs=[];
+  for(let i=1;i<points.length;i++)if(potential([points[i-1],points[i]]))pairs.push(points[i-1][1]<points[i][1]?'west':'east');
+  if(pairs.length>1)throw Error('複数回の琵琶湖大橋横断を含む旅程は単一横断モードの対象外です。経由地点を確認してね');
+  return pairs[0]||null;
+ }
+ function verify(track,points=null){
   if(!Array.isArray(track)||track.length<2||track.length>100000||!track.every(valid))
    throw Error('琵琶湖大橋の道路経路を確認できません');
-  // Endpoint snap alone is not proof of a bridge crossing. It must touch the
-  // centre AND reach both shores within the known short approach corridor.
   const d=proximity(CENTER,track);
   const actualBridgeNode=track.some(p=>meters(p,CENTER)<120);
   const west=track.some(p=>p[1]<135.925&&p[0]>35.090&&p[0]<35.155);
   const east=track.some(p=>p[1]>135.946&&p[0]>35.090&&p[0]<35.155);
   if(track.length<4||!actualBridgeNode||d>150||!west||!east)
    throw Error('公開BRouterの経路が琵琶湖大橋を横断したと確認できません。元の道路に直線を足すことはしません');
-  return {distanceMeters:Math.round(d)};
+  const audit=crossingAudit(track),expected=expectedDirection(points);
+  if(audit.invalid||audit.crossings.length!==1||(expected&&audit.crossings[0].from!==expected))
+   throw Error('琵琶湖大橋の往復・逆方向または不連続な横断を検出しました。案内には採用しません');
+  return {distanceMeters:Math.round(d),crossing:audit.crossings[0]};
+ }
+ async function querySingleCrossing(points,request,isCurrent=()=>true){
+  expectedDirection(points);
+  const forced=plan(points);
+  // First use the actual road network without a central snap constraint.
+  // A second ordinary alternative precedes the legacy centre-point fallback.
+  const attempts=[{points,alternative:0},{points,alternative:1}];
+  if(forced.inserted)attempts.push({points:forced.points,alternative:0});
+  let last=null;
+  for(const attempt of attempts){
+   if(!isCurrent())throw Error('経路計算を中止しました');
+   // Transport/rate-limit errors must not trigger more requests.
+   const result=await request(attempt.points,attempt.alternative);
+   if(!isCurrent())throw Error('経路計算を中止しました');
+   try{verify(result.track.points,points);return result}catch(e){last=e;}
+  }
+  throw Error('琵琶湖大橋を一度だけ横断する道路経路を確認できませんでした。'+(last?.message||''));
  }
  function isAhead(position,track){
   if(!valid(position)||!Array.isArray(track)||track.length<2)return true;
@@ -81,7 +145,11 @@
    if(bd<bridgeDist){bridgeDist=bd;bridgeIdx=i;}
   }
   // If GPS is not trustworthy against this polyline, keep the bridge waypoint.
-  return closest>250||index<=bridgeIdx+1;
+  const audit=crossingAudit(track);
+  if(audit.invalid||audit.crossings.length!==1)return false;
+  // Never force a waypoint behind a rider who is already on the bridge.
+  if(within(position)&&position[1]>WEST_GATE&&position[1]<EAST_GATE)return false;
+  return closest<=250&&index<=audit.crossings[0].entryIndex&&index<bridgeIdx;
  }
- return Object.freeze({CENTER,meters,proximity,potential,plan,verify,isAhead});
+ return Object.freeze({CENTER,meters,proximity,potential,plan,verify,crossingAudit,querySingleCrossing,isAhead});
 });
