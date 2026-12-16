@@ -15,3 +15,8 @@
 ## 試験
 - tests/test_regional_stage_runner.cjs: 資料、19BRF、選択/確認、watchdog再開、キャッシュ分離/期限、無効結果・中断の非保存をモックで検証。
 - CI .github/workflows/regional-route-plan-phase2.yml: 工程1/2単体、現行アプリ不変、既存回帰差分比較。結果はActionsのrunから確認し、合格後に追記。
+
+## 検証確定記録
+- 実装コミット 64b788c4a85d38b7a3b2eec451f4c39428f94e41。CI run 49930305050 / job 153891821902: success。工程1+2 13/13件合格。現行アプリとBRFの差分なし。既存回帰不合格は基準38件・候補38件、新規なし。
+- https://github.com/Penta2026/b_navi/actions/runs/49930305050
+- 実道路計算・UI・精密島判定・港/IC道路入口の座標・運航照合は未完。今回の再開動作はモックであり、本番のwatchdog復旧を保証しない。工程3はこの工程2ブランチの引継ぎ記録付き先端から継続。
