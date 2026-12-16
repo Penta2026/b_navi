@@ -1,0 +1,30 @@
+name: 125cc Kanmon and long general checks
+on:
+  push:
+    branches: [fix/kanmon-125-long]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check public-brouter-client.js && node --check sw.js
+      - run: node --test tests/test_general_long_search.cjs tests/test_kanmon_125_long.cjs
+      - name: Compare existing failures with unchanged main
+        run: |
+          git fetch --depth=1 origin d1f4c94d711a2424ff28503b608c0f1f2d8c9f25
+          git worktree add --detach "$RUNNER_TEMP/baseline" d1f4c94d711a2424ff28503b608c0f1f2d8c9f25
+          set +e
+          (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
+          base=$?
+          node --test tests/test_*.cjs tests/*.test.cjs > "$RUNNER_TEMP/candidate.tap" 2>&1
+          candidate=$?
+          set -e
+          python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"
+      - name: One live BRouter Hiroshima to Fukuoka 125cc general request
+        run: node tools/probe_kanmon_125_live.cjs
