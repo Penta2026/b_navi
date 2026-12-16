@@ -45,7 +45,7 @@ test('403 response aborts after one route request; no repeated profile upload or
   throw Error('Unexpected '+u);
  };
  await assert.rejects(client.query([[34.389,133.2],[34.375,133.195]],2,3,fake),/HTTP 403/);
- assert.equal(uploads,1);assert.equal(requests,1);
+ assert.equal(uploads,0,'built-in car-fast needs no profile upload');assert.equal(requests,1);
 });
 test('Shimanami composes public road legs one at a time and aborts on first HTTP 403',async()=>{
  const from=[34.389,133.2],to=[34.064,132.995];

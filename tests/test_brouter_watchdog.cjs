@@ -11,9 +11,9 @@ test('watchdog errors are not profile expiry: no immediate retry, fasttravel mod
   return new Response('operation killed by thread-priority-watchdog after 1 seconds',{status:400});
  };
  await assert.rejects(client.query(points,2,3,mock),e=>e.code==='BROUTER_WATCHDOG'&&/中断/.test(e.message));
- assert.equal(calls.length,3);
- assert.match(calls[0],/bn_big_fasttravel_priority\.brf$/);
- assert.equal(new URL(calls[2]).searchParams.get('lonlats'),'132.45,34.4|135.8,34.68');
+ assert.equal(calls.length,1);
+ assert.equal(new URL(calls[0]).searchParams.get('profile'),'car-fast');
+ assert.equal(new URL(calls[0]).searchParams.get('lonlats'),'132.45,34.4|135.8,34.68');
 });
 test('watchdog formatting also handles other HTTP codes, ordinary errors remain distinct',()=>{
  for(const status of [400,503])assert.equal(client.errorFromResponse({status},'operation killed by thread-priority-watchdog after 1 seconds','経路計算').code,'BROUTER_WATCHDOG');
@@ -23,5 +23,5 @@ test('watchdog formatting also handles other HTTP codes, ordinary errors remain 
 test('app suppresses misleading road-connection advice for watchdog only and assets match',()=>{
  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
  assert.match(read('app.js'),/e\?\.code!=='BROUTER_WATCHDOG'&&\/no track found\|HTTP 400/);
- for(const p of ['index.html','sw.js'])assert.ok(read(p).includes('public-brouter-client.js?v=20261216-brouter-watchdog-v1'));
+ for(const p of ['index.html','sw.js'])assert.ok(read(p).includes('public-brouter-client.js?v=20261216-fasttravel-car-v1'));
 });

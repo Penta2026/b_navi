@@ -118,7 +118,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(requestOptions?.digStyle!==undefined&&custom&&(!custom.preferences||Object.keys(custom).some(k=>k!=='preferences')))throw Error('ディグ追加オプション以外の調整は未対応です');
  const isCustomized=custom&&tuner&&!tuner.isDefault(custom,vehicle);
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
- const cacheKey=requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ // Default 126cc+ fasttravel uses the server's built-in car-fast profile.
+ // Explicit additional preferences retain the existing custom model.
+ const builtinCar=Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
+ const cacheKey=builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -127,8 +130,9 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   const cached=ROUTE_RESULTS.get(resultKey);progress('done','保存済みの島内道路計算結果を再利用しました');
   return {...cached,elapsedMs:Date.now()-started,cached:true};
  }
- progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
- let id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);
+ if(builtinCar)progress('profile','公開BRouter：標準自動車（car-fast）を使用中…');
+ else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
+ let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);
  const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',points.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx',String(alternative));url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
  return publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});};
  progress('route','公開BRouter：道路ルートを計算中…');
@@ -140,7 +144,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   // Watchdog rejection is server-side scheduling, not a stale profile.
   // Respect shared-server capacity: no immediate retry or profile upload.
   if(isWatchdogAbort(detail))throw errorFromResponse(r,detail,'経路計算');
-  if([400,404].includes(r.status)){
+  if(!builtinCar&&[400,404].includes(r.status)){
    IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
    id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');
    try{r=await calc()}catch(error){throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}
@@ -157,7 +161,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={profile:profile+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={profile:(builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
