@@ -18,7 +18,7 @@ const CROSSINGS=Object.freeze([
  edge('akashi-naruto','honshu','shikoku','highway',[2],'明石海峡大橋・大鳴門橋',['神戸側','鳴門側'],jb,'highway-audit-pending'),
  edge('kanmon-walk','honshu','kyushu','push-walk',[0],'関門トンネル人道',['下関側人道入口','門司側人道入口'],nexco,'kanmon-push'),
  edge('kanmon-road','honshu','kyushu','road-tunnel',[1,2],'関門トンネル車道',['下関側車道入口','門司側車道入口'],nexco,'kanmon-road'),
- edge('kanmon-highway','honshu','kyushu','highway',[2],'関門橋',['下関側','門司側'],nexco,'highway-audit-pending'),
+ edge('kanmon-highway','honshu','kyushu','highway',[2],'関門橋',['下関側','門司側'],nexco,'kanmon-highway-preview'),
  ferry('hiroshima-matsuyama','honshu','shikoku','広島・松山フェリー',['広島港','松山観光港'],'https://setonaikaikisen.co.jp/kouro/cruise/'),
  ferry('kure-matsuyama','honshu','shikoku','呉・松山フェリー',['呉港','松山観光港'],'https://setonaikaikisen.co.jp/kouro/cruise/'),
  ferry('yanai-mitsuhama','honshu','shikoku','柳井・三津浜フェリー',['柳井港','三津浜港'],'https://boyoferry.co.jp/c_fare_a.html'),
