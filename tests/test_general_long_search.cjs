@@ -29,3 +29,8 @@ test('no change for shorter trip, lower cc, special or modified routes',async()=
  for(const [url,o] of calls.filter(x=>x[0].endsWith('/profile')))assert.equal(o.body,base);
  }
 });
+
+test('reads real BRouter GeoJSON track-length string and keeps voice hints',()=>{
+ const data={type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])},properties:{'track-length':'411392',voicehints:[[1,100,0,0,0]]}}]};
+ const r=c.trackFromGeoJSON(data);assert.equal(r.meters,411392);assert.equal(r.cues.length,1);
+});

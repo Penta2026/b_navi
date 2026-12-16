@@ -69,7 +69,7 @@ function trackFromGeoJSON(data){const f=(data?.type==='FeatureCollection'?data.f
    if(!Number.isInteger(index)||index<0||index>=pts.length||!command)continue;
    cues.push({offset:index,desc:command,point:pts[index],roundaboutExit:Number(h[2])||0});
  }
- return {points:pts,cues,hintCount:hints.length,meters:Number(f.properties?.trackLength)||null};
+ return {points:pts,cues,hintCount:hints.length,meters:Number(f.properties?.['track-length']??f.properties?.trackLength)||null};
 }
 function gpxFromTrack(track,profile){
  const points=track.points.map(p=>`<trkpt lat="${p[0]}" lon="${p[1]}"/>`).join('');

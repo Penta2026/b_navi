@@ -11,6 +11,11 @@ global.location={href:'https://penta2026.github.io/b_navi/'};
   if(String(url).includes('/brouter?')&&response.ok){
    const raw=await response.clone().json();const feat=raw.features?.find(x=>x.geometry?.type==='LineString');const p=feat?.properties||{};
    console.log('GeoJSON properties',Object.keys(p),'distance fields',Object.entries(p).filter(([k])=>/length|distance/i.test(k)),'hint sample',JSON.stringify(p.voicehints?.slice(0,3)),'points',feat?.geometry?.coordinates?.length);
+   const rows=p.messages,head=rows?.[0],idx=head?.indexOf('WayTags');
+   if(!Array.isArray(rows)||idx<0||!Number.isInteger(idx)||rows.length<2)throw Error('No road tags for live audit');
+   const forbidden=rows.slice(1).filter(row=>/(?:^|\s)(?:highway=motorway(?:_link)?|motorroad=yes|toll=yes|motorcycle=no|access=no|access=private|motor_vehicle=no|vehicle=no)(?:\s|$)/.test(row[idx]||''));
+   console.log('WayTags audit',rows.length-1,'rows',forbidden.length,'forbidden matches');
+   if(forbidden.length)throw Error('Forbidden road tags detected');
    console.log('messages sample',JSON.stringify(p.messages?.slice(0,4)).slice(0,2500));
   }
   return response;
