@@ -77,12 +77,20 @@ function gpxFromTrack(track,profile){
  return `<?xml version="1.0" encoding="utf-8"?><gpx version="1.1" creator="B_Navi public BRouter trial" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>${xml('Published BRouter trial: '+profile)}</desc></metadata><trk><name>B_Navi route</name><trkseg>${points}</trkseg></trk><rte>${cues}</rte></gpx>`;
 }
 const tuner=root.BNaviRouteTuning||(typeof require!=='undefined'?require('./route-tuning.js'):null);
-async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1){
+// Preserve all way/node expressions. Only change the global search heuristic.
+function longGeneralProfile(base){
+ if(!base.includes('---context:global')||!base.includes('---context:way')||
+    !base.includes('---context:node')||/\bassign\s+pass[12]coefficient\b/.test(base))
+  throw Error('長距離一般道プロファイルの探索設定を安全に変更できません');
+ return base.replace('---context:global','---context:global\n# Long-distance search: approximate first pass; no full refinement.\nassign pass1coefficient = 2.5\nassign pass2coefficient = -1');
+}
+async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false){
  const url=new URL('./profiles/'+name+'.brf',location.href);
  const p=await netFetch(url,{cache:'no-store'});if(!p.ok)throw Error('走行プロファイルを取得できません HTTP '+p.status);
  const baseline=await p.text();if(!baseline.includes('---context:way')||!baseline.includes('---context:node'))throw Error('プロファイルが不正です');
  const digStyle=name.match(/_dig_(smart|adventure|luxury)$/)?.[1];
- const brf=digStyle&&custom?tuner.tuneDigPreferences(baseline,custom.preferences,vehicle,digStyle):custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
+ let brf=digStyle&&custom?tuner.tuneDigPreferences(baseline,custom.preferences,vehicle,digStyle):custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
+ if(longGeneral)brf=longGeneralProfile(brf);
  let resp;
  try{
   resp=await publicFetch(netFetch,SERVER+'/profile',{method:'POST',headers:{'Content-Type':'text/plain'},body:brf,signal:AbortSignal.timeout(30000),credentials:'omit'});
@@ -95,10 +103,10 @@ async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1)
  const id=options.find(v=>typeof v==='string'&&/^(custom_|shared_)[A-Za-z0-9_-]+$/.test(v))||body.match(/(?:custom_|shared_)[A-Za-z0-9_-]+/)?.[0];
  if(!id)throw Error('BRouterのカスタムプロファイルIDを取得できません');IDS.set(cacheKey,id);return id;
 }
-async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode){
+async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral=false){
  if(IDS.has(cacheKey))return IDS.get(cacheKey);
  if(!PENDING_UPLOADS.has(cacheKey)){
-  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode).finally(()=>PENDING_UPLOADS.delete(cacheKey));
+  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral).finally(()=>PENDING_UPLOADS.delete(cacheKey));
   PENDING_UPLOADS.set(cacheKey,task);
  }
  return PENDING_UPLOADS.get(cacheKey);
@@ -187,7 +195,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  // Default 126cc+ fasttravel uses the server's built-in car-fast profile.
  // Explicit additional preferences retain the existing custom model.
  const builtinCar=Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
- const cacheKey=builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const longGeneral=requestOptions?.allowLongGeneral===true&&Number(vehicle)===2&&Number(mode)===1&&
+  requestOptions?.digStyle===undefined&&!isCustomized&&points.length===2&&geoMeters(points[0],points[1])>=180000&&
+  !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
+ const cacheKey=longGeneral?profile+':long-search-v1':builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -196,9 +207,10 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   const cached=ROUTE_RESULTS.get(resultKey);progress('done','保存済みの島内道路計算結果を再利用しました');
   return {...cached,elapsedMs:Date.now()-started,cached:true};
  }
- if(builtinCar)progress('profile','公開BRouter：標準自動車（car-fast）を使用中…');
+ if(longGeneral)progress('profile','公開BRouter：長距離一般道（探索範囲優先）を使用中…');
+ else if(builtinCar)progress('profile','公開BRouter：標準自動車（car-fast）を使用中…');
  else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
- let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);
+ let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral);
  const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',points.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx',String(alternative));url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
  return publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});};
  progress('route','公開BRouter：道路ルートを計算中…');
@@ -223,7 +235,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   }
   if(!builtinCar&&[400,404].includes(r.status)){
    IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
-   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode);progress('route','公開BRouter：経路を再計算中…');
+   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral);progress('route','公開BRouter：経路を再計算中…');
    try{r=await calc()}catch(error){throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}
    if(!r.ok)detail=await r.text();
   }
@@ -238,12 +250,12 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={profile:(builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={profile:(longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack};root.BNaviPublicBrouter=api;
+const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
