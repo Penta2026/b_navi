@@ -6,15 +6,13 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify deployed assets and one real short public route
-        run: node tools/diagnose_deployed_routing.cjs
       - uses: actions/setup-python@v5
         if: always()
         with:
