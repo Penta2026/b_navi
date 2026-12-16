@@ -317,8 +317,15 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const pushLeg=requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&Number(mode)===1&&
   requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
- const longGeneral=pushLeg||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
- const cacheKey=longGeneral?profile+(pushLeg?':kanmon-push-leg-v1':kanmon125?':kanmon125-v1':':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ // DIG's initial ordinary closed-loop preview alone opts in. Preserve every
+ // compiled road/access expression, including the selected DIG preferences.
+ const longDig=requestOptions?.allowLongDig===true&&[0,1,2].includes(Number(vehicle))&&Number(mode)===1&&
+  points.length>=3&&geoMeters(points[0],points.at(-1))<=.01&&
+  points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
+  !requestOptions?.nogos?.length&&
+  (requestOptions?.digStyle!==undefined||!isCustomized);
+ const longGeneral=longDig||pushLeg||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
+ const cacheKey=longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?':kanmon-push-leg-v1':kanmon125?':kanmon125-v1':':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -327,7 +334,8 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   const cached=ROUTE_RESULTS.get(resultKey);progress('done','保存済みの島内道路計算結果を再利用しました');
   return {...cached,elapsedMs:Date.now()-started,cached:true};
  }
- if(kanmon125)progress('profile','公開BRouter：関門トンネル車道の候補を計算中…');
+ if(longDig)progress('profile','公開BRouter：ディグ長距離近似探索を使用中…');
+ else if(kanmon125)progress('profile','公開BRouter：関門トンネル車道の候補を計算中…');
  else if(longGeneral)progress('profile','公開BRouter：長距離一般道（探索範囲優先）を使用中…');
  else if(builtinCar)progress('profile','公開BRouter：標準自動車（car-fast）を使用中…');
  else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
@@ -384,7 +392,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={kanmonAudit,profile:(pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={kanmonAudit,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
