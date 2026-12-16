@@ -1,0 +1,212 @@
+{
+  "source": "User-supplied Overpass export.json; selected fields only; origin not independently verified",
+  "attribution": "© OpenStreetMap contributors, ODbL, https://www.openstreetmap.org/copyright",
+  "osmBase": "2026-12-16T23:50:16Z",
+  "sourceWayCount": 275,
+  "referenceOnly": true,
+  "navigable": false,
+  "icConnectionsVerified": false,
+  "brouterVerified": false,
+  "directions": {
+    "honshu-to-kyushu": [
+      1167918084,
+      139531689,
+      1167918082
+    ],
+    "kyushu-to-honshu": [
+      1167918083,
+      569000669,
+      1167918085
+    ]
+  },
+  "ways": [
+    {
+      "id": 1167918084,
+      "nodes": [
+        1529531365,
+        269092426,
+        5473109507
+      ],
+      "points": [
+        [
+          33.964882,
+          130.9527913
+        ],
+        [
+          33.9643978,
+          130.9537045
+        ],
+        [
+          33.9642827,
+          130.9539166
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A"
+      }
+    },
+    {
+      "id": 139531689,
+      "nodes": [
+        5473109507,
+        10861963663
+      ],
+      "points": [
+        [
+          33.9642827,
+          130.9539166
+        ],
+        [
+          33.9592252,
+          130.9636026
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A",
+        "bridge": "yes",
+        "bridge:name": "関門橋"
+      }
+    },
+    {
+      "id": 1167918082,
+      "nodes": [
+        10861963663,
+        5927889228,
+        6566734280,
+        6566734282,
+        10861963662
+      ],
+      "points": [
+        [
+          33.9592252,
+          130.9636026
+        ],
+        [
+          33.959191,
+          130.9636682
+        ],
+        [
+          33.9587507,
+          130.9645319
+        ],
+        [
+          33.9585552,
+          130.9649631
+        ],
+        [
+          33.9584821,
+          130.9651353
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A"
+      }
+    },
+    {
+      "id": 1167918083,
+      "nodes": [
+        5927889230,
+        10209849263,
+        9857490732,
+        9857490733,
+        5927889229,
+        10861963664
+      ],
+      "points": [
+        [
+          33.9573763,
+          130.9667869
+        ],
+        [
+          33.9574153,
+          130.9667082
+        ],
+        [
+          33.9579117,
+          130.9657586
+        ],
+        [
+          33.9586723,
+          130.9643931
+        ],
+        [
+          33.9591047,
+          130.9635876
+        ],
+        [
+          33.9591306,
+          130.963538
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A"
+      }
+    },
+    {
+      "id": 569000669,
+      "nodes": [
+        10861963664,
+        5473101270
+      ],
+      "points": [
+        [
+          33.9591306,
+          130.963538
+        ],
+        [
+          33.9641845,
+          130.9538415
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A",
+        "bridge": "yes",
+        "bridge:name": "関門橋"
+      }
+    },
+    {
+      "id": 1167918085,
+      "nodes": [
+        5473101270,
+        1529531364
+      ],
+      "points": [
+        [
+          33.9641845,
+          130.9538415
+        ],
+        [
+          33.9647817,
+          130.9527184
+        ]
+      ],
+      "tags": {
+        "highway": "motorway",
+        "oneway": "yes",
+        "motorcycle": "designated",
+        "toll": "yes",
+        "ref": "E2A"
+      }
+    }
+  ]
+}
