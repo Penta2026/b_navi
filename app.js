@@ -768,7 +768,7 @@ async function calculatePublicRoute(points,version,coastPlan=null,precomputed=nu
  }
  if(biwakoBridgeSelected)BNaviBiwakoBridge.verify(result.track.points);
  routeView('normal',[{type:'road',points:result.track.points,color:'#06799b',width:5,label:coastPlan?.prechecked?'沿岸コリドー評価済み道路ルート（景観未保証）':coastPlan?.fallback?'海岸線未照合・通常道路ルート（代替）':biwakoBridgeSelected?'琵琶湖大橋を通る道路ルート':'BRouterで計算した道路ルート',gpx:result.gpx}],result.gpx,
-   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(result.kanmonAudit?'関門トンネル車道を照合済み（原付二種、有料）。現地の通行規制を確認してね。':'')+((result.profile.startsWith('car-fast')||result.profile.startsWith('OSRM'))?'標準自動車経路のため二輪車固有の通行規制は現地標識で確認してね。':'')+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
+   'BRouter経路を計算しました：'+result.profile+'（通信・計算 '+(result.elapsedMs/1000).toFixed(1)+'秒）。'+(result.arrivalReview?'目的地は施設代表位置から約'+result.arrivalReview.distanceMeters+'m離れた道路側の候補に補正して案内するよ。入口・私道は未確認。':'')+'GPXと案内指示を端末に保存。道路規制・適法性は未検証。'+(result.kanmonAudit?'関門トンネル車道を照合済み（有料）。現地の通行規制を確認してね。':'')+((result.profile.startsWith('car-fast')||result.profile.startsWith('OSRM'))?'標準自動車経路のため二輪車固有の通行規制は現地標識で確認してね。':'')+(biwakoBridgeSelected?'琵琶湖大橋（有料）を経由指定し、湖の両岸へ道路がつながることを確認。':'')+(coastPlan?(coastPlan.prechecked?(coastPlan.note+' '+(coastPlan.assessment?'沿岸近接走行の推定 '+coastPlan.assessment.coastalKm.toFixed(1)+'km（全体の'+Math.round(coastPlan.assessment.fraction*100)+'％）。':'海との距離は未判定。')+'実際の眺望は未確認。'):coastPlan.fallback?'【海岸線未照合・通常道路ルートの代替表示】海沿いONの自動経由は失敗。海岸道路との一致や眺望は確認できていません。':coastPlan.manual?'地図で指定された経由地点を使用（海岸線との一致は未検証）。':(coastPlan.approximate?'登録済みR185周辺の参考座標':'実海岸線近くのOSM道路')+'から'+(coastPlan.anchors.length-coastRemoved)+'地点を自動経由。')+(coastRemoved?'寄り道を減らすため自動経由地'+coastRemoved+'件を再計算で省略。':'')+'実際の海の眺め・路面・通行規制は現地で確認してね。':state.activeRouteTuning?.preferences?.coast?'水辺推定評価のみ適用。海岸線の直接判定は未実施。':'')+(!result.track.cues.length?'今回は音声用右左折指示が返りませんでした。':''));
  state.biwakoBridgeActive=biwakoBridgeSelected;
  if(version===routePlanVersion)rememberComparedRoute(version);
 }
@@ -785,6 +785,19 @@ $('route-api-save').addEventListener('click',()=>{try{const raw=$('route-api-bas
 $('route-api-clear').addEventListener('click',()=>{localStorage.removeItem(API_CONFIG_KEY);updateApiSettings();refreshServer()});
 updateApiSettings();
 async function postApi(path,points){const form=new URLSearchParams({vehicle:$('vehicle').value,mode:String(state.activeRoutingMode??routingMode()),points:points.map(fmt).join('|')});const response=await fetch(apiUrl(path),{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:form});const text=await response.text();if(!response.ok)throw new Error(text.slice(0,300));return {response,text};}
+async function calculateKanmonPush(points,version){
+ const r=await BNaviPublicBrouter.queryKanmonPush(points,fetch,
+  p=>{if(version===routePlanVersion)setMessage(p.message);},state.activeRouteTuning,()=>version===routePlanVersion);
+ if(version!==routePlanVersion)return;
+ const roads=r.legs.map((leg,i)=>({type:'road',points:leg.track.points,color:'#06799b',width:5,
+  label:i===0?'関門人道入口付近までの一般道':'関門人道出口付近からの一般道',gpx:leg.gpx}));
+ const walk={type:'walk',points:r.walk,color:'#e64a64',width:4,dash:'8 7',
+  label:'関門人道・約780m（エンジン停止・押し歩き／概略参考線）',referenceOnly:true};
+ routeView('kanmon50',[roads[0],walk,roads[1]],null,
+  '関門人道で横断するよ。入口付近でエンジンを停止し、エレベーターと人道を押し歩き。通行時間は通常6〜22時、原付20円。現地標識・運用を確認してね。人道は走行GPXに含めません。');
+ state.islandLegs=roads.map((s,i)=>({name:i===0?'関門人道入口まで':'関門人道出口から',points:s.points,turnCues:gpxTurnCues(s.gpx),bridgeAfter:i===0,sectionIndex:i*2}));
+ state.islandIndex=0;loadIslandGuidance(0);syncNavigationButtons();queueOfflineSave();
+}
 async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window.BNaviJourneyMode?.isDig()){setMessage('ディグ専用ルート計算は開発中です。案内モードに戻してね。',true);return;}const version=++routePlanVersion;const btn=$('calculate');btn.disabled=true;clearResult();biwakoBridgeSelected=false;updateCustomRouteUI();updatePolicy();try{
  const userPoints=getRequestPoints();
  state.activeRoutingVehicle=Number($('vehicle').value);state.activeRoutingMode=routingMode();
@@ -831,7 +844,10 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
  if(!usePublicBrouter()&&customEnabled&&!BNaviRouteTuning.isDefault(state.activeRouteTuning,state.activeRoutingVehicle))throw Error('保存済みの詳細ルート調整は、現在の経路サーバーに対応していません。');setMessage('BRouter計算中。道路データを照合しています…');
  if(usePublicBrouter()){
    if(Number($('vehicle').value)<=1&&(typeof BNaviShimanamiWebRouter==='undefined'||typeof BNaviShimanamiWebRouter.journeyRegion!=='function'))throw Error('しまなみ判定モジュールが読み込まれていません。アプリを再読み込みしてね。');
-   if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value)){
+   if(state.activeRoutingVehicle===0&&state.activeRoutingMode===1&&!nonDefaultOptions&&!customEnabled&&BNaviPublicBrouter.kanmon125Potential(points)){
+    await calculateKanmonPush(points,version);
+   }
+   else if(typeof BNaviShimanamiWebRouter!=='undefined'&&BNaviShimanamiWebRouter.needsSpecialJourney(points,$('vehicle').value)){
     if(p.coast)throw Error('しまなみ原付専用の橋渡りでは海岸道路の強制経由をまだ適用できません。海沿いオプションをOFFにしてね。');
     await calculateShimanamiWeb(points,version);
    }
@@ -1118,7 +1134,7 @@ function speak(text,forced=false){
 }
 function speakWeather(text){if(!state.navActive||state.navPaused||state.finishing||state.rerouting||state.digDemo||state.demoTimer||state.awaitingBridge||window.BNaviRideMode?.isRadarVisible?.()||!voiceOptions.enabled)return false;try{const synth=window.speechSynthesis;if(!synth||!window.SpeechSynthesisUtterance||synth.speaking||synth.pending)return false;const u=new SpeechSynthesisUtterance(text);VOICE.apply(u,voiceOptions,synth.getVoices?.()||[]);synth.speak(u);return true}catch{return false}}
 function weatherProgress(index,nearest,turnMeters){if(!state.navActive||state.digDemo||state.demoTimer)return;window.BNaviWeatherAlert?.tick({points:state.gpsPoints,cum:state.cumKm,index,accuracy:state.gpsAccuracy,nearestMeters:nearest*1000,turnMeters,blocked:state.navPaused||state.finishing||state.rerouting||state.awaitingBridge||!!window.BNaviRideMode?.isRadarVisible?.()||!voiceOptions.enabled});}
-function canVoiceNavigate(){if(window.BNaviJourneyMode?.isDig())return Boolean(window.BNaviJourneyMode.hasAdopted?.());return (['normal','imported'].includes(state.routeType)&&state.gpsPoints.length>1)||(state.routeType==='shimanami'&&state.routes.some(s=>s.type==='road'));}
+function canVoiceNavigate(){if(window.BNaviJourneyMode?.isDig())return Boolean(window.BNaviJourneyMode.hasAdopted?.());return (['normal','imported'].includes(state.routeType)&&state.gpsPoints.length>1)||(state.routeType==='shimanami'&&state.routes.some(s=>s.type==='road'))||(state.routeType==='kanmon50'&&state.islandLegs.length===2&&state.activeRoutingVehicle===0&&Number($('vehicle').value)===0);}
 // Show a deliberately small navigation-only panel, rather than the route editor.
 // GPS progress remains in the original #nav-status for normal editing and tests.
 function manualDetourUnavailable(){
@@ -1204,6 +1220,7 @@ window.BNaviActiveTargetLabel=()=>window.BNaviJourneyMode?.isDig()?digTargetLabe
 window.BNaviInitRadarTargets=beginTargetSequence;
 // Two accurate GPS fixes within 20m are required, so brief GPS jumps cannot finish a trip.
 function observeDestination(position,accuracy,source='nav'){
+ if(state.routeType==='kanmon50'&&(state.awaitingBridge||state.islandIndex!==1))return false;
  if(!state.activeTargets.length||state.navPaused||state.finishing)return false;
  const target=activeTarget();if(!target)return false;
  if(window.BNaviJourneyMode?.isDig()&&state.routeType==='shimanami'){const p=BNaviDigRide.progressIndex(state.gpsPoints,state.cumKm,position,state.digProgressIndex||0);if(accuracy<=35&&p.distanceMeters<=80)state.digProgressIndex=p.index;const remain=((state.cumKm.at(-1)||0)-(state.cumKm[state.digProgressIndex||0]||0))*1000;if(!BNaviDigIslandRide.checkpointReady(state.islandLegs[state.islandIndex],state.targetIndex,state.awaitingBridge,remain))return false;}else if(window.BNaviJourneyMode?.isDig()){const p=BNaviDigRide.progressIndex(state.gpsPoints,state.cumKm,position,state.digProgressIndex||0);if(accuracy<=35&&p.distanceMeters<=80)state.digProgressIndex=p.index;const goalIndex=state.digTargetIndices?.[state.targetIndex];if(!Number.isInteger(goalIndex)||(state.cumKm[goalIndex]||0)-(state.cumKm[state.digProgressIndex||0]||0)>.08)return false;}
@@ -1513,7 +1530,7 @@ function startVoiceGuidance(){
  if(window.BNaviJourneyMode?.isDig())window.BNaviJourneyMode.restoreSession?.();if(window.BNaviJourneyMode?.isDig()&&state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}beginTargetSequence();state.navActive=true;window.BNaviWeatherSession?.beginRide();window.BNaviTrack?.start('nav');state.saidCues=new Set();state.followGps=true;
  window.BNaviCloseRouteSheet?.();
  syncNavigationButtons();
- const hasHints=state.routeType==='shimanami'?state.islandLegs.some(x=>x.turnCues?.length):state.turnCues.length>0;
+ const hasHints=(state.routeType==='shimanami'||state.routeType==='kanmon50')?state.islandLegs.some(x=>x.turnCues?.length):state.turnCues.length>0;
  $('nav-status').textContent=hasHints?'音声案内中。GPS取得後、次の右左折を読み上げるよ。':'音声案内開始。GPXに右左折指示がないため、音声テストと現在位置表示のみ利用できます。';
  speak(hasHints?'音声案内を開始します。':'案内を開始します。右左折の音声情報がない経路です。');
  // A single main GPS watch also drives the map arrow / heading and free-running audio cues.
@@ -1620,6 +1637,7 @@ function loadIslandGuidance(i){
  for(let j=0;j<state.gpsPoints.length;j++)state.cumKm[j]=(state.cumKm[j-1]||0)+(j?km(state.gpsPoints[j-1],state.gpsPoints[j]):0);
 }
 function updateShimanamiGuidance(){
+ const push=state.routeType==='kanmon50';
  if(state.navPaused||state.finishing||!state.location||!state.islandLegs.length)return;
  // Ignore low-precision fixes for gate changes. This is not a proof of legal bridge access.
  const goodFix=state.gpsAccuracy<=35;
@@ -1629,8 +1647,8 @@ function updateShimanamiGuidance(){
   const d=km(state.location,next.points[0])*1000;
   if(goodFix&&d<=90){
    state.islandIndex=i+1;state.awaitingBridge=false;loadIslandGuidance(i+1);
-   if(state.navActive)speak('次の島に入りました。一般道の音声案内を再開します');
-  }else{$('nav-status').textContent=`しまなみ：橋区間の道路音声は停止中。${next.name}の開始地点まで約${Math.round(d)}m。現地原付道標識を優先してね。`;return;}
+   if(state.navActive)speak(push?'人道出口付近の地上です。道路標識と安全を確認して、一般道の案内を再開します':'次の島に入りました。一般道の音声案内を再開します');
+  }else{$('nav-status').textContent=push?'関門人道：エンジン停止・押し歩き。地上の出口付近でGPSを取得するまで道路案内停止中。':`しまなみ：橋区間の道路音声は停止中。${next.name}の開始地点まで約${Math.round(d)}m。現地原付道標識を優先してね。`;return;}
  }
  const active=state.islandLegs[state.islandIndex],pts=state.gpsPoints,cum=state.cumKm;
  let nearest=Infinity,index=0;
@@ -1640,8 +1658,8 @@ function updateShimanamiGuidance(){
  if(goodFix&&!active.checkpointAfter&&state.islandIndex<state.islandLegs.length-1&&!active.bridgeAfter&&endpointDistance<=90&&remaining<=160&&nearest<=.08){state.islandIndex++;loadIslandGuidance(state.islandIndex);if(state.navActive)speak('経由地を通過しました。次の区間を案内します');return;}
  if(state.navActive&&goodFix&&active.bridgeAfter&&state.islandIndex<state.islandLegs.length-1&&endpointDistance<=65&&remaining<=160&&nearest<=.08){
   state.awaitingBridge=true;window.BNaviWeatherAlert?.suspend();if(state.navActive)window.speechSynthesis?.cancel();
-  if(state.navActive)speak('橋の入口付近です。ここからは現地の原付道標識を確認してください。橋の区間は音声案内を一時停止します');
-  $('nav-status').textContent='しまなみ：橋の入口付近。島内音声停止中。次の島に入ったらGPSで自動再開します。';return;
+  if(state.navActive)speak(push?'関門人道入口付近です。エンジンを止めて押し歩きしてください。地上の出口まで道路案内を停止します':'橋の入口付近です。ここからは現地の原付道標識を確認してください。橋の区間は音声案内を一時停止します');
+  $('nav-status').textContent=push?'関門人道入口付近：エンジン停止・押し歩き。出口側地上で道路案内再開。':'しまなみ：橋の入口付近。島内音声停止中。次の島に入ったらGPSで自動再開します。';return;
  }
  const next=state.turnCues.find(c=>c.offset>=index&&c.desc!=='destination');let info='',weatherTurnDistance=Infinity;
  if(next){const at=Math.min(pts.length-1,Math.max(0,next.offset));const until=Math.max(0,Math.round(1000*((cum[at]||0)-(cum[index]||0))),Math.round(BNaviRideLogic.meters(state.location,pts[at])));weatherTurnDistance=until;info=`／次：${cueText(next.desc)} 約${until}m`;
@@ -1650,7 +1668,7 @@ function updateShimanamiGuidance(){
  else if(until<=130&&!state.saidCues.has(next.offset)){state.saidCues.add(next.offset);speak(`およそ${Math.max(10,Math.round(until/10)*10)}メートル先、${cueText(next.desc)}`);}
  }}
  weatherProgress(index,nearest,weatherTurnDistance);
- $('nav-status').textContent=`しまなみ島内 ${state.islandIndex+1}/${state.islandLegs.length}：${active.name}／島内残り約${Math.round(remaining)}m／道路から約${Math.round(nearest*1000)}m${info}${!goodFix?'（GPS精度不足のため自動切替保留）':''}`;
+ $('nav-status').textContent=`${push?'関門・一般道':'しまなみ島内'} ${state.islandIndex+1}/${state.islandLegs.length}：${active.name}／島内残り約${Math.round(remaining)}m／道路から約${Math.round(nearest*1000)}m${info}${!goodFix?'（GPS精度不足のため自動切替保留）':''}`;
 }
 function stopDemo(){if(state.digDemo){stopDigDemo();return;}if(state.demoTimer!=null)clearInterval(state.demoTimer);state.demoTimer=null;$('demo-off').disabled=true;$('demo-on').disabled=!['normal','imported'].includes(state.routeType);}
 function showGpsMessage(message,ms=0){const el=$('map-gps-message');el.textContent=message;el.hidden=false;if(window.bnaviGpsMessageTimeout)clearTimeout(window.bnaviGpsMessageTimeout);if(ms)window.bnaviGpsMessageTimeout=setTimeout(()=>el.hidden=true,ms);}
@@ -1704,7 +1722,7 @@ function startGps(){
  $('gps-on').disabled=true;$('gps-off').disabled=false;state.watchId=navigator.geolocation.watchPosition(ok,err,{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
 }
 function stopGps(){if(state.digDemo){stopDigDemo();return}if(state.navActive)stopVoiceGuidance(false);++gpsWatchGeneration;if(state.watchId!=null)navigator.geolocation.clearWatch(state.watchId);state.watchId=null;state.location=null;state.lastGpsFixAt=0;map.setGpsHeading(null);refreshMap();$('gps-on').disabled=false;$('gps-off').disabled=true;$('gps-status').textContent='追従停止';}
-function updateGpsProgress(demo=false){if(!state.location||state.navPaused||state.finishing)return;if(window.BNaviJourneyMode?.isDig()&&!window.BNaviJourneyMode.hasAdopted?.())return;if(state.routeType==='shimanami'){updateShimanamiGuidance();return;}if(!['normal','imported'].includes(state.routeType)||state.gpsPoints.length<2){$('nav-status').textContent='現在地を表示中。橋の参考線・人道はGPS走行案内に利用しません。';return;}let nearest=Infinity,index=0;const pts=state.gpsPoints;if(window.BNaviJourneyMode?.isDig()){const p=BNaviDigRide.progressIndex(pts,state.cumKm,state.location,state.digProgressIndex||0);if(state.gpsAccuracy<=35&&p.distanceMeters<=80)state.digProgressIndex=p.index;index=state.digProgressIndex||0;nearest=p.distanceMeters/1000;}else for(let i=0;i<pts.length;i++){const d=km(state.location,pts[i]);if(d<nearest){nearest=d;index=i;}}const cum=state.cumKm,remaining=(cum.at(-1)||0)-(cum[index]||0);const next=state.turnCues.find(c=>c.offset>=index&&c.desc!=='destination');let instruction='',weatherTurnDistance=Infinity;if(next){const nextIndex=Math.min(pts.length-1,Math.max(0,next.offset));const until=Math.max(0,Math.round(1000*((cum[nextIndex]||0)-(cum[index]||0))),Math.round(BNaviRideLogic.meters(state.location,pts[nextIndex])));weatherTurnDistance=until;instruction=`／次：${cueText(next.desc)} 約${until}m`;if((state.navActive||demo)&&state.gpsAccuracy<=35&&nearest<.08){
+function updateGpsProgress(demo=false){if(!state.location||state.navPaused||state.finishing)return;if(window.BNaviJourneyMode?.isDig()&&!window.BNaviJourneyMode.hasAdopted?.())return;if(state.routeType==='shimanami'||state.routeType==='kanmon50'&&state.islandLegs.length===2){updateShimanamiGuidance();return;}if(!['normal','imported'].includes(state.routeType)||state.gpsPoints.length<2){$('nav-status').textContent='現在地を表示中。橋の参考線・人道はGPS走行案内に利用しません。';return;}let nearest=Infinity,index=0;const pts=state.gpsPoints;if(window.BNaviJourneyMode?.isDig()){const p=BNaviDigRide.progressIndex(pts,state.cumKm,state.location,state.digProgressIndex||0);if(state.gpsAccuracy<=35&&p.distanceMeters<=80)state.digProgressIndex=p.index;index=state.digProgressIndex||0;nearest=p.distanceMeters/1000;}else for(let i=0;i<pts.length;i++){const d=km(state.location,pts[i]);if(d<nearest){nearest=d;index=i;}}const cum=state.cumKm,remaining=(cum.at(-1)||0)-(cum[index]||0);const next=state.turnCues.find(c=>c.offset>=index&&c.desc!=='destination');let instruction='',weatherTurnDistance=Infinity;if(next){const nextIndex=Math.min(pts.length-1,Math.max(0,next.offset));const until=Math.max(0,Math.round(1000*((cum[nextIndex]||0)-(cum[index]||0))),Math.round(BNaviRideLogic.meters(state.location,pts[nextIndex])));weatherTurnDistance=until;instruction=`／次：${cueText(next.desc)} 約${until}m`;if((state.navActive||demo)&&state.gpsAccuracy<=35&&nearest<.08){
  if(until<=20&&until>=0&&nearest<.035&&state.gpsAccuracy<=25&&!state.saidCues.has('now-'+next.offset)){state.saidCues.add('now-'+next.offset);state.saidCues.add(next.offset);speak(cueText(next.desc));}
  else if(until<=130&&!state.saidCues.has(next.offset)){state.saidCues.add(next.offset);speak(`およそ${Math.max(10,Math.round(until/10)*10)}メートル先、${cueText(next.desc)}`);}
  }}if(!demo)weatherProgress(index,nearest,weatherTurnDistance);$('nav-status').textContent=`${demo?'案内デモ':'GPS'}：経路まで約${Math.round(nearest*1000)}m／残り約${remaining.toFixed(1)}km${instruction}${nearest>.08?'（経路から離れています）':''}。GPX指示に基づく概算案内。`;}
@@ -1828,17 +1846,17 @@ async function displayStoredRoute(data,message){
  routeView(data.type,data.sections,data.mainGpx||null,message);
  state.shimanamiBigMode=data.shimanamiBigMode===true;
  if(state.shimanamiBigMode)$('route-label').textContent='しまなみ島渡り';
- if(data.type==='shimanami'&&Array.isArray(data.islandLegs)&&data.islandLegs.length){
+ if((data.type==='shimanami'||data.type==='kanmon50'&&Number(data.activeRoutingVehicle)===0&&data.islandLegs?.length===2)&&Array.isArray(data.islandLegs)&&data.islandLegs.length){
   state.islandLegs=data.islandLegs;
   state.shimanamiPlanPoints=Array.isArray(data.shimanamiPlanPoints)?data.shimanamiPlanPoints:[];
   state.shimanamiWebBuilt=Boolean(data.shimanamiWebBuilt);
-  state.islandIndex=0;loadIslandGuidance(0);
+  state.islandIndex=0;loadIslandGuidance(0);syncNavigationButtons();
  }
 }
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.15';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.16';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1982,7 +2000,7 @@ function bindAppUpdater(){
     await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261216-kanmon-125-v1');
+   url.searchParams.set('bnavi_build','20261216-kanmon-all-v1');
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
