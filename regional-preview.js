@@ -35,11 +35,12 @@ async function prepare({points,vehicle,journey,mode,style,custom}){
 async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  const compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
- const session=root.BNaviRegionalKanmon.create(compiled,{onProgress:s=>{if(!isCurrent()){session.cancel();return}onProgress('関門試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status);}});
+ let cancelled=false;
+ const session=root.BNaviRegionalKanmon.create(compiled,{onProgress:s=>{if(!isCurrent()){if(!cancelled){cancelled=true;session.cancel()}return}onProgress('関門試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status);}});
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(result.status!=='complete')throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status));
  return result;
 }
-root.BNaviRegionalPreview={preview};
+root.BNaviRegionalPreview={preview,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')==='1'};
 })(window);
