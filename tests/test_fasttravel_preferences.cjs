@@ -47,7 +47,7 @@ test('view scenic and distance remain independent, both retaining original motor
  assert.throws(()=>tuning.tuneProfile(general,prefs({coast:true}),2,3),/専用/);
  assert.throws(()=>tuning.tuneProfile(fast,prefs({coast:true}),1,3),/専用/);
 });
-test('BRouter network upload has a different custom profile with fastwater preference, and none without options',async()=>{
+test('Default fasttravel uses car-fast without upload; explicit fastwater uses existing custom profile',async()=>{
  global.location={href:'https://penta2026.github.io/b_navi/'};
  const bodies=[],requests=[];
  const fetchMock=async (url,options={})=>{
@@ -60,11 +60,12 @@ test('BRouter network upload has a different custom profile with fastwater prefe
  const points=[[34.39,132.46],[34.40,132.47]];
  await client.query(points,2,3,fetchMock);
  await client.query(points,2,3,fetchMock,null,prefs({coast:true,backroad:true,ride:'cruise'}));
- assert.equal(bodies.length,2);
- assert.equal(bodies[0],fast,'no-options BRF must be exact baseline');
- assert.match(bodies[1],/fasttravel_water_hint_bias/);
- assert.match(bodies[1],/---model:btools.router.KinematicModel/);
+ assert.equal(bodies.length,1);
+ assert.match(bodies[0],/fasttravel_water_hint_bias/);
+ assert.match(bodies[0],/---model:btools.router.KinematicModel/);
  assert.equal(requests.length,2);
+ assert.equal(requests[0].searchParams.get('profile'),'car-fast');
+ assert.match(requests[1].searchParams.get('profile'),/^custom_/);
 });
 test('Fasttravel preference panel and guidance are available only on 126cc and never permit 125cc motorway',()=>{
  const app=read('app.js'),html=read('index.html'),sw=read('sw.js');
