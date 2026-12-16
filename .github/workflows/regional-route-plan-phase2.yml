@@ -1,0 +1,30 @@
+name: Regional routing phase 2
+on:
+  push:
+    branches: [feature/regional-route-planner-phase2]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-gateways.js && node --check regional-stage-runner.js && node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
+      - name: Ensure current application and BRFs unchanged
+        run: |
+          git fetch --depth=1 origin b3e0ea0d142b431127adb7f7f66f23445647134e
+          git diff --exit-code b3e0ea0d142b431127adb7f7f66f23445647134e HEAD -- app.js index.html sw.js profiles route-tuning.js public-brouter-client.js dig-loop-core.js shimanami-web-router.js shimanami-big-router.js
+      - name: Compare existing failures
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/baseline" b3e0ea0d142b431127adb7f7f66f23445647134e
+          set +e
+          (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
+          base=$?
+          node --test tests/test_*.cjs tests/*.test.cjs > "$RUNNER_TEMP/candidate.tap" 2>&1
+          candidate=$?
+          set -e
+          python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"

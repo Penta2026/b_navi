@@ -1,0 +1,125 @@
+/* Stage 2: memory-only resumable computation core. NO network or guidance.
+ * A trusted future adapter must independently verify route legality, crossing
+ * gates, and BRF identity. A success flag from a remote server is insufficient.
+ */
+(function(root){'use strict';
+const policy=root.BNaviRegionalRoutePlan||(typeof require==='function'?require('./regional-route-plan.js'):null);
+const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=20&&p[0]<=46&&p[1]>=122&&p[1]<=154;
+const clone=x=>JSON.parse(JSON.stringify(x));
+function canonical(x,depth=0){
+ if(depth>30)throw Error('設定階層が深すぎます');
+ if(x===null||typeof x==='boolean'||typeof x==='string')return JSON.stringify(x);
+ if(typeof x==='number'&&Number.isFinite(x))return JSON.stringify(x);
+ if(Array.isArray(x))return '['+x.map(v=>canonical(v,depth+1)).join(',')+']';
+ if(x&&typeof x==='object'&&(Object.getPrototypeOf(x)===Object.prototype||Object.getPrototypeOf(x)===null))return '{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canonical(x[k],depth+1)).join(',')+'}';
+ throw Error('設定値が不正です');
+}
+function meters(a,b){const r=Math.PI/180,x=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)));}
+function eq(a,b){return valid(a)&&valid(b)&&a[0]===b[0]&&a[1]===b[1]}
+const ERROR_TYPES={BROUTER_WATCHDOG:'service-paused',BROUTER_BACKOFF:'service-paused',CANCELLED:'cancelled',UNVERIFIED:'needs-verification'};
+function errorKind(e){return ERROR_TYPES[e?.code]||(/watchdog|HTTP (403|429|502|503)|通信エラー|network|timeout|Failed to fetch/i.test(String(e?.message||e))?'service-paused':'failed')}
+function issue(code,message){const e=Error(message);e.code=code;return e}
+function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='alternative',highwayPolicy='ask',excluded=[],selection={},approvals=[],profileRevision,adapterRevision,catalogue}){
+ if(typeof profileRevision!=='string'||!profileRevision||typeof adapterRevision!=='string'||!adapterRevision||!catalogue?.crossing||!Array.isArray(approvals))throw Error('BRF・アダプター・資料の識別が必要です');
+ canonical(options); // reject lossy/non-JSON options before cloning
+ const plan=policy.plan({points,regions,vehicle,journey,style,options,ferryPolicy,highwayPolicy,excluded});
+ const stages=[],unresolved=[];
+ const add=(kind,from,to,leg,extra={})=>stages.push({id:'s'+(stages.length+1),kind,from:[...from],to:[...to],leg,...extra});
+ for(const leg of plan.legs){
+  if(leg.type==='unresolved'){unresolved.push({leg:leg.index,reason:leg.reason});continue}
+  if(leg.type==='road'){if(!eq(leg.from,leg.to))add('road',leg.from,leg.to,leg.index);continue}
+  // Never silently pick a paid crossing, even if it is the only candidate.
+  const chosen=selection[leg.index];
+  const candidate=Number.isInteger(chosen)?leg.candidates[chosen]:null;
+  if(!candidate){unresolved.push({leg:leg.index,reason:'横断候補の明示選択が必要'});continue}
+  const edges=candidate.crossings;
+  let previous=leg.from;
+  const next=[];
+  for(const edge of edges){
+   if(!approvals.includes(edge.id)){unresolved.push({leg:leg.index,reason:edge.id+'の利用確認が必要'});break}
+   const refs=catalogue.crossing(edge.id,edge.from,edge.to,vehicle);
+   // Stage 2 can split known Kanmon reference gates. No other location
+   // gets fabricated coordinates, and no crossing has an operational adapter.
+   if(!['kanmon-walk','kanmon-road'].includes(edge.id)||!valid(refs.entry?.point)||!valid(refs.exit?.point)){
+    unresolved.push({leg:leg.index,reason:edge.id+'：車両接続点または専用アダプターの照合待ち'});break;
+   }
+   if(!eq(previous,refs.entry.point))next.push({kind:'road',from:previous,to:refs.entry.point,gateRole:'approach',crossingId:edge.id,referenceOnly:true});
+   next.push({kind:edge.kind,from:refs.entry.point,to:refs.exit.point,crossingId:edge.id,referenceOnly:true});
+   previous=refs.exit.point;
+  }
+  if(unresolved.some(x=>x.leg===leg.index))continue;
+  if(!eq(previous,leg.to))next.push({kind:'road',from:previous,to:leg.to,gateRole:'departure',crossingId:edges.at(-1).id,referenceOnly:true});
+  for(const x of next){const {kind,from,to,...extra}=x;add(kind,from,to,leg.index,extra)}
+ }
+ // A plan with unresolved legs is not executable, even if some are roads.
+ const context={vehicle,journey,style,profile:plan.profile,options:plan.options,profileRevision,adapterRevision,catalogueRevision:catalogue.revision,ferryPolicy,highwayPolicy};
+ return {version:1,context,stages,unresolved,points:clone(points),executable:!unresolved.length&&stages.length>0,navigable:false};
+}
+function checkResult(stage,result,context){
+ if(!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length<2||result.points.length>100000||!result.points.every(valid)||!Number.isFinite(result.meters)||result.meters<=0)throw Error('区間結果の形状・距離が不正です');
+ const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
+ const limit=stage.referenceOnly?120:300;
+ if(meters(result.points[0],stage.from)>limit||meters(result.points.at(-1),stage.to)>limit)throw Error('指定区間の端点と経路が一致しません');
+ if(road){
+  if(result.profile!==context.profile||typeof result.gpx!=='string'||!result.gpx||!Array.isArray(result.cues)||result.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=result.points.length||!eq(c.point,result.points[c.offset])))throw Error('道路BRF・GPX・案内指示の整合性が不正です');
+ }else if(result.gpx!=null||!Array.isArray(result.cues)||result.cues.length||result.referenceOnly!==true)throw Error('非走行区間を走行GPX・案内指示に混入できません');
+}
+function createCache({maxEntries=60,maxPoints=300000,ttlMs=30*60*1000,clock=()=>Date.now()}={}){
+ if(!Number.isInteger(maxEntries)||maxEntries<1||!Number.isInteger(maxPoints)||maxPoints<2||!Number.isFinite(ttlMs)||ttlMs<=0)throw Error('キャッシュ条件が不正です');
+ const map=new Map();let total=0;
+ function remove(k){const old=map.get(k);if(old){total-=old.points;map.delete(k)}}
+ return {get(k){const item=map.get(k);if(!item)return null;if(clock()-item.time>=ttlMs){remove(k);return null}map.delete(k);map.set(k,item);return clone(item.result)},
+  put(k,result){const n=result.points.length;if(n>maxPoints)return;remove(k);map.set(k,{result:clone(result),time:clock(),points:n});total+=n;while(map.size>maxEntries||total>maxPoints)remove(map.keys().next().value)},
+  clear(){map.clear();total=0},size:()=>map.size};
+}
+function key(context,stage){
+ // Exact ordered points (not rounded), direction, crossing role, and every
+ // setting. No leg index/id so repeated identical road requests can share.
+ const {id,leg,...rest}=stage;
+ return canonical({context,stage:rest});
+}
+function createSession(compiled,{execute,verify,cache=createCache(),onProgress=()=>{}}={}){
+ if(!compiled?.executable||compiled.unresolved?.length||!compiled.stages?.length||typeof execute!=='function'||typeof verify!=='function')throw Error('未解決の旅程・未検証アダプターでは実行できません');
+ const p=clone(compiled),results=new Map();let status='ready',failure=null,busy=false,epoch=0,controller=null;
+ const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false});
+ const notify=()=>{try{onProgress(snapshot())}catch{/* display errors must not restart routing */}};
+ function cancel(){epoch++;if(controller)controller.abort();status='cancelled';notify()}
+ async function resume(){
+  if(busy)throw Error('区間計算は実行中です');
+  if(status==='complete')return snapshot();
+  busy=true;status='running';failure=null;const token=++epoch;controller=new AbortController();
+  const signal=controller.signal;
+  const current=()=>token===epoch&&!signal.aborted;
+  try{
+   for(const stage of p.stages){
+    if(!current())throw issue('CANCELLED','計算を中止しました');
+    if(results.has(stage.id))continue;
+    const k=key(p.context,stage);let result=cache.get(k),cached=!!result;
+    try{
+     notify();
+     if(!current())throw issue('CANCELLED','計算を中止しました');
+     if(!cached)result=await execute(clone(stage),clone(p.context),{signal});
+     if(!current())throw issue('CANCELLED','計算を中止しました');
+     checkResult(stage,result,p.context);
+     // Re-run trusted independent verification even for cached responses.
+     if(await verify(clone(stage),clone(result),clone(p.context),{signal,cached})!==true)throw issue('UNVERIFIED','区間監査に合格していません');
+     if(!current())throw issue('CANCELLED','計算を中止しました');
+     const previous=p.stages[p.stages.indexOf(stage)-1],prev=previous&&results.get(previous.id);
+     if(prev&&meters(prev.points.at(-1),result.points[0])>(stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+     // Never cache invalid or cancelled output.
+     if(!cached)cache.put(k,result);
+     results.set(stage.id,clone(result));notify();
+    }catch(e){
+     if(!current())throw issue('CANCELLED','計算を中止しました');
+     status=errorKind(e);failure={stageId:stage.id,leg:stage.leg,kind:status,message:String(e?.message||e).slice(0,500)};
+     notify();return snapshot();
+    }
+   }
+   status='complete';notify();return snapshot();
+  }catch(e){status=errorKind(e);failure={kind:status,message:String(e?.message||e)};notify();return snapshot()}
+  finally{busy=false;controller=null}
+ }
+ return Object.freeze({resume,cancel,snapshot});
+}
+const api={compile,createCache,createSession,key,errorKind,checkResult};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window==='undefined'?globalThis:window);

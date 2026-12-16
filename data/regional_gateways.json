@@ -1,0 +1,484 @@
+{
+  "version": 1,
+  "revision": "20261217-stage2-v1",
+  "reviewDate": "2026-12-17",
+  "note": "Facilities and previous reference points only. Not verified vehicle gates; no automatic routing. No live availability.",
+  "gateways": [
+    {
+      "id": "kanmon-walk-h",
+      "name": "関門人道 下関入口",
+      "region": "honshu",
+      "kind": "push-walk",
+      "point": [
+        33.9653136,
+        130.9560572
+      ],
+      "status": "existing-reference",
+      "source": "public-brouter-client.js; https://kanmon.gr.jp/areamap/関門トンネル人道下関側/",
+      "detail": "既存POI。実道路スナップ120m以内の既存監査が必要"
+    },
+    {
+      "id": "kanmon-walk-k",
+      "name": "関門人道 門司入口",
+      "region": "kyushu",
+      "kind": "push-walk",
+      "point": [
+        33.9611968,
+        130.9628709
+      ],
+      "status": "existing-reference",
+      "source": "public-brouter-client.js; https://kanmon.gr.jp/areamap/関門トンネル人道門司側/",
+      "detail": "既存POI。押し歩き参考専用"
+    },
+    {
+      "id": "kanmon-road-h",
+      "name": "関門車道 下関側照合点",
+      "region": "honshu",
+      "kind": "road-tunnel",
+      "point": [
+        33.975192,
+        130.947495
+      ],
+      "status": "existing-reference",
+      "source": "public-brouter-client.js KANMON_GATES; docs/KANMON_ALL_VEHICLES.md",
+      "detail": "実経路から取得した照合点。入口道路の分割可否は工程3で確認"
+    },
+    {
+      "id": "kanmon-road-k",
+      "name": "関門車道 門司側照合点",
+      "region": "kyushu",
+      "kind": "road-tunnel",
+      "point": [
+        33.951447,
+        130.969047
+      ],
+      "status": "existing-reference",
+      "source": "public-brouter-client.js KANMON_GATES; docs/KANMON_ALL_VEHICLES.md",
+      "detail": "車道照合点。現地入口への案内確定ではない"
+    },
+    {
+      "id": "onomichi-r317",
+      "name": "尾道大橋 国道317号照合点",
+      "region": "honshu",
+      "kind": "road-anchor",
+      "point": [
+        34.40917,
+        133.216611
+      ],
+      "status": "existing-reference",
+      "source": "shimanami-web-router.js ONOMICHI_BRIDGE_ROAD_ANCHOR",
+      "detail": "本州側の接続監査用。島判定用アンカーには使用しない"
+    },
+    {
+      "id": "seto-kojima",
+      "name": "児島IC",
+      "region": "honshu",
+      "kind": "ic",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/kojima.html",
+      "detail": "E30。進入・退出方向と一般道接続点の実照合が必要"
+    },
+    {
+      "id": "seto-sakaide",
+      "name": "坂出IC",
+      "region": "shikoku",
+      "kind": "ic",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/sakaide.html",
+      "detail": "E30。坂出北ICを勝手に代用しない"
+    },
+    {
+      "id": "akashi-tarumi",
+      "name": "垂水IC/JCT",
+      "region": "honshu",
+      "kind": "ic",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/jct_ic_a.html",
+      "detail": "E28。公式に方向制限あり。方向別ランプの確認必須"
+    },
+    {
+      "id": "naruto-ic",
+      "name": "鳴門IC",
+      "region": "shikoku",
+      "kind": "ic",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/jct_ic_a.html",
+      "detail": "E28。大鳴門橋を含む接続を監査"
+    },
+    {
+      "id": "kanmon-shimonoseki",
+      "name": "下関IC",
+      "region": "honshu",
+      "kind": "ic",
+      "status": "identification-pending",
+      "point": null,
+      "source": "https://www.w-nexco.co.jp/",
+      "detail": "関門橋候補。公式個別IC・方向・一般道接続点の照合待ち"
+    },
+    {
+      "id": "kanmon-moji",
+      "name": "門司IC",
+      "region": "kyushu",
+      "kind": "ic",
+      "status": "identification-pending",
+      "point": null,
+      "source": "https://www.w-nexco.co.jp/",
+      "detail": "関門橋候補。公式個別IC・方向・一般道接続点の照合待ち"
+    },
+    {
+      "id": "shimanami-north",
+      "name": "西瀬戸道 尾道側",
+      "region": "honshu",
+      "kind": "ic",
+      "status": "identification-pending",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/",
+      "detail": "具体的IC・本州接続を確認待ち"
+    },
+    {
+      "id": "shimanami-south",
+      "name": "西瀬戸道 今治側",
+      "region": "shikoku",
+      "kind": "ic",
+      "status": "identification-pending",
+      "point": null,
+      "source": "https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/",
+      "detail": "具体的IC・一般道接続を確認待ち"
+    },
+    {
+      "id": "hiroshima",
+      "name": "広島港 松山行フェリー",
+      "region": "honshu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.city.hiroshima.lg.jp/facility/port/1026902/1026903/1014519.html",
+      "detail": "車両入口を旅客ビルと区別。便別桟橋・道路座標未照合"
+    },
+    {
+      "id": "kure",
+      "name": "呉港 松山行フェリー",
+      "region": "honshu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/",
+      "detail": "車両受付・桟橋の道路接続待ち"
+    },
+    {
+      "id": "matsuyama",
+      "name": "松山観光港",
+      "region": "shikoku",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.kankoko.com/contents/timetable.html",
+      "detail": "車両切符売場と乗船ゲート。三津浜港と別"
+    },
+    {
+      "id": "yanai",
+      "name": "柳井港",
+      "region": "honshu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.boyoferry.co.jp/c_port-yanai.html",
+      "detail": "車両乗船口の座標待ち"
+    },
+    {
+      "id": "mitsuhama",
+      "name": "三津浜港",
+      "region": "shikoku",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.boyoferry.co.jp/c_port-mitsuhama.html",
+      "detail": "松山観光港と別。車両乗船口の座標待ち"
+    },
+    {
+      "id": "kobe",
+      "name": "神戸三宮フェリーターミナル",
+      "region": "honshu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://ferry.co.jp/home/ports-all/kobe/",
+      "detail": "神戸市中央区新港町3-7。車両ゲートは未照合"
+    },
+    {
+      "id": "takamatsu",
+      "name": "高松東港 ジャンボフェリー",
+      "region": "shikoku",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://ferry.co.jp/home/ports-all/",
+      "detail": "高松市朝日町5-12-1。高松港の他航路と区別"
+    },
+    {
+      "id": "misaki",
+      "name": "三崎港 国道九四フェリー",
+      "region": "shikoku",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.koku94.jp/access/",
+      "detail": "伊方町三崎1700-2。車両ゲート未照合"
+    },
+    {
+      "id": "saganoseki",
+      "name": "佐賀関港 国道九四フェリー",
+      "region": "kyushu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.koku94.jp/access/",
+      "detail": "大分市佐賀関太田750-69。車両ゲート未照合"
+    },
+    {
+      "id": "aomori",
+      "name": "青森港 青函フェリー",
+      "region": "honshu",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "detail": "津軽海峡フェリーの乗場と区別"
+    },
+    {
+      "id": "hakodate",
+      "name": "函館港 青函フェリー",
+      "region": "hokkaido",
+      "kind": "port",
+      "status": "facility-confirmed",
+      "point": null,
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "detail": "津軽海峡フェリーのターミナルを代用しない"
+    }
+  ],
+  "shimanami": [
+    {
+      "id": "shimanami-1",
+      "name": "因島大橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.360755720624766,
+            133.19287540515592
+          ],
+          "exit": [
+            34.3540508047984,
+            133.17152656920274
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.3540508047984,
+            133.17152656920274
+          ],
+          "exit": [
+            34.360755720624766,
+            133.19287540515592
+          ]
+        }
+      }
+    },
+    {
+      "id": "shimanami-2",
+      "name": "生口橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.3038434,
+            133.1536838
+          ],
+          "exit": [
+            34.305503,
+            133.1464227
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.305503,
+            133.1464227
+          ],
+          "exit": [
+            34.3038434,
+            133.1536838
+          ]
+        }
+      }
+    },
+    {
+      "id": "shimanami-3",
+      "name": "多々羅大橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.2656722,
+            133.0681592
+          ],
+          "exit": [
+            34.25739879415057,
+            133.05561114718085
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.25739879415057,
+            133.05561114718085
+          ],
+          "exit": [
+            34.2656722,
+            133.0681592
+          ]
+        }
+      }
+    },
+    {
+      "id": "shimanami-4",
+      "name": "大三島橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.21741952492911,
+            133.0525638757783
+          ],
+          "exit": [
+            34.21357701118019,
+            133.0580810513359
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.21357701118019,
+            133.0580810513359
+          ],
+          "exit": [
+            34.21741952492911,
+            133.0525638757783
+          ]
+        }
+      }
+    },
+    {
+      "id": "shimanami-5",
+      "name": "伯方・大島大橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.1989912,
+            133.0774513
+          ],
+          "exit": [
+            34.1903256,
+            133.0702827
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.1903256,
+            133.0702827
+          ],
+          "exit": [
+            34.1989912,
+            133.0774513
+          ]
+        }
+      }
+    },
+    {
+      "id": "shimanami-6",
+      "name": "来島海峡大橋",
+      "source": "tests/fixtures/shimanami_bridge_approaches.json",
+      "status": "existing-reference",
+      "directions": {
+        "forward": {
+          "entry": [
+            34.1295893,
+            133.0183398
+          ],
+          "exit": [
+            34.111267,
+            132.9759412
+          ]
+        },
+        "reverse": {
+          "entry": [
+            34.111267,
+            132.9759412
+          ],
+          "exit": [
+            34.1295893,
+            133.0183398
+          ]
+        }
+      }
+    }
+  ],
+  "links": {
+    "kanmon-walk": [
+      "kanmon-walk-h",
+      "kanmon-walk-k"
+    ],
+    "kanmon-road": [
+      "kanmon-road-h",
+      "kanmon-road-k"
+    ],
+    "kanmon-highway": [
+      "kanmon-shimonoseki",
+      "kanmon-moji"
+    ],
+    "shimanami-highway": [
+      "shimanami-north",
+      "shimanami-south"
+    ],
+    "shimanami-moped": null,
+    "seto-highway": [
+      "seto-kojima",
+      "seto-sakaide"
+    ],
+    "akashi-naruto": [
+      "akashi-tarumi",
+      "naruto-ic"
+    ],
+    "hiroshima-matsuyama": [
+      "hiroshima",
+      "matsuyama"
+    ],
+    "kure-matsuyama": [
+      "kure",
+      "matsuyama"
+    ],
+    "yanai-mitsuhama": [
+      "yanai",
+      "mitsuhama"
+    ],
+    "kobe-takamatsu": [
+      "kobe",
+      "takamatsu"
+    ],
+    "misaki-saganoseki": [
+      "misaki",
+      "saganoseki"
+    ],
+    "aomori-hakodate": [
+      "aomori",
+      "hakodate"
+    ]
+  }
+}
