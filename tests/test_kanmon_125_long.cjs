@@ -74,3 +74,15 @@ test('app separates pedestrian reference from road GPX and pauses road guidance'
  assert.match(a,/state\.routeType==='kanmon50'&&\(state\.awaitingBridge\|\|state\.islandIndex!==1\)/);
  assert.match(a,/エンジンを止めて押し歩き/);
 });
+
+test('large bike tunnel search adds verified vehicle portal stops, not the pedestrian path',async()=>{
+ global.location={href:'https://penta2026.github.io/b_navi/'};
+ const big=fs.readFileSync(path.join(__dirname,'../profiles/bn_big_general.brf'),'utf8'),calls=[];
+ const r=await c.query([S,G],2,1,async(u,o)=>{
+  const s=String(u);if(s.endsWith('.brf'))return new Response(big);
+  if(s.endsWith('/profile'))return new Response('{"id":"custom_big_kanmon_via"}');
+  calls.push(new URL(u).searchParams.get('lonlats'));return Response.json(fixture());
+ },null,uiGeneralSettings(null,false,2),{allowLongGeneral:true});
+ assert.equal(calls[0],[S,N,Q,G].map(p=>p[1]+','+p[0]).join('|'));
+ assert.equal(r.kanmonAudit.tunnelRows,1);
+});

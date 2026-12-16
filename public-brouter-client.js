@@ -332,7 +332,12 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  else if(builtinCar)progress('profile','公開BRouter：標準自動車（car-fast）を使用中…');
  else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
  let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125);
- const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',points.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx',String(alternative));url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
+ // For the large-bike Kanmon search, split the server's search at the
+ // observed road tunnel portals, not the interior or pedestrian entrances.
+ // Original start/goal and returned road geometry remain unchanged.
+ const routePoints=kanmon125&&Number(vehicle)===2?
+  [points[0],...(points[0][0]>=34.05?[KANMON_GATES[0],KANMON_GATES.at(-1)]:[KANMON_GATES.at(-1),KANMON_GATES[0]]),points[1]]:points;
+ const calc=async()=>{const url=new URL(SERVER);url.searchParams.set('lonlats',routePoints.map(p=>p[1]+','+p[0]).join('|'));url.searchParams.set('profile',id);url.searchParams.set('alternativeidx',String(alternative));url.searchParams.set('format','geojson');url.searchParams.set('timode','3');if(nogos.length)url.searchParams.set('nogos',nogos.map(n=>n.point[1].toFixed(6)+','+n.point[0].toFixed(6)+','+n.radius).join('|'));
  return publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});};
  progress('route','公開BRouter：道路ルートを計算中…');
  let r;

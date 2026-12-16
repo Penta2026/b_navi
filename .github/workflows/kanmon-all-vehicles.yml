@@ -26,5 +26,8 @@ jobs:
           candidate=$?
           set -e
           python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"
-      - name: Live BRouter Hiroshima to Moji 126cc and separate 50cc approach roads
-        run: node tools/probe_kanmon_all_live.cjs
+      - name: Live 126cc Kanmon roadway
+        run: node tools/probe_kanmon_all_live.cjs big
+      - name: Live 50cc separate approach roads
+        if: always()
+        run: node tools/probe_kanmon_all_live.cjs push
