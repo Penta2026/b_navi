@@ -1,0 +1,36 @@
+name: Ordinary and additional route coordination
+on:
+  push:
+    branches: [fix/route-coordinator]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check public-brouter-client.js && node --check dig-loop-core.js && node --check sw.js
+      - run: node --test tests/test_route_coordinator.cjs tests/test_dig_long_preview.cjs tests/test_general_long_search.cjs tests/test_kanmon_125_long.cjs tests/test_fasttravel_osrm.cjs tests/test_fasttravel_standard_car.cjs tests/test_brouter_watchdog.cjs tests/dig-loop-core.test.cjs tests/dig-access.test.cjs tests/dig-options.test.cjs tests/test_shimanami_http403_pacing.cjs tests/test_public_brouter.cjs tests/weather-avoid-release.test.cjs
+      - name: Compare existing failures with main
+        run: |
+          git fetch --depth=1 origin ce69dca9cf5ddd717f430403f36cc1d8e1437777
+          git worktree add --detach "$RUNNER_TEMP/baseline" ce69dca9cf5ddd717f430403f36cc1d8e1437777
+          set +e
+          (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
+          base=$?
+          node --test tests/test_*.cjs tests/*.test.cjs > "$RUNNER_TEMP/candidate.tap" 2>&1
+          candidate=$?
+          set -e
+          python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.58.0 && python -m playwright install chromium
+      - name: Browser guide then DIG and back to guide (mock router)
+        run: python tools/test_route_coordinator_browser.py
+      - name: One real browser guide request with candidate assets
+        run: python tools/test_route_coordinator_browser.py live
