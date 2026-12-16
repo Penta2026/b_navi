@@ -3,8 +3,8 @@ const fs=require('node:fs'),c=require('../public-brouter-client.js'),t=require('
 const base=fs.readFileSync('profiles/bn_125_general.brf','utf8');
 const custom=t.normalize({preferences:t.normalizePreferences(null)},1);
 const compiled=t.tuneProfile(base,custom,1,1);
-const brf=c.longGeneralProfile(compiled.replace('    switch toll=yes 10000\n',''));
-if(brf===compiled||brf.includes('    switch toll=yes 10000'))throw Error('probe profile not created');
+const brf=c.longGeneralProfile(compiled);
+if(brf===compiled||!brf.includes('    switch toll=yes 10000'))throw Error('probe profile not created');
 const points=[[34.397,132.459],[33.5902,130.4017]];
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function run(){
