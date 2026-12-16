@@ -100,7 +100,13 @@
  function expectedDirection(points){
   if(!Array.isArray(points))return null;
   const pairs=[];
-  for(let i=1;i<points.length;i++)if(potential([points[i-1],points[i]]))pairs.push(points[i-1][1]<points[i][1]?'west':'east');
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i];
+   if(!valid(a)||!valid(b))continue;
+   const opposite=(a[1]<135.925&&b[1]>135.946)||(b[1]<135.925&&a[1]>135.946);
+   if(opposite&&meters(a,CENTER)<=75000&&meters(b,CENTER)<=75000&&proximity(CENTER,[a,b])<=22000)
+    pairs.push(a[1]<b[1]?'west':'east');
+  }
   if(pairs.length>1)throw Error('複数回の琵琶湖大橋横断を含む旅程は単一横断モードの対象外です。経由地点を確認してね');
   return pairs[0]||null;
  }
@@ -149,7 +155,12 @@
   if(audit.invalid||audit.crossings.length!==1)return false;
   // Never force a waypoint behind a rider who is already on the bridge.
   if(within(position)&&position[1]>WEST_GATE&&position[1]<EAST_GATE)return false;
-  return closest<=250&&index<=audit.crossings[0].entryIndex&&index<bridgeIdx;
+  if(closest>250){
+   const crossing=audit.crossings[0];
+   const past=within(position)&&(crossing.to==='east'?position[1]>=EAST_GATE:position[1]<=WEST_GATE);
+   return !past;
+  }
+  return index<=audit.crossings[0].entryIndex&&index<bridgeIdx;
  }
  return Object.freeze({CENTER,meters,proximity,potential,plan,verify,crossingAudit,querySingleCrossing,isAhead});
 });
