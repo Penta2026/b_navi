@@ -355,15 +355,17 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
   !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
  const kanmon125=ordinaryGeneral&&kanmon125Potential(points);
- const pushLeg=requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&Number(mode)===1&&
+ const regionalPush=requestOptions?.regionalPushLeg===true;
+ if(regionalPush&&(Number(vehicle)!==0||points.length!==2||requestOptions?.allowCarFallback))throw Error('人道接続条件が不正です');
+ const pushLeg=regionalPush|| (requestOptions?.kanmonPushLeg===true&&Number(vehicle)===0&&Number(mode)===1&&
   requestOptions?.digStyle===undefined&&(!isCustomized||standardGeneralPrefs)&&points.length===2&&
-  !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0;
+  !requestOptions?.nogos?.length&&(requestOptions?.alternativeIndex??0)===0);
  const longDig=requestOptions?.allowLongDig===true&&[0,1,2].includes(Number(vehicle))&&Number(mode)===1&&
   points.length>=3&&geoMeters(points[0],points.at(-1))<=.01&&
   points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
   !requestOptions?.nogos?.length&&(requestOptions?.digStyle!==undefined||!isCustomized);
  const longGeneral=longDig||pushLeg||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
- const cacheKey=longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?':kanmon-push-leg-v1':kanmon125?':kanmon125-v1':':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?':kanmon125-v1':':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -432,7 +434,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={kanmonAudit,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={kanmonAudit,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
