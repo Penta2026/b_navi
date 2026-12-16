@@ -1,0 +1,33 @@
+name: Biwako single crossing checks
+on:
+  push:
+    branches: [fix/biwako-single-crossing]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check app.js && node --check biwako-bridge.js && node --check sw.js
+      - run: node --test tests/test_biwako_single_crossing.cjs
+      - name: Compare regression failures with pre-change main
+        run: |
+          git fetch --depth=1 origin 6dc8dff619c48a8ccd8e38603b02466858867225
+          git worktree add --detach "$RUNNER_TEMP/baseline" 6dc8dff619c48a8ccd8e38603b02466858867225
+          set +e
+          (cd "$RUNNER_TEMP/baseline" && node --test tests/test_*.cjs tests/*.test.cjs) > "$RUNNER_TEMP/baseline.tap" 2>&1
+          base=$?
+          node --test tests/test_*.cjs tests/*.test.cjs > "$RUNNER_TEMP/candidate.tap" 2>&1
+          candidate=$?
+          set -e
+          python tools/compare_fuel_regression.py "$RUNNER_TEMP/baseline.tap" "$RUNNER_TEMP/candidate.tap" "$base" "$candidate"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: biwako-regression
+          path: ${{ runner.temp }}/*.tap

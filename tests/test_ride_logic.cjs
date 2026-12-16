@@ -33,7 +33,9 @@ test('app integrates live route recovery and end-of-trip without changing origin
  const app=src('app.js');
  assert.match(app,/function rerouteFromGps\(/);
  assert.match(app,/const basePoints=\[state\.location\.slice\(\),\.\.\.dest\]/);
- assert.match(app,/const points=bridgePending\?BNaviBiwakoBridge\.plan\(basePoints\)\.points:basePoints/);
+ assert.match(app,/const points=basePoints;/);
+ assert.match(app,/bridgePending\s*\?await queryBiwakoRoad\(points,rerouteVehicle/);
+ assert.match(app,/keepBridge=bridgePending/);
  assert.match(app,/state\.offRoutePolicy\?\.observe/);
  assert.match(app,/function observeDestination\(/);
  assert.match(app,/announceArrival\('目的地に到着しました/);
