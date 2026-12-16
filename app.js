@@ -835,15 +835,32 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
     if(p.coast)throw Error('しまなみ原付専用の橋渡りでは海岸道路の強制経由をまだ適用できません。海沿いオプションをOFFにしてね。');
     await calculateShimanamiWeb(points,version);
    }
+   else if(biwakoBridgeSelected){
+     // Bridge verification takes precedence over optional coastal alternatives.
+     // The selected tuning is retained, including the coastal preference.
+     if(p.coast){
+      const baseline=await queryBiwakoRoad(points,$('vehicle').value,state.activeRoutingMode,
+       progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning,{reviewArrival:true},version);
+      if(version!==routePlanVersion)return;
+      let assessment=null,note='琵琶湖大橋の一度の横断を優先。海沿い度は未評価です。';
+      try{
+       if(typeof BNaviCoastCorridor!=='undefined'){
+        const coastData=await BNaviCoastCorridor.load(fetch);
+        assessment=BNaviCoastCorridor.scoreTrack(baseline.track.points,coastData);
+        note='琵琶湖大橋の一度の横断を優先し、沿岸の概略形状と照合しました。';
+       }
+      }catch{}
+      if(version!==routePlanVersion)return;
+      await calculatePublicRoute(points,version,{points,anchors:points.slice(1,-1),source:'Bridge-first coastal assessment',prechecked:true,assessment,note,manual:points.length>2},baseline);
+     }else await calculatePublicRoute(points,version);
+   }
    else if(p.coast){
      if(typeof BNaviCoastCorridor==='undefined')throw Error('沿岸景観コリドー評価モジュールがありません。アプリを更新してね。');
      // Compute legal road network FIRST, regardless of coastline availability.
      // Never call public Overpass from interactive coastal route planning.
      setMessage('🌊 まず通常の道路ルートを計算中…');
-     const coastProgress=progress=>{if(version===routePlanVersion)setMessage(progress.message);};
-     const baseline=await (biwakoBridgeSelected
-      ?queryBiwakoRoad(points,$('vehicle').value,state.activeRoutingMode,coastProgress,state.activeRouteTuning,{reviewArrival:true},version)
-      :BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,coastProgress,state.activeRouteTuning,{reviewArrival:true}));
+     const baseline=await BNaviPublicBrouter.query(points,$('vehicle').value,state.activeRoutingMode,fetch,
+      progress=>{if(version===routePlanVersion)setMessage(progress.message);},state.activeRouteTuning,{reviewArrival:true});
      if(version!==routePlanVersion)return;
      let selected=baseline,selectedPoints=points,coastData=null,assessment=null;
      let note='沿岸形状データを確認できないため、海沿い度は未評価です。';
@@ -857,7 +874,7 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
      if(version!==routePlanVersion)return;
      // Compare only established, ROAD-centred local anchors (currently R185).
      // More corridor files can be added later without involving Overpass.
-     if(!biwakoBridgeSelected&&coastData&&assessment&&assessment.classification!=='coastal-corridor'&&points.length===2
+     if(coastData&&assessment&&assessment.classification!=='coastal-corridor'&&points.length===2
         &&typeof BNaviCoastRoute!=='undefined'){
       const alternate=BNaviCoastRoute.bundledPlan(points);
       if(alternate&&alternate.anchors.length){

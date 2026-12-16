@@ -24,3 +24,18 @@ test('reject repeated bridge; retry bounded alternatives, no geometry editing',a
 test('do not force bridge behind rider',()=>{
  assert.equal(b.isAhead(W,good),true);assert.equal(b.isAhead(E,good),false);assert.equal(b.isAhead(c,good),false);
 });
+
+test('ordinary alternatives fail then use centre as last resort, preserving original via order',async()=>{
+ const via=[35.124,135.919],points=[W,via,E],calls=[];
+ const result={track:{points:good},gpx:'returned'};
+ assert.equal(await b.querySingleCrossing(points,async(p,a)=>{calls.push([p,a]);return calls.length===3?result:{track:{points:loop}}}),result);
+ assert.equal(calls.length,3);assert.deepEqual(calls[2][0].filter(p=>p!==undefined).filter(p=>JSON.stringify(p)!==JSON.stringify(b.CENTER)),points);
+});
+test('app routes special bridge and GPS reroute through validated helper, ordinary coast remains separate',()=>{
+ const fs=require('node:fs'),path=require('node:path'),app=fs.readFileSync(path.join(__dirname,'../app.js'),'utf8');
+ assert.match(app,/return BNaviBiwakoBridge\.querySingleCrossing\(points/);
+ assert.match(app,/else if\(biwakoBridgeSelected\)\{/);
+ assert.match(app,/bridgePending\s*\?await queryBiwakoRoad\(points,rerouteVehicle/);
+ assert.match(app,/else if\(p.coast\)\{[\s\S]*?const baseline=await BNaviPublicBrouter\.query\(points/);
+ assert.match(app,/if\(biwakoBridgeSelected\)BNaviBiwakoBridge\.verify\(result\.track\.points\)/);
+});
