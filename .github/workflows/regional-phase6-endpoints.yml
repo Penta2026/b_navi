@@ -1,7 +1,7 @@
 name: Phase 6.1 endpoint review regression
 on:
   push:
-    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter', 'fix/phase6-ferry-per-leg-ui', 'fix/phase6-dig-efficiency-long-split', 'fix/phase6-split-road-handoff', 'fix/phase6-split-reversal', 'fix/phase6-fixed-tunnel', 'fix/phase6-return-seed-checkpoint', 'fix/phase6-short-seam-recovery', 'fix/phase6-stable-baseline-first', 'fix/phase6-base-substage-resume', 'fix/public-routing-stability', 'fix/kanmon-fasttravel-highway-road']
+    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter', 'fix/phase6-ferry-per-leg-ui', 'fix/phase6-dig-efficiency-long-split', 'fix/phase6-split-road-handoff', 'fix/phase6-split-reversal', 'fix/phase6-fixed-tunnel', 'fix/phase6-return-seed-checkpoint', 'fix/phase6-short-seam-recovery', 'fix/phase6-stable-baseline-first', 'fix/phase6-base-substage-resume', 'fix/public-routing-stability', 'fix/kanmon-fasttravel-highway-road', 'fix/mobile-app-update']
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,3 +30,4 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser_runtime_preference_toggle.py
       - run: python tests/browser_ferry_national_modal.py
+      - run: python tests/browser_mobile_app_update.py

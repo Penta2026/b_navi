@@ -1920,7 +1920,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.19';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.20';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2218,18 +2218,28 @@ function bindAppUpdater(){
   if(navigator.onLine===false){setMessage('オフラインでは最新版を取得できません。通信できるときに更新してね。',true);return;}
   updating=true;button.disabled=true;button.textContent='更新中…';
   try{
-   // Drop ONLY the app shell. Never delete offline map tiles, GPX inbox,
-   // route records, or saved user preferences.
+   // An installing worker may already be caching a newer app shell.
+   // Delete only positively identified older versioned application caches.
+   // The worker also removes obsolete shells after successful activation.
+   // Offline map tiles, GPX inbox, route records and preferences stay intact.
    if('serviceWorker' in navigator){
     const reg=await navigator.serviceWorker.getRegistration();
     if(reg)await reg.update();
    }
    if(typeof caches!=='undefined'){
+    const current=BNAVI_RUNNING_VERSION.match(/^v(\d+)-dev(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+    const olderShell=name=>{
+     if(!name.startsWith('bnavi-pc-pwa-'))return false;
+     const version=name.match(/^bnavi-pc-pwa-(?:\d{8}-)?(\d+)-dev(\d+)\.(\d+)\.(\d+)(?:-|$)/)?.slice(1).map(Number);
+     if(!current||!version)return false;
+     const difference=version.findIndex((value,index)=>value!==current[index]);
+     return difference>=0&&version[difference]<current[difference];
+    };
     const keys=await caches.keys();
-    await Promise.all(keys.filter(k=>k.startsWith('bnavi-pc-pwa-')).map(k=>caches.delete(k)));
+    await Promise.all(keys.filter(olderShell).map(k=>caches.delete(k)));
    }
    const url=new URL(location.href);
-   url.searchParams.set('bnavi_build','20261216-route-coordinator-v1');
+   url.searchParams.set('shell_recovery',BNAVI_RUNNING_VERSION);
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
