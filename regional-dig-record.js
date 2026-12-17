@@ -15,12 +15,12 @@ function validate(record,deps){
  const {hint,catalogue}=deps;
  if(record?.version!==4||record.kind!=='regional-dig-planning'||record.navigable!==false||typeof hint!=='function'||!catalogue)throw Error('広域ディグ保存形式が不正です');
  const snapshot=record.snapshot,p=snapshot?.regionalPlan,c=p?.context;
- const phase4=c?.adapterRevision==='phase4-seto-dev1'?'seto':c?.adapterRevision==='phase4-akashi-dev1'?'akashi':null;
+ const phase4=c?.adapterRevision==='phase4-seto-dev1'?'seto':c?.adapterRevision==='phase4-akashi-dev1'?'akashi':c?.adapterRevision==='phase4-e76-dev1'?'e76':null;
  const connectorData=phase4?deps[phase4]:null;
- const connector=phase4==='seto'?root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null):phase4==='akashi'?root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null):null;
+ const connector=phase4==='e76'?root.BNaviRegionalE76||(typeof require==='function'?require('./regional-e76.js'):null):phase4==='seto'?root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null):phase4==='akashi'?root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null):null;
  if(!p?.executable||c?.journey!=='dig'||c.profileRevision!==PROFILE||(phase4?(!connector||!connectorData||c.catalogueRevision!==connectorData.sourceSha256):(!ADAPTERS.has(c.adapterRevision)||c.catalogueRevision!==catalogue.revision)))throw Error('広域資料・BRF版が異なります。再計算してください');
  const crossing=record.crossing;
- if(!(phase4?(c.vehicle===2?[phase4==='seto'?'seto-highway':'akashi-naruto']:[]):c.vehicle===0?['kanmon-walk']:c.vehicle===1?['kanmon-road']:c.vehicle===2?['kanmon-road','kanmon-highway']:[]).includes(crossing))throw Error('車種別横断条件不一致');
+ if(!(phase4?(c.vehicle===2?[phase4==='seto'?'seto-highway':phase4==='e76'?'shimanami-highway':'akashi-naruto']:[]):c.vehicle===0?['kanmon-walk']:c.vehicle===1?['kanmon-road']:c.vehicle===2?['kanmon-road','kanmon-highway']:[]).includes(crossing))throw Error('車種別横断条件不一致');
  const req=c.options?.request??{},alt=req.regionalDigAlternative??0;
  if(Object.keys(req).some(k=>!['regionalDigAlternative','regionalDigAlternativeLeg'].includes(k))||![0,1,2].includes(alt)||(alt?req.regionalDigAlternativeLeg!==p.points.length-1:req.regionalDigAlternativeLeg!==undefined))throw Error('未対応の保存計算条件');
  const points=loop.validateLoop(p.points),regions=points.map(x=>phase4?(root.BNaviRegionalShikoku||(typeof require==='function'?require('./regional-shikoku.js'):null)).mainland(x)||hint(x).region:hint(x).region);
@@ -57,7 +57,7 @@ function create(item,deps){
 function roadGpx(record,deps){
  const v=validate(record,deps),roads=v.sections.filter(s=>s.type==='road');
  if(!roads.length)throw Error('道路区間なし');
- const names={road:'Ordinary road','road-tunnel':'Kanmon road tunnel',highway:record.crossing==='seto-highway'?'Seto highway':record.crossing==='akashi-naruto'?'Akashi Naruto highway':'Kanmon highway'};
+ const names={road:'Ordinary road','road-tunnel':'Kanmon road tunnel',highway:record.crossing==='seto-highway'?'Seto highway':record.crossing==='akashi-naruto'?'Akashi Naruto highway':record.crossing==='shimanami-highway'?'Shimanami highway':'Kanmon highway'};
  // Separate trk elements, not one flattened line; no rte or automatic cue data.
  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi regional planning preview" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>Planning only. Separate road tracks; gaps and walking sections are not connected. Verify local restrictions.</desc></metadata>'+roads.map(s=>'<trk><name>'+s.id+' '+names[s.kind]+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
 }
