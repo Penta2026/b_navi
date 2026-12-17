@@ -10,7 +10,8 @@ const highways={'seto-highway':['seto','BNaviRegionalSeto','./regional-seto.js',
 const marker=s=>['ferry','moped-bridge-reference'].includes(s.kind);
 function highway(id,deps){const h=highways[id];if(!h||!deps[h[0]])fail('高速接続資料なし');return {api:get(h[1],h[2]),data:deps[h[0]],query:h[3]};}
 function compile(spec,selected,deps){
- const {ferry,ports,audits}=deps,{points,vehicle,journey,style,options={}}=spec;
+ const {ports,audits}=deps,{points,vehicle,journey,style,options={}}=spec;
+ const ferry=selected?.catalogueRevision===deps.nationalFerry?.revision?deps.nationalFerry:deps.ferry;
  const regions=U.classify(points,S);if(regions.some(x=>!x))fail('陸地判定不確実');
  const plan=F.plan(ferry,{points,regions,vehicle,journey,style});
  if(selected?.catalogueRevision!==ferry.revision||!Array.isArray(selected.choices))fail('選択資料が一致しません');
@@ -37,6 +38,7 @@ function compile(spec,selected,deps){
    }
    add('road',last.gate.point,l.to,l.index,{portFrom:last.id,referenceRevision:last.sourceSha256});
   }else if(chosen.kind==='road'){
+   if([l.fromRegion,l.toRegion].includes('kyushu'))fail('関門とフェリーの混合旅程は未統合。関門のみの旅程は既存の案内を使用してください。');
    const c=C.chooseLeg({from:l.from,to:l.to,fromRegion:l.fromRegion,toRegion:l.toRegion,vehicle,ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'},deps);
    if(!['highway','moped-bridge'].includes(c.kind)||c.name!==chosen.name)fail('道路横断選択不一致');
    if(c.kind==='highway'){
@@ -110,8 +112,8 @@ async function calculate(spec,selected,deps,opts={}){
  return {plan:p,baselinePlan,baseline,candidates:budget.accepted,rejected:budget.rejected,navigable:false};
 }
 async function load(bridgeData,netFetch=fetch){
- const [raw,ref,audits]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
- const ferry=F.createCatalogue(raw);return {...bridgeData,ferry,ports:Port.catalogue(ref,ferry),audits};
+ const [raw,ref,audits,extra]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit','ferry_national_catalogue'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
+ const ferry=F.createCatalogue(raw),nationalFerry=F.extend(raw,extra);return {...bridgeData,ferry,nationalFerry,ports:Port.catalogue(ref,nationalFerry),audits};
 }
 function revalidate(plan,snapshot,deps){
  const c=plan.context,rebuilt=compile({points:plan.points,vehicle:c.vehicle,journey:c.journey,style:c.style,options:c.options},c.selection,deps);
