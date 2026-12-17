@@ -5,7 +5,7 @@
  */
 (function(root){'use strict';
 const get=(name,path)=>root[name]||(typeof require==='function'?require(path):null);
-const S=get('BNaviRegionalShikoku','./regional-shikoku.js'),P=get('BNaviRegionalRoutePlan','./regional-route-plan.js');
+const P=get('BNaviRegionalRoutePlan','./regional-route-plan.js');
 const Seto=get('BNaviRegionalSeto','./regional-seto.js'),Akashi=get('BNaviRegionalAkashiNaruto','./regional-akashi.js');
 const ids=['shimanami-highway','seto-highway','akashi-naruto'];
 const labels={'shimanami-highway':'しまなみ海道（高速）','shimanami-moped':'しまなみ海道（原付通路）','seto-highway':'瀬戸大橋','akashi-naruto':'明石海峡大橋・大鳴門橋','kobe-takamatsu':'神戸～高松フェリー','uno-miyanoura-takamatsu':'宇野～直島（宮浦）～高松フェリー乗継候補'};
@@ -40,7 +40,7 @@ function chooseLeg({from,to,fromRegion,toRegion,vehicle,ferryPolicy='alternative
  const west=best.id==='shimanami-highway';
  const ferry=best.id==='akashi-naruto'?'kobe-takamatsu':best.id==='seto-highway'?'uno-miyanoura-takamatsu':null;
  if(vehicle<2||highwayPolicy==='avoid'){
-  if(west&&vehicle<2)return {...result,kind:'moped-bridge',id:'shimanami-moped',name:labels['shimanami-moped'],requiresVerification:true};
+  if(west&&vehicle<2&&ferryPolicy!=='prefer')return {...result,kind:'moped-bridge',id:'shimanami-moped',name:labels['shimanami-moped'],requiresVerification:true};
   if(ferryPolicy==='avoid')return {...result,kind:'unresolved',id:null,reason:'利用可能な近隣横断を確認できません。しまなみへ強制迂回しません。'};
   if(!ferry)return {...result,kind:'ferry-pending',id:null,name:'西側フェリー候補',reason:'工程5で港と車種条件を確認'};
   return {...result,kind:'ferry-pending',id:ferry,name:labels[ferry],requiresVerification:true,requiresApproval:true,reason:'フェリーの便・乗継・車種・港接続を工程5で確認'};
