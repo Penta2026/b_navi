@@ -1,0 +1,38 @@
+name: Kanmon IC live diagnostic
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/kanmon-ic-live.yml','tools/probe_kanmon_ic_live.cjs']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: kanmon-ic-live
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49939773120
+          name: kanmon-ic-evidence
+          path: previous-osm
+      - run: node --check tools/probe_kanmon_ic_live.cjs
+      - run: node tools/probe_kanmon_ic_live.cjs previous-osm/raw.json honshu-to-kyushu
+      - run: |
+          sleep 5
+          node tools/probe_kanmon_ic_live.cjs previous-osm/raw.json kyushu-to-honshu
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kanmon-ic-live
+          path: kanmon-ic-live/
+          if-no-files-found: ignore
+          retention-days: 14
