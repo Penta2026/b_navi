@@ -32,7 +32,10 @@ function profile(base,fastRoad){
 }
 function audit(data,track,direction){
  const result=reference(direction),line=result.line,points=[result.entry,result.mid,result.exit];
- if(!Array.isArray(track?.points)||track.points.length<2||!track.points.every(valid)||!Number.isFinite(track.meters)||track.meters<=0)throw Error('IC audit: invalid track');
+ if(!Array.isArray(track?.points)||track.points.length<2)throw Error('IC audit: invalid track (missing points)');
+ if(!Number.isFinite(track.meters)||track.meters<=0)throw Error('IC audit: invalid track (missing or invalid distance)');
+ const invalidIndex=track.points.findIndex(p=>!valid(p));
+ if(invalidIndex!==-1)throw Error('IC audit: invalid track (coordinate outside IC region or invalid at point '+invalidIndex+')');
  const ref=line.map(p=>[(p[0]-line[0][0])*111195,(p[1]-line[0][1])*111195*Math.cos(line[0][0]*Math.PI/180)]);
  const xy=p=>[(p[0]-line[0][0])*111195,(p[1]-line[0][1])*111195*Math.cos(line[0][0]*Math.PI/180)];
  const total=ref.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-ref[i][0],p[1]-ref[i][1]),0);
