@@ -44,6 +44,86 @@
       "source": "https://www.kankoko.com/contents/timetable.html",
       "terminalWay": 988708956,
       "accessNote": "車両切符売場・フェリー駐車場。旅客Cゲートとは区別。"
+    },
+    {
+      "id": "kure",
+      "center": [
+        34.2405,
+        132.5567
+      ],
+      "radius": 0.004,
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "accessNote": "松山行4番のりば。大型車待機場側。"
+    },
+    {
+      "id": "yanai",
+      "center": [
+        33.9569,
+        132.1335
+      ],
+      "radius": 0.005,
+      "source": "https://www.boyoferry.co.jp/c_port-yanai.html",
+      "accessNote": "防予フェリー車両入口。平郡航路と区別。"
+    },
+    {
+      "id": "mitsuhama",
+      "center": [
+        33.865,
+        132.7095
+      ],
+      "radius": 0.004,
+      "source": "https://www.boyoferry.co.jp/smp/port-mitsuhama.html",
+      "accessNote": "防予フェリー側の車両入口。"
+    },
+    {
+      "id": "kobe",
+      "center": [
+        34.681,
+        135.197
+      ],
+      "radius": 0.009,
+      "source": "https://ferry.co.jp/home/ports-all/kobe/",
+      "accessNote": "新港第3突堤、宮崎行と共用の車両ターミナル。"
+    },
+    {
+      "id": "takamatsu-east",
+      "center": [
+        34.35418,
+        134.07399
+      ],
+      "radius": 0.005,
+      "source": "https://ferry.co.jp/home/ports-all/takamatsu/",
+      "accessNote": "朝日町5-12-1、ジャンボフェリー。"
+    },
+    {
+      "id": "uno",
+      "center": [
+        34.49298,
+        133.95222
+      ],
+      "radius": 0.004,
+      "source": "https://shikokukisen.com/routes/",
+      "accessNote": "宮浦行車両フェリー、旅客船のりばと区別。"
+    },
+    {
+      "id": "miyanoura",
+      "center": [
+        34.45694,
+        133.97462
+      ],
+      "radius": 0.004,
+      "source": "https://shikokukisen.com/routes/",
+      "accessNote": "直島宮浦の車両フェリー、同一港乗継。"
+    },
+    {
+      "id": "takamatsu-sunport",
+      "center": [
+        34.35408,
+        134.04866
+      ],
+      "radius": 0.005,
+      "source": "https://www.pref.kagawa.lg.jp/takamatsukokanri/port_takamatsu/kaisou1st1.html",
+      "accessNote": "直島行1・2番のりば、高松東港と区別。"
     }
   ]
 }
