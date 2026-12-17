@@ -42,8 +42,8 @@ test('batch bounded to 8 unique user pins; no parallel public requests',async()=
 });
 test('initial Dig UI opts in; checkpoint guard and assets are wired',()=>{
  const app=fs.readFileSync('app.js','utf8'),preview=fs.readFileSync('regional-preview.js','utf8'),html=fs.readFileSync('index.html','utf8'),sw=fs.readFileSync('sw.js','utf8');
- assert.match(app,/preflight:regionalEndpointTrial\(\)\?preflightRegionalDig:null/);assert.match(app,/regionalEndpointTrial=\(\)=>new URLSearchParams\(window.location.search\).get\('regionalEndpointTrial'\)==='1'/);assert.match(preview,/if\(!checkpoint&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings\)/);
+ assert.match(app,/preflight:endpointAssist\?preflightRegionalDig:null/);assert.match(app,/regionalEndpointTrial=\(\)=>new URLSearchParams\(window.location.search\).get\('regionalEndpointTrial'\)==='1'/);assert.match(preview,/if\(\(!checkpoint\|\|forcePreflight\)&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings\)/);
  assert.ok(preview.indexOf('await preflight(compiled')<preview.indexOf('const result=await session.resume()'));
- assert.match(app,/従来の道路監査付き計算へ進みますか/);
+ assert.match(app,/道路補助照合が利用できません/);
  const v=html.match(/regional-endpoint-preflight\.js\?v=([^"]+)"/)[1];assert.ok(sw.includes('regional-endpoint-preflight.js?v='+v+'"'));
 });

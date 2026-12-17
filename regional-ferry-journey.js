@@ -39,7 +39,17 @@ function compile(spec,selected,deps){
    }
    add('road',last.gate.point,l.to,l.index,{portFrom:last.id,referenceRevision:last.sourceSha256});
   }else if(chosen.kind==='road'){
-   if([l.fromRegion,l.toRegion].includes('kyushu'))fail('関門とフェリーの混合旅程は未統合。関門のみの旅程は既存の案内を使用してください。');
+   if([l.fromRegion,l.toRegion].includes('kyushu')){
+    if(![l.fromRegion,l.toRegion].every(r=>r==='honshu'||r==='kyushu')||!deps.catalogue)fail('関門道路接続資料なし');
+    const name=vehicle===0?'関門トンネル人道（押し歩き）':'関門の既存道路案内';
+    if(chosen.name!==name)fail('関門道路横断選択不一致');
+    const id=vehicle===0?'kanmon-walk':'kanmon-road',spec={points:[l.from,l.to],regions:[l.fromRegion,l.toRegion],vehicle,journey:'guide',style:'general',ferryPolicy:'avoid',highwayPolicy:'avoid',options:{}};
+    const policy=P.plan(spec),idx=policy.legs[0].candidates.findIndex(c=>c.crossings.length===1&&c.crossings[0].id===id);
+    const sub=R.compile({...spec,selection:{1:idx},approvals:[id],catalogue:deps.catalogue,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v3'});
+    if(!sub.executable)fail('関門道路横断が未確認');
+    for(const st of sub.stages){const {id,leg,kind,from,to,...extra}=st;add(kind,from,to,l.index,extra)}
+    continue;
+   }
    const c=C.chooseLeg({from:l.from,to:l.to,fromRegion:l.fromRegion,toRegion:l.toRegion,vehicle,ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'},deps);
    if(!['highway','moped-bridge'].includes(c.kind)||c.name!==chosen.name)fail('道路横断選択不一致');
    if(c.kind==='highway'){
@@ -89,8 +99,10 @@ function compareShared(p,a,b){
 function event(s){return {kind:s.kind,eventId:s.eventId,points:[],meters:0,gpx:null,cues:[],profile:null,referenceOnly:true};}
 function verifyStage(s,r,c,deps){
  if(marker(s))return eq(r,event(s));
+ if(s.kind==='push-walk')return c.vehicle===0&&s.crossingId==='kanmon-walk'&&r.referenceOnly===true&&r.gpx===null&&r.meters===780&&eq(r.points,[s.from,s.to])&&eq(r.cues,[]);
  const t=client.trackFromGeoJSON(r.evidence);if(!eq(t.points,r.points)||!eq(t.cues,r.cues)||t.meters!==r.meters)return false;
  if(s.kind==='highway'){const h=highway(s.crossingId,deps);return h.api.audit(h.data,r.evidence,t,s.direction).sourceSha256===s.referenceRevision;}
+ if(s.kind==='road-tunnel')return [1,2].includes(c.vehicle)&&s.crossingId==='kanmon-road'&&client.auditKanmon125(r.evidence,t,[s.from,s.to]).tunnelRows===1;
  if(s.mopedStage)moped.validateRoad(s.mopedStage,t);
  return client.auditRegionalRoad(r.evidence,t,c.vehicle).roadOnly===true;
 }
@@ -104,9 +116,10 @@ function create(compiled,deps,{query=client.query,netFetch=fetch,onProgress=()=>
  async function execute(s,ctx,{signal}){
   check();if(signal.aborted)fail('中止');
   if(marker(s))return event(s);
+  if(s.kind==='push-walk')return {kind:s.kind,points:[s.from,s.to],meters:780,cues:[],gpx:null,referenceOnly:true};
   let r;
   if(s.kind==='highway'){const h=highway(s.crossingId,deps);r=await client[h.query](h.data,s.direction,netFetch);}
-  else r=await query(s.mopedStage?.via?[s.from,...s.mopedStage.via,s.to]:[s.from,s.to],c.vehicle,mode,netFetch,null,c.options.custom??null,{regionalRoad:true,allowCarFallback:false,...(c.journey==='dig'?{digStyle:c.style,alternativeIndex:s.leg===compiled.points.length-1?alternative:0}:{})});
+  else r=await query(s.mopedStage?.via?[s.from,...s.mopedStage.via,s.to]:[s.from,s.to],c.vehicle,mode,netFetch,null,c.options.custom??null,{regionalRoad:s.kind==='road',regionalTunnel:s.kind==='road-tunnel',allowCarFallback:false,...(c.journey==='dig'?{digStyle:c.style,alternativeIndex:s.kind==='road'&&s.leg===compiled.points.length-1?alternative:0}:{})});
   check();if(signal.aborted)fail('中止');
   if(!r?.track||r.baseProfile!==(s.kind==='highway'?'bn_big_general':c.profile))fail('BRF不一致');
   return {kind:s.kind,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,profile:c.profile,evidence:r.regionalEvidence};
@@ -120,7 +133,9 @@ function summarize(p,snapshot,alternative=0){
   const s=p.stages[i],r=x.result;if(!eq(s,x.stage))fail('区間順序不一致');R.checkResult(s,r,p.context);
   if(marker(s)){events.push(copy(s));if(s.kind==='ferry'){if(s.minutes===null)known=false;else seaMinutes+=s.minutes;}
    sections.push({kind:s.kind,type:s.kind==='ferry'?'ferry':'bridge',points:[],label:s.kind==='ferry'?'⛴ '+s.fromName+' → '+s.toName+(s.minutes===null?'':('（約'+s.minutes+'分・待ち別）')):'橋参考：'+s.name,source:s.source??null,referenceOnly:true,gpx:null});
-  }else{meters+=r.meters;sections.push({kind:s.kind,type:'road',points:copy(r.points),meters:r.meters,label:s.kind==='highway'?'高速横断':s.portTo?'乗船港への道路':s.portFrom?'下船港からの道路':'一般道路',color:'#7957b5',width:5,gpx:null});}
+  }else if(s.kind==='push-walk'){
+   sections.push({kind:s.kind,type:'walk',points:copy(r.points),meters:r.meters,label:'関門人道（押し歩き参考）',referenceOnly:true,color:'#b87925',dash:'6 6',gpx:null});
+  }else{meters+=r.meters;sections.push({kind:s.kind,type:'road',points:copy(r.points),meters:r.meters,label:s.kind==='highway'?'高速横断':s.kind==='road-tunnel'?'関門トンネル車道':s.portTo?'乗船港への道路':s.portFrom?'下船港からの道路':'一般道路',color:'#7957b5',width:5,gpx:null});}
  }
  const roads=sections.filter(s=>s.points.length);if(!roads.length)fail('道路なし');
  const closure=p.context.journey==='dig'?L.meters(roads[0].points[0],roads.at(-1).points.at(-1)):null;if(closure!==null&&closure>30)fail('周遊帰着不一致');
@@ -129,7 +144,7 @@ function summarize(p,snapshot,alternative=0){
 }
 function planningGpx(item){
  if(item?.navigable!==false||!item.sections?.length)fail('計画GPXなし');
- const roads=item.sections.filter(s=>['road','highway'].includes(s.kind)&&s.points.length>=2);
+ const roads=item.sections.filter(s=>['road','highway','road-tunnel'].includes(s.kind)&&s.points.length>=2);
  if(!roads.length)fail('道路なし');
  return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>道路区間別の計画GPX。船・原付橋参考区間を除外。乗船・下船は現地誘導。</desc></metadata>'+roads.map((s,i)=>'<trk><name>Road '+(i+1)+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
 }

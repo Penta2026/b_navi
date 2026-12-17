@@ -81,7 +81,7 @@ function saveCheckpoint(journey,c){
 function clearCheckpoint(journey,compiled){
  try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&JSON.parse(raw).planKey===root.BNaviRegionalStageRunner.planKey(compiled))root.localStorage.removeItem(key)}catch{}
 }
-async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null}={}){
+async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null,endpointRepair=false,forcePreflight=false}={}){
  let compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
@@ -109,10 +109,10 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  let checkpoint=readCheckpoint(journey,compiled);
  if(recovered&&!checkpoint){compiled=original;endpointBindings=null;}
  if(!isCurrent())throw Error('計算条件が変更されました');
- if(!checkpoint&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings){
+ if((!checkpoint||forcePreflight)&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings){
   const bindings=await preflight(compiled,{isCurrent,onProgress,sameRegion,collectBindings:canBind});
   if(!isCurrent())throw Error('計算条件が変更されました');
-  if(canBind&&bindings?.length)compiled=runner.bindEndpoints(original,bindings,sameRegion);
+  if(canBind&&bindings?.length){compiled=runner.bindEndpoints(original,bindings,sameRegion);checkpoint=readCheckpoint(journey,compiled);}
  }
  const checkpointWithBindings=()=>({...session.checkpoint(),...(compiled.endpointBindings?{originalPlanKey:runner.planKey(original),endpointBindings:compiled.endpointBindings}:{})});
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
@@ -121,15 +121,15 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   if(s.completed>lastSaved&&s.completed<s.total){
    stored=saveCheckpoint(journey,checkpointWithBindings());lastSaved=s.completed;
   }
-  onProgress(title+'試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
+  onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:typeof preflight==='function',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){stored=saveCheckpoint(journey,checkpointWithBindings());}
- const error=Error(title+'試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ const error=Error(title+'区間計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
  if(result.failure?.endpointCandidate)error.endpointCandidate=result.failure.endpointCandidate;
  throw error;
 }

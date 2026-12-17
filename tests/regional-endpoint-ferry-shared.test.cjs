@@ -57,6 +57,6 @@ test('standalone E30/E28/E76 bridge Dig retains direction-specific highway gates
 test('new ferry assets and preflight wiring are consistent',()=>{
  const a=fs.readFileSync('app.js','utf8'),h=fs.readFileSync('index.html','utf8'),w=fs.readFileSync('sw.js','utf8');
  assert.match(a,/ferryJourney\(\{points,\.\.\.profile,journey:'dig'/);
- assert.match(a,/if\(!result\.plan\.endpointBindings\)add\('区間別GPS試験案内'/);
+ assert.match(a,/if\(!result\.plan\.endpointBindings&&!result\.plan\.stages\.some\(/);
  for(const name of ['regional-ferry-journey.js','regional-ferry-guidance.js']){const v=h.match(new RegExp(name.replace(/\./g,'\\.')+'\\?v=([^"]+)"'))[1];assert.ok(w.includes(name+'?v='+v+'"'));}
 });
