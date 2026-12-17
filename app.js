@@ -1939,21 +1939,31 @@ const renderRegionalCandidates=()=>{
  const result=digResult;if(!result?.regionalPreview)return;
  const list=$('dig-candidate-list'),sig=digSignature;list.replaceChildren();
  for(const [i,item] of result.candidates.entries()){
-  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(result.restoredPlan?'保存候補':i===0?'重複少なめ候補':'候補 '+(i+1))+'：'+(item.meters/1000).toFixed(1)+' km／一般道重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%'+(result.restoredPlan?'':'／初回比 '+((item.meters/result.baseline.meters-1)*100).toFixed(1)+'%')+(item.walkingMeters?'／押し歩き参考 '+item.walkingMeters+'m':'');
+  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(result.restoredPlan?'保存候補':i===0?'重複少なめ候補':'候補 '+(i+1))+'：'+(item.meters/1000).toFixed(1)+' km／一般道重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%'+(result.distanceBaseline?'／一般基準比 '+((item.meters/result.distanceBaseline.meters-1)*100).toFixed(1)+'%':result.restoredPlan?'':'／初回比 '+((item.meters/result.baseline.meters-1)*100).toFixed(1)+'%')+(item.walkingMeters?'／押し歩き参考 '+item.walkingMeters+'m':'');
   b.onclick=()=>{if(!compareIdle()||signature()!==sig||digResult!==result)return;digSelected=i;result.showAll=false;result.confirmed=null;renderRegionalCandidates();refreshMap();map.fit(sampled(item.sections.flatMap(s=>s.points),4000))};list.append(b);
  }
  for(const alt of [1,2])if(!result.attempted.includes(alt)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='帰路の代替候補 '+alt+' を追加計算';b.onclick=()=>addRegionalAlternative(alt,result,sig);list.append(b)}
  if(result.candidates.length>1){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='候補を重ねて比較';b.onclick=()=>{if(!compareIdle()||signature()!==sig||digResult!==result)return;result.showAll=!result.showAll;refreshMap()};list.append(b)}
  const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.onclick=fn;list.append(b)};
  const current=()=>compareIdle()&&signature()===sig&&digResult===result;
- action('選択候補を計画として確定',async()=>{if(!current())return;const item=result.candidates[digSelected];try{const deps=await BNaviRegionalPreview.recordData();if(!current()||item!==result.candidates[digSelected])return;const v=BNaviRegionalDigRecord.create(item,deps);if(!window.confirm('区間別計画として確定しますか？ 走行案内は未対応、距離基準は暫定です。'))return;result.confirmed=v.record;renderRegionalCandidates();$('dig-adopt-status').textContent='計画確定：道路 '+(v.roadMeters/1000).toFixed(3)+' km／押し歩き参考 '+v.walkingMeters+' m。区間の自動連結・音声案内はしません。'}catch(e){$('dig-adopt-status').textContent=e.message}});
+ if(!result.distanceBaseline)action('一般BRFの基準距離を計算',()=>calculateRegionalBaseline(result,sig));
+ if(result.candidates.length)action('選択候補を計画として確定',async()=>{if(!current())return;const item=result.candidates[digSelected];try{const deps=await BNaviRegionalPreview.recordData();if(!current()||item!==result.candidates[digSelected])return;const v=BNaviRegionalDigRecord.create(item,deps);if(!window.confirm('区間別計画として確定しますか？ 走行案内は未対応です。'+(result.distanceBaseline?'一般BRF基準で距離検査済み。':'距離基準は暫定です。')))return;result.confirmed=v.record;renderRegionalCandidates();$('dig-adopt-status').textContent='計画確定：道路 '+(v.roadMeters/1000).toFixed(3)+' km／押し歩き参考 '+v.walkingMeters+' m。区間の自動連結・音声案内はしません。'}catch(e){$('dig-adopt-status').textContent=e.message}});
  if(result.confirmed){
   action('確定計画を端末保存',async()=>{if(!current())return;const record=result.confirmed;try{const deps=await BNaviRegionalPreview.recordData();if(!current()||record!==result.confirmed)return;localStorage.setItem(REGIONAL_DIG_RECORD_KEY,BNaviRegionalDigRecord.encode(record,deps));$('dig-adopt-status').textContent='広域ディグ計画を保存しました（試験形式v4）。'}catch(e){$('dig-adopt-status').textContent='保存失敗：'+e.message}});
   action('道路区間別GPX（試験）',async()=>{if(!current())return;const record=result.confirmed;try{const deps=await BNaviRegionalPreview.recordData();if(!current()||record!==result.confirmed)return;if(!window.confirm('道路区間別の計画GPXです。押し歩き・接続の隙間は含めません。連続走行案内には使用しないでください。'))return;downloadGpx(BNaviRegionalDigRecord.roadGpx(record,deps),'B_Navi_DIG_regional_planning.gpx')}catch(e){$('dig-adopt-status').textContent=e.message}});
  }
  $('dig-adopt').disabled=true;for(const id of ['dig-export','dig-save','dig-named-save'])$(id).disabled=true;
- $('dig-candidate-status').textContent='関門ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可、連続走行案内は未対応。'+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
+ $('dig-candidate-status').textContent='関門ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.distanceBaseline?'一般BRF基準 '+(result.distanceBaseline.meters/1000).toFixed(3)+' km／上限 '+(result.distanceBaseline.meters*1.7/1000).toFixed(3)+' km。':result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可、連続走行案内は未対応。'+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
 };
+async function calculateRegionalBaseline(previous,sig){
+ if(!compareIdle()||signature()!==sig||digResult!==previous||previous.distanceBaseline)return;
+ if(!window.confirm('同じ車種・横断で一般BRFの基準周遊を計算しますか？ 追加通信が発生します。'))return;
+ const token=digToken,current=()=>token===digToken&&sig===signature()&&journeyMode==='dig'&&digResult===previous;
+ digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;
+ try{const deps=await BNaviRegionalPreview.recordData();if(!current())return;const b=await BNaviRegionalDigBaseline.calculate(previous.baseline,deps,{isCurrent:current,onProgress:msg=>{$('dig-candidate-status').textContent=msg}});if(!current())return;digResult=BNaviRegionalDigBaseline.apply(previous,b);digSelected=0;renderRegionalCandidates();refreshMap()}
+ catch(e){if(current())$('dig-candidate-status').textContent='一般基準未確定。既存候補保持：'+String(e.message||e)}
+ finally{digBusy=false;calc.disabled=false;$('journey-mode-toggle').disabled=false}
+}
 async function addRegionalAlternative(alt,previous,sig){
  if(!compareIdle()||signature()!==sig||digResult!==previous||previous.attempted.includes(alt))return;
  const token=digToken,points=digPoints(),profile=window.BNaviJourneyMode.getProfile(),options=prefs(),current=()=>token===digToken&&sig===signature()&&journeyMode==='dig'&&digResult===previous;

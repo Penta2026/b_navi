@@ -50,14 +50,14 @@ function candidate(snapshot){
 }
 function add(previous,item){
  if(previous&&previous.identity!==item.identity)throw Error('異なる計画の候補は比較できません');
- const baseline=previous?.baseline??item,items=[...(previous?.candidates??[])],attempted=[...new Set([...(previous?.attempted??[]),item.alternative])];
+ const baseline=previous?.baseline??item,items=[...(previous?.pool??previous?.candidates??[])],attempted=[...new Set([...(previous?.attempted??[]),item.alternative])];
  const duplicate=items.some(x=>eq(x.sections.map(s=>s.points),item.sections.map(s=>s.points)));
  // This is the initial Dig candidate, NOT the ordinary-road baseline.
  // Provisional preview ceiling only; production distance policy stays untouched.
  const rejected=[...(previous?.rejected??[])];
- if(!duplicate){if(item.meters>baseline.meters*1.7)rejected.push({alternative:item.alternative,meters:item.meters});else items.push(item)}
+ if(!duplicate)items.push(item);
  items.sort((a,b)=>a.overlap.ratio-b.overlap.ratio||a.meters-b.meters||a.alternative-b.alternative);
- return {regionalPreview:true,islandPreview:true,identity:item.identity,baseline,candidates:items,rejected,attempted,duplicate,showAll:previous?.showAll??false,navigable:false};
+ const distanceBaseline=previous?.distanceBaseline??null,budget=loop.applyDistanceBudget(distanceBaseline?.meters??baseline.meters,items);return {regionalPreview:true,islandPreview:true,identity:item.identity,baseline,pool:items,candidates:budget.accepted,rejected:budget.rejected,attempted,duplicate,showAll:previous?.showAll??false,distanceBaseline,navigable:false};
 }
 function paths(result,index=0){const palette=['#7957b5','#2585ba','#26976b'],items=result.showAll?result.candidates:[result.candidates[index]];return items.filter(Boolean).flatMap((c,i)=>c.sections.map(s=>({...s,color:s.kind==='push-walk'?'#b87925':palette[i%palette.length]})))}
 const api={candidate,add,paths,overlapSections};root.BNaviRegionalDig=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
