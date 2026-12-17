@@ -1,0 +1,62 @@
+name: Regional Dig planning record replay
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-dig-record-replay.yml','tools/probe_regional_dig_record.cjs','regional-dig-record.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49944466121
+          name: regional-checkpoint-evidence
+          path: dig50
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49942814231
+          name: regional-trip-evidence
+          path: digbig
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49946615920
+          name: regional-dig-alt-evidence
+          path: digalt
+      - run: node tools/probe_regional_dig_record.cjs dig50 digbig digalt
+      - name: Independently parse GPX XML and match every road coordinate
+        run: |
+          python - <<'PY'
+          import json, pathlib, xml.etree.ElementTree as ET
+          ns={'g':'http://www.topografix.com/GPX/1/1'}
+          for p in pathlib.Path('regional-record-evidence').glob('*.gpx'):
+              root=ET.parse(p).getroot()
+              sections=json.loads(p.with_name(p.stem+'-sections.json').read_text())['sections']
+              roads=[s for s in sections if s['type']=='road']
+              tracks=root.findall('g:trk',ns)
+              assert len(tracks)==len(roads)
+              assert not root.findall('g:rte',ns)
+              for trk,s in zip(tracks,roads):
+                  seg=trk.findall('g:trkseg',ns)
+                  assert len(seg)==1
+                  pts=[[float(x.attrib['lat']),float(x.attrib['lon'])] for x in seg[0].findall('g:trkpt',ns)]
+                  assert pts==s['points']
+              print(p.name,'XML / all coordinates match',len(tracks))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-record-evidence
+          path: regional-record-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
