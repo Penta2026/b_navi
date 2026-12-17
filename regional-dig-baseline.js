@@ -2,7 +2,7 @@
 (function(root){'use strict';
 const get=(name,path)=>root[name]||(typeof require==='function'?require(path):null);
 const policy=get('BNaviRegionalRoutePlan','./regional-route-plan.js'),runner=get('BNaviRegionalStageRunner','./regional-stage-runner.js'),records=get('BNaviRegionalDigRecord','./regional-dig-record.js'),client=get('BNaviPublicBrouter','./public-brouter-client.js'),adapter=get('BNaviRegionalKanmon','./regional-kanmon.js'),loop=get('BNaviDigLoop','./dig-loop-core.js');
-function phase4For(p,deps){const k=p.context.adapterRevision==='phase4-seto-dev1'?'seto':p.context.adapterRevision==='phase4-akashi-dev1'?'akashi':null;return k?{data:deps[k],api:k==='seto'?get('BNaviRegionalSeto','./regional-seto.js'):get('BNaviRegionalAkashiNaruto','./regional-akashi.js')}:null;}
+function phase4For(p,deps){const k=p.context.adapterRevision==='phase4-seto-dev1'?'seto':p.context.adapterRevision==='phase4-akashi-dev1'?'akashi':p.context.adapterRevision==='phase4-e76-dev1'?'e76':null;return k?{data:deps[k],api:k==='e76'?get('BNaviRegionalE76','./regional-e76.js'):k==='seto'?get('BNaviRegionalSeto','./regional-seto.js'):get('BNaviRegionalAkashiNaruto','./regional-akashi.js')}:null;}
 function plan(item,deps){
  const v=records.create(item,deps),p=v.record.snapshot.regionalPlan,c=p.context,points=p.points,phase4=phase4For(p,deps),regions=points.map(x=>phase4?get('BNaviRegionalShikoku','./regional-shikoku.js').mainland(x)||deps.hint(x).region:deps.hint(x).region);
  const spec={points,regions,vehicle:c.vehicle,journey:'guide',style:'general',options:{custom:null,request:{}},ferryPolicy:c.ferryPolicy,highwayPolicy:c.highwayPolicy,catalogue:deps.catalogue,profileRevision:c.profileRevision,adapterRevision:c.adapterRevision,enableKanmonIC:item.crossing==='kanmon-highway'};
@@ -17,7 +17,7 @@ function audit(item,deps,snapshot){
  let meters=0,walking=0,previous=null;
  for(const [i,x] of snapshot.results.entries()){
   const st=p.stages[i],r=x.result;if(runner.planKey(st)!==runner.planKey(x.stage))throw Error('一般基準区間不一致');runner.checkResult(st,r,p.context);
-  if(previous){const gap=loop.meters(previous.result.points.at(-1),r.points[0]),limit=st.crossingId==='kanmon-highway'||previous.stage.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto'].includes(st.crossingId)||['seto-highway','akashi-naruto'].includes(previous.stage.crossingId)?30:st.referenceOnly||previous.stage.referenceOnly?120:30;if(gap>limit)throw Error('一般基準接続不一致')}
+  if(previous){const gap=loop.meters(previous.result.points.at(-1),r.points[0]),limit=st.crossingId==='kanmon-highway'||previous.stage.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto','shimanami-highway'].includes(st.crossingId)||['seto-highway','akashi-naruto','shimanami-highway'].includes(previous.stage.crossingId)?30:st.referenceOnly||previous.stage.referenceOnly?120:30;if(gap>limit)throw Error('一般基準接続不一致')}
   if(st.kind==='push-walk'){if(r.meters!==780||runner.planKey(r.points)!==runner.planKey([st.from,st.to]))throw Error('押し歩き基準不一致');walking+=r.meters}
   else {const t=client.trackFromGeoJSON(r.evidence);if(runner.planKey(t.points)!==runner.planKey(r.points)||runner.planKey(t.cues)!==runner.planKey(r.cues)||t.meters!==r.meters)throw Error('基準原典不一致');
    if(st.kind==='road')client.auditRegionalRoad(r.evidence,t,p.context.vehicle);
