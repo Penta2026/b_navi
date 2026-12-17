@@ -1,0 +1,25 @@
+name: E76 phase 4.5 live connector
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/e76-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-e76.js && node --check public-brouter-client.js
+      - run: node tools/probe_e76_live.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e76-live-evidence
+          path: e76-live-evidence/
+          retention-days: 14
