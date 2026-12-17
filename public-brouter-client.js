@@ -574,6 +574,22 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
+// Isolated E30 crossing request. Same audited motorcycle connector BRF as
+// Kanmon, but entirely separate data, route cache and geometry audit.
+async function querySetoCrossing(data,direction,netFetch=fetch){
+ const seto=root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null);
+ if(!seto)throw Error('瀬戸大橋資料未読込');
+ const ref=seto.reference(data,direction),key='bn_big_general:seto-connector-v1:'+data.sourceSha256+':'+direction;
+ const id=await ensureProfile('bn_big_general',key,netFetch,null,2,1,false,false,false,true);
+ const url=new URL(SERVER);
+ url.searchParams.set('lonlats',[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));
+ url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');
+ const response=await publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw errorFromResponse(response,await response.text(),'瀬戸大橋経路計算');
+ const raw=await response.json(),track=trackFromGeoJSON(raw);
+ const audited=seto.audit(data,raw,track,direction);
+ return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E30)',audited};
+}
+const api={querySetoCrossing,SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
