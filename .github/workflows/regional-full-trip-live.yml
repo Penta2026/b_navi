@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: regional-public-trip-live
   cancel-in-progress: false
@@ -20,7 +21,13 @@ jobs:
         with:
           node-version: '22'
       - run: node --check tools/probe_regional_full_trip_live.cjs
-      - run: node tools/probe_regional_full_trip_live.cjs
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49942519920
+          name: regional-trip-evidence
+          path: prior-trip
+      - run: node tools/probe_regional_full_trip_live.cjs --dig-road-fixture prior-trip
       - uses: actions/upload-artifact@v4
         if: always()
         with:

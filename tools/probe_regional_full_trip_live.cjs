@@ -11,11 +11,24 @@ const cases=[
  {id:'guide-big-general',vehicle:2,journey:'guide',style:'general',points:[H,K],regions:['honshu','kyushu'],custom,limit:5},
  {id:'dig-big-smart',vehicle:2,journey:'dig',style:'smart',points:[D,K,D],regions:['honshu','kyushu','honshu'],custom:{preferences:{...custom.preferences,terrain:'auto'}},limit:9}
 ];
+// Retry only the failed Dig test with an explicitly revised test fixture.
+// This is NOT automatic snapping or modification of a real user's waypoint.
+let selected=cases;
+if(process.argv[2]==='--dig-road-fixture'){
+ const dir=process.argv[3];if(!dir)throw Error('previous evidence directory required');
+ const prior=JSON.parse(fs.readFileSync(path.join(dir,'dig-big-smart-report.json'),'utf8'));
+ if(prior.id!=='dig-big-smart'||prior.status!=='failed'||prior.snapshot.completed!==0||prior.snapshot.failure.stageId!=='s1'||!prior.snapshot.failure.message.includes('699m'))throw Error('unexpected prior failure');
+ const raw=JSON.parse(fs.readFileSync(path.join(dir,'dig-big-smart-s1-raw.json'),'utf8'));
+ const snapped=client.trackFromGeoJSON(raw).points[0],distance=Math.hypot((snapped[0]-D[0])*111195,(snapped[1]-D[1])*111195*Math.cos(D[0]*Math.PI/180));
+ if(!Number.isFinite(distance)||distance<650||distance>750)throw Error('unexpected prior road point');
+ selected=[{...cases[1],id:'dig-big-smart-road-fixture',points:[snapped,K,snapped],fixture:{original:D,revised:snapped,sourceRun:49942519920,sourceStage:'s1',offsetMeters:distance}}];
+ console.log('REVISED_TEST_FIXTURE='+JSON.stringify(selected[0].fixture));
+}else if(process.argv[2])throw Error('unknown option');
 const folder='regional-trip-evidence';fs.mkdirSync(folder,{recursive:true});
 const save=(name,v)=>fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify(v,null,2)+'\n');
 let lastEnd=0,serviceStopped=false;
 async function run(test){
- const report={id:test.id,points:test.points,regions:test.regions,journey:test.journey,style:test.style,vehicle:test.vehicle,custom:test.custom,requests:[],status:'not-run',navigable:false,startedAt:new Date().toISOString()};
+ const report={id:test.id,points:test.points,regions:test.regions,journey:test.journey,style:test.style,vehicle:test.vehicle,custom:test.custom,fixture:test.fixture??null,requests:[],status:'not-run',navigable:false,startedAt:new Date().toISOString()};
  let stageId=null;
  const spec={...test,options:{custom:test.custom,request:{}},ferryPolicy:'avoid',highwayPolicy:'ask',catalogue:g.createCatalogue(require('../data/regional_gateways.json')),profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v1',enableKanmonIC:true};
  const plan=policy.plan(spec),selection=Object.fromEntries(plan.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(c=>c.crossings.length===1&&c.crossings[0].id==='kanmon-highway')]));
@@ -57,7 +70,7 @@ async function run(test){
 }
 (async()=>{
  let failed=false;
- for(const test of cases){
+ for(const test of selected){
   if(serviceStopped){console.log('TRIP_SKIPPED='+test.id+' public service stopped');failed=true;continue}
   try{const r=await run(test);if(r.status!=='complete')failed=true}catch(e){console.error(test.id,e);failed=true}
  }

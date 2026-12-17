@@ -37,8 +37,14 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 注意：この資料は工程3途中時点。最新結果は追記・GitHub Actionsで確定、工程3完了と読み替えないこと。
 
 ## 最新試験の入口（2026-12-17）
-- 全旅程実通信: https://github.com/Penta2026/b_navi/actions/runs/49942519920 （起動確認済み、終了結果未確定）。
+- 全旅程実通信: https://github.com/Penta2026/b_navi/actions/runs/49942519920 （終了：案内成功・ディグ試験地点不適合）。
 - 同一コミットの全体回帰: https://github.com/Penta2026/b_navi/actions/runs/49942519652 （成功確認済み）。
 - 元コミット: 714a3fe7badc0d9e7089b9fc57d2c317b7709cbf。
 - Actions artifactは期限付き。失敗時のsnapshot/raw/reportを確保し、次の開発ターンで再開に必要な資料を恒久保存する。現状、CLIのsnapshotは証拠であり、プロセスを跨いだ復元APIではない。
 - 本試験は明示した島分類と固定地点を使う。実ブラウザの島判定・UI操作は未検証。15mの接続許容は計算段階の判定で、走行用に隙間を直線で結んではならない。
+
+## 全旅程実通信 初回確定結果
+- 案内 大型一般 広島→北九州：3/3区間、220233m（200576+5103+14554）、5005点合計（区間重複を含む）、HTTP 200×5。接続・道路監査合格。走行採用はfalse。
+- ディグ 大型Smart：0/6区間。s1のBRF送信と経路取得はHTTP200、試験用出発点が道路から699m離れ、起終点監査で拒否。通信障害ではない。成功済み案内を再送しない。
+- 生応答・snapshot・report: https://github.com/Penta2026/b_navi/actions/runs/49942519920/artifacts/17064654466 。保持期限14日。
+- 修正試験はディグだけ。初回応答の道路上の座標を明示的に新しい試験用地点とし、同じ起終点制限を維持する。利用者の目的地を勝手に変更する機能ではない。再試験は結果確定後に追記。
