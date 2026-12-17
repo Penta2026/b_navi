@@ -1,0 +1,29 @@
+name: Kanmon regression live 15.6.25
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kanmon-regression-15625.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kanmon-regression-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-preview.js && node --check public-brouter-client.js && node --check app.js
+      - run: node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
+      - run: node tools/probe_regional_full_trip_live.cjs --kanmon-fix-live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kanmon-15625-evidence
+          path: regional-trip-evidence/
+          retention-days: 14
