@@ -33,6 +33,10 @@ if(process.argv[2]==='--dig-road-fixture'){
  selected=[{...cases[1],id:'dig-big-smart-road-fixture',points:[snapped,K,snapped],fixture:{original:D,revised:snapped,sourceRun:49942519920,sourceStage:'s1',offsetMeters:distance}}];
  console.log('REVISED_TEST_FIXTURE='+JSON.stringify(selected[0].fixture));
 }else if(process.argv[2]==='--representatives')selected=representatives;
+else if(process.argv[2]==='--resume-50'){
+ if(!process.argv[3])throw Error('previous evidence directory required');
+ selected=[{...representatives[2],id:'dig-50-adventure-resume',limit:2,resumeDir:process.argv[3]}];
+}else if(process.argv[2]==='--remaining-representatives')selected=representatives.slice(3);
 else if(process.argv[2])throw Error('unknown option');
 const folder='regional-trip-evidence';fs.mkdirSync(folder,{recursive:true});
 const save=(name,v)=>fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify(v,null,2)+'\n');
@@ -71,7 +75,23 @@ async function run(test){
   }catch(e){serviceStopped=true;item.error=String(e.message||e);throw e}
   finally{lastEnd=Date.now();save(test.id+'-report',report)}
  };
- const session=adapter.create(compiled,{netFetch:net,query:async(...args)=>client.query(...args),onProgress:s=>{
+ let checkpoint=null;
+ if(test.resumeDir){
+  const assert=require('node:assert/strict'),old=JSON.parse(fs.readFileSync(path.join(test.resumeDir,'dig-50-adventure-report.json'),'utf8')),saved=JSON.parse(fs.readFileSync(path.join(test.resumeDir,'dig-50-adventure-snapshot.json'),'utf8'));
+  assert.equal(old.id,'dig-50-adventure');assert.equal(old.status,'service-paused');assert.equal(saved.status,'service-paused');assert.equal(saved.completed,5);assert.equal(saved.nextStage,'s6');assert.match(saved.failure.message,/watchdog/);
+  for(const field of ['vehicle','journey','style','points','regions','custom','profile','stages','crossing'])assert.deepEqual(old[field],report[field],field);
+  for(const x of saved.results){if(x.stage.kind==='push-walk')continue;const raw=JSON.parse(fs.readFileSync(path.join(test.resumeDir,'dig-50-adventure-'+x.stage.id+'-raw.json'),'utf8'));assert.deepEqual(x.result.evidence,raw);}
+  checkpoint={version:1,planKey:runner.planKey(compiled),createdAt:Date.parse(old.startedAt),results:saved.results};
+  // Offline fault injection using original time only for replay, never to bypass live expiry.
+  let replayCalls=0;
+  const replay=adapter.create(compiled,{checkpoint,clock:()=>checkpoint.createdAt+1000,query:async(points)=>{replayCalls++;assert.deepEqual(points,[compiled.stages[5].from,compiled.stages[5].to]);throw Object.assign(Error('watchdog replay'),{code:'BROUTER_WATCHDOG'})}});
+  const stopped=await replay.resume();assert.equal(stopped.status,'service-paused');assert.equal(stopped.completed,5);assert.equal(replayCalls,1);
+  assert.deepEqual(stopped.results,saved.results);
+  assert.throws(()=>adapter.create({...compiled,context:{...compiled.context,options:{...compiled.context.options,custom:null}}},{checkpoint,clock:()=>checkpoint.createdAt+1000}),/条件/);
+  report.restoredFrom={run:49943389629,completed:5,replayRequests:0,replayMissingStageCalls:replayCalls,createdAt:checkpoint.createdAt};
+  save(test.id+'-report',report);console.log('CHECKPOINT_REPLAY_PASS='+JSON.stringify(report.restoredFrom));
+ }
+ const session=adapter.create(compiled,{checkpoint,netFetch:net,query:async(...args)=>client.query(...args),onProgress:s=>{
   stageId=s.nextStage;report.snapshot={status:s.status,total:s.total,completed:s.completed,nextStage:s.nextStage,failure:s.failure,navigable:s.navigable,results:s.results.map(({stage,result})=>({id:stage.id,kind:stage.kind,profile:result.profile,meters:result.meters,points:result.points.length,start:result.points[0],end:result.points.at(-1)}))};
   save(test.id+'-snapshot',s);save(test.id+'-report',report);
   console.log(test.id,s.status,s.completed+'/'+s.total,s.failure?.message||'');
@@ -79,11 +99,13 @@ async function run(test){
  const result=await session.resume();
  report.status=result.status;report.finishedAt=new Date().toISOString();report.meters=result.results.reduce((n,x)=>n+x.result.meters,0);
  report.roadMeters=result.results.filter(x=>x.stage.kind!=='push-walk').reduce((n,x)=>n+x.result.meters,0);
- report.referenceWalkMeters=result.meters-report.roadMeters;
+ report.referenceWalkMeters=result.results.filter(x=>x.stage.kind==='push-walk').reduce((n,x)=>n+x.result.meters,0);
  report.liveRoadStages=result.results.filter(x=>x.stage.kind!=='push-walk').length;
  for(const {stage,result:r} of result.results)if(stage.kind==='push-walk'&&(r.gpx!==null||r.cues.length||r.referenceOnly!==true))throw Error('walking reference mixed with riding guidance');
  if(result.status==='complete'&&test.journey==='dig'){const a=result.results[0].result.points[0],b=result.results.at(-1).result.points.at(-1);report.loopClosureMeters=Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos(a[0]*Math.PI/180));if(report.loopClosureMeters>30){report.status='failed';report.closureFailure='loop endpoint gap exceeds 30m';}}
  if(result.status==='complete'&&(result.completed!==compiled.stages.length||result.navigable!==false))throw Error('invalid completion');
+ if(test.resumeDir&&report.requests.some(r=>r.stageId!=='s6'))throw Error('unexpected request for restored stage');
+ save(test.id+'-checkpoint',session.checkpoint());
  save(test.id+'-report',report);console.log('TRIP_RESULT='+JSON.stringify(report));
  return report;
 }
