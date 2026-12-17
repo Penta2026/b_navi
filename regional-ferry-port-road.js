@@ -35,5 +35,18 @@ function audit(spec,result,client){
  if(t.meters<30||t.meters>5000||t.points.some(p=>dist(p,spec.gate)>3000))fail('港周辺道路から逸脱');
  return {port:spec.port,vehicle:spec.vehicle,direction:spec.direction,meters:t.meters,points:t.points.length,firstGap:first,lastGap:last,sourceSha256:spec.sourceSha256,roadOnly:true,navigable:false};
 }
-const api={catalogue,pair,audit};root.BNaviFerryPortRoad=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+// Bind stored acceptance results to the exact reference revision and vehicle.
+ // These are historical smoke-test results, never boarding or live availability.
+ function readiness(cat,records,id,vehicle){
+  const p=cat.port(id);
+  if(!p||!p.vehicleClasses.includes(vehicle))return {status:'unavailable',navigable:false};
+  if(records?.schema!==1||!Array.isArray(records.checks))fail('試験資料形式');
+  const found=records.checks.filter(c=>c.port===id&&c.vehicle===vehicle);
+  const dirs=['approach','departure'];
+  if(found.length>2||new Set(found.map(c=>c.direction)).size!==found.length)fail('試験結果重複');
+  for(const c of found)if(!dirs.includes(c.direction)||c.sourceSha256!==p.sourceSha256||c.roadOnly!==true||c.navigable!==false||![c.firstGap,c.lastGap].every(n=>Number.isFinite(n)&&n>=0&&n<=15)||!Number.isFinite(c.meters)||c.meters<30||c.meters>5000||!Number.isInteger(c.points)||c.points<2)fail('試験結果と道路資料不一致');
+  if(found.length!==2)return {status:'unverified',navigable:false};
+  return {status:'road-handoff-tested',port:id,vehicle,gate:clone(p.gate.point),sourceSha256:p.sourceSha256,finalBoarding:'follow-local-instructions',navigable:false};
+ }
+ const api={catalogue,pair,audit,readiness};root.BNaviFerryPortRoad=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
