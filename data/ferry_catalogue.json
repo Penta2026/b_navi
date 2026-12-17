@@ -1,0 +1,294 @@
+{
+  "schema": 1,
+  "revision": "phase5-ferry-20261217-1",
+  "scope": "瀬戸内先行。全国共通形式。運航・港ゲート未確認。",
+  "ports": [
+    {
+      "id": "hiroshima",
+      "name": "広島港（松山行車両のりば）",
+      "region": "honshu",
+      "source": "https://www.city.hiroshima.lg.jp/facility/port/1026902/1026903/1014519.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "kure",
+      "name": "呉港（松山行車両のりば）",
+      "region": "honshu",
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "matsuyama",
+      "name": "松山観光港",
+      "region": "shikoku",
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "yanai",
+      "name": "柳井港",
+      "region": "honshu",
+      "source": "https://www.boyoferry.co.jp/c_timetable.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "mitsuhama",
+      "name": "三津浜港",
+      "region": "shikoku",
+      "source": "https://www.boyoferry.co.jp/smp/port-mitsuhama.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "kobe",
+      "name": "神戸三宮フェリーターミナル",
+      "region": "honshu",
+      "source": "https://ferry.co.jp/home/ports-all/kobe/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "takamatsu-east",
+      "name": "高松東港（ジャンボフェリー）",
+      "region": "shikoku",
+      "source": "https://ferry.co.jp/home/ports-all/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "uno",
+      "name": "宇野港（直島行フェリー）",
+      "region": "honshu",
+      "source": "https://shikokukisen.com/uno-miyanoura/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "miyanoura",
+      "name": "宮浦港（直島）",
+      "region": "naoshima",
+      "source": "https://shikokukisen.com/uno-miyanoura/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "takamatsu-sunport",
+      "name": "高松港（サンポート）",
+      "region": "shikoku",
+      "source": "https://shikokukisen.com/takamatsu-miyanoura/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "akashi",
+      "name": "明石港（ジェノバライン）",
+      "region": "honshu",
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "iwaya",
+      "name": "岩屋港（ジェノバライン）",
+      "region": "awaji",
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "status": "facility-confirmed",
+      "roadGate": null
+    }
+  ],
+  "routes": [
+    {
+      "id": "hiroshima-matsuyama",
+      "ports": [
+        "hiroshima",
+        "matsuyama"
+      ],
+      "operator": "瀬戸内海汽船・石崎汽船",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "via": "呉寄港便あり",
+      "minutes": [
+        160,
+        160
+      ],
+      "boarding": "first-come",
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "notes": "二輪は先着順・予約不可。125cc境界の運賃区分は事業者確認。臨時ダイヤ・欠航を確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kure-matsuyama",
+      "ports": [
+        "kure",
+        "matsuyama"
+      ],
+      "operator": "瀬戸内海汽船・石崎汽船",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": [
+        140,
+        140
+      ],
+      "boarding": "first-come",
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "notes": "二輪は先着順。高速船は対象外。所要時間は目安。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "yanai-mitsuhama",
+      "ports": [
+        "yanai",
+        "mitsuhama"
+      ],
+      "operator": "防予フェリー・周防大島松山フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": [
+        150,
+        150
+      ],
+      "boarding": "reservation-recommended",
+      "source": "https://www.boyoferry.co.jp/c_fare_a.html",
+      "notes": "二輪台数制限、予約・固定条件あり。排気量別料金は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kobe-takamatsu",
+      "ports": [
+        "kobe",
+        "takamatsu-east"
+      ],
+      "operator": "ジャンボフェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://ferry.co.jp/home/kobe-takamatsu/",
+      "notes": "便・寄港・割増料金・空席確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "uno-miyanoura",
+      "ports": [
+        "uno",
+        "miyanoura"
+      ],
+      "operator": "四国汽船",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": [
+        20,
+        20
+      ],
+      "boarding": "first-come",
+      "source": "https://shikokukisen.com/uno-miyanoura/",
+      "notes": "フェリーのみ。旅客船は二輪不可。乗継便の接続保証なし。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "miyanoura-takamatsu",
+      "ports": [
+        "miyanoura",
+        "takamatsu-sunport"
+      ],
+      "operator": "四国汽船",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": [
+        60,
+        50
+      ],
+      "boarding": "first-come",
+      "source": "https://shikokukisen.com/takamatsu-miyanoura/",
+      "notes": "高速旅客船は対象外。別途旅客運賃、便・乗継確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "akashi-iwaya",
+      "ports": [
+        "akashi",
+        "iwaya"
+      ],
+      "operator": "淡路ジェノバライン",
+      "vehicleClasses": [
+        0,
+        1
+      ],
+      "service": "limited-motorcycle-passenger-ship",
+      "vessel": "まりん・あわじ",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.jenova-line.co.jp/jikoku.php",
+      "notes": "対応船のみ。登録済二輪、固定条件・強風・搭載可否を確認。126cc以上不可。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    }
+  ],
+  "excluded": [
+    {
+      "id": "uno-seto",
+      "reason": "二輪・一般旅客不可",
+      "source": "https://shikokukisen.com/uno-seto/"
+    },
+    {
+      "id": "naoshima-passenger",
+      "reason": "旅客船・高速旅客船は二輪不可",
+      "source": "https://shikokukisen.com/uno-miyanoura/"
+    }
+  ]
+}
