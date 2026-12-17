@@ -142,3 +142,13 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 残る受入条件は既存の3点に集約：①125周遊・大型高速優先・125/大型基準の実通信、②PC/スマホで保存・GPS・音声・横断の実操作、③既存38不合格の整理と公開判断。工程4〜7の範囲は既存引継ぎ通り。機能追加は行わない。
 
 - v14実装 8ccf98d28a2957b4e9e6ae30fc8bb3ef2ebc4a60、追加試験44b154de631bb0b4fc4cb04ded42becaa26b9124。実応答由来の50cc候補2件を模擬IndexedDBで保存・再読込・再監査・上書き・削除、通常ルートへの上書き拒否：2/2合格（49950933156）。回帰49950933191成功：重点51/51、全487件中449合格、既存38不合格、新規0。実ブラウザの保存画面・実GPS/音声は未検証。今後は残る通信と端末受入に絞り、工程を追加しない。
+
+## 最終受入試験（2026-12-17、機能追加なし）
+- 元125 Luxuryの2/6チェックポイントは期限切れ。元資料の有効期限は変更しない。run 49951620118 は九州側の試験点の島判定不確実により通信前停止。確認済み125案内道路に沿って検索範囲を延長した修正 9dcb7f2736f54b83481cea64dffb61e95847ac7f。短めの別試験旅程であり、元長距離Luxuryの完了とはみなさない。
+- 残通信試験 https://github.com/Penta2026/b_navi/actions/runs/49951751665 （125 Luxury往復、大型高速優先、125一般基準、成功時のみ大型一般基準。公開API異常時停止）。
+- Chromium PC/スマホ画面サイズの受入 https://github.com/Penta2026/b_navi/actions/runs/49951899916 ：ネイティブIndexedDB、再読込、エミュレートGPS、未対応設定の拒否。実スマホ・スピーカー・実走行とは別。実経路資料のbackroad=trueは現在のディグUI非対応で、無断変更せず拒否する。
+- 回帰49951899605成功：重点51/51、全487件中449合格、既存38不合格、新規0。本番15.6.19・19 BRF・PWA v14変更なし。
+- run 49951751665: in_progress/未確定
+- run 49951899916: completed/success
+- 2026-12-17T01:35:54.4413981Z BROWSER_ACCEPTANCE={"viewport": "desktop", "nativeIndexedDB": true, "reload": true, "emulatedGPS": true, "unsupportedSettingsRejected": true, "deleted": true, "meters": 66610, "localMeters": 66610, "sections": 4, "baseline": 68586, "ready": true, "started": "road", "stopped": true}
+- 2026-12-17T01:35:55.9209847Z BROWSER_ACCEPTANCE={"viewport": "mobile", "nativeIndexedDB": true, "reload": true, "emulatedGPS": true, "unsupportedSettingsRejected": true, "deleted": true, "meters": 66610, "localMeters": 66610, "sections": 4, "baseline": 68586, "ready": true, "started": "road", "stopped": true}
