@@ -32,11 +32,11 @@ function compile(s,points,regions,extra={}){
    const altered=structuredClone(raw);const rows=altered.features.find(f=>f.geometry.type==='LineString').properties.messages;rows[1][rows[0].indexOf('WayTags')]+=' motorcycle=no';assert.throws(()=>ic.audit(altered,client.trackFromGeoJSON(altered),dir));
    const opts={regionalIC:dir,allowCarFallback:false,...(s.journey==='dig'?{digStyle:s.style}:{})};
    let posted=null,requested=null;
-   const net=async(url,o={})=>{const u=new URL(url);if(u.pathname.endsWith('.brf')){assert.equal(u.pathname.split('/').at(-1),s.name+'.brf');return new Response(base)}if(o.method==='POST'){posted=o.body;return new Response(JSON.stringify({id:'custom_ic_fixture'}))}requested=u;return new Response(JSON.stringify(raw))};
+   const net=async(url,o={})=>{const u=new URL(url);if(u.pathname.endsWith('.brf')){assert.equal(u.pathname.split('/').at(-1),(s.mode===3?'bn_big_general':s.name)+'.brf');return new Response(s.mode===3?baseline({name:'bn_big_general'}):base)}if(o.method==='POST'){posted=o.body;return new Response(JSON.stringify({id:'custom_ic_fixture'}))}requested=u;return new Response(JSON.stringify(raw))};
    const result=await client.query([ref.entry,ref.mid,ref.exit],2,s.mode,net,null,custom,opts);
    assert.equal(result.baseProfile,s.name);assert.equal(result.regionalICAudit.direction,dir);assert.ok(result.gpx);assert.ok(result.regionalEvidence);
    const tuned=s.journey==='dig'?t.tuneDigPreferences(base,custom.preferences,2,s.style):t.tuneProfile(base,custom,2,s.mode);
-   assert.equal(posted,ic.profile(tuned,client.regionalFasttravelProfile));
+   assert.equal(posted,ic.profile(s.mode===3?baseline({name:'bn_big_general'}):tuned,client.regionalFasttravelProfile));
    assert.equal(requested.searchParams.get('lonlats'),[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));queries++;
    await assert.rejects(client.query([ref.entry,ref.mid,ref.exit],1,1,net,null,null,{regionalIC:dir}));
    const regions=dir==='honshu-to-kyushu'?['honshu','kyushu']:['kyushu','honshu'];
