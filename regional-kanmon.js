@@ -31,7 +31,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   const r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts);
   if(signal.aborted)throw Error('CANCELLED');
   if(r.baseProfile!==expected||!r.track)throw Error('BRF識別不一致');
-  return {kind:stage.kind,profile:expected,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,pushRoadAudited:r.pushRoadAudited===true,kanmonAudit:r.kanmonAudit||null,requestedProfile:r.profile,evidence:r.regionalEvidence};
+  return {kind:stage.kind,profile:expected,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,pushRoadAudited:r.pushRoadAudited===true,kanmonAudit:r.kanmonAudit||null,requestedProfile:r.profile,...(r.connectorProfile?{connectorProfile:r.connectorProfile}:{}),evidence:r.regionalEvidence};
  };
  // Client flags establish only that existing audits ran, not independent legality.
  // Keep this session non-navigable; road messages and gate connections require
