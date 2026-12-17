@@ -1920,7 +1920,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.20';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.21';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2206,17 +2206,40 @@ function checkWeatherShell(){
 function bindAppUpdater(){
  const indicator=$('bnavi-runtime-build'),button=$('bnavi-refresh-app');
  if(indicator)indicator.textContent=BNAVI_RUNNING_VERSION;
+ // A newly loaded script can be paired with older installed HTML. Create the
+ // settings control at runtime, independently of the desktop header button.
+ const settings=$('settings-dialog');
+ if(settings&&!$('bnavi-settings-refresh-app')){
+  const section=document.createElement('section');
+  section.id='bnavi-update-settings';section.className='voice-settings';
+  section.style.cssText='margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid #dce8eb;gap:8px';
+  section.innerHTML='<h3>↻ アプリ更新</h3><p id="bnavi-settings-current-version" class="smallprint"></p><button id="bnavi-settings-refresh-app" type="button" class="primary" style="display:block;width:100%;min-height:44px">↻ 最新版へ更新</button><p id="bnavi-settings-update-status" class="smallprint" role="status" aria-live="polite">古いアプリ本体キャッシュだけを整理します。保存ルート・お気に入り・GPX・地図・設定は保持します。</p>';
+  const head=settings.querySelector('.dialog-head');
+  if(head)head.after(section);else settings.prepend(section);
+ }
+ const settingsButton=$('bnavi-settings-refresh-app'),settingsVersion=$('bnavi-settings-current-version'),settingsStatus=$('bnavi-settings-update-status');
+ if(settingsVersion)settingsVersion.textContent='現在のバージョン：'+BNAVI_RUNNING_VERSION;
+ const buttons=[button,settingsButton].filter(Boolean);
+ const setUpdateState=(kind)=>{
+  for(const item of buttons){
+   item.disabled=kind==='running';
+   item.textContent=kind==='running'?'更新中…':kind==='available'?'↻ 新版あり・更新':item===settingsButton?'↻ 最新版へ更新':'↻ 更新';
+   item.title=kind==='available'?'新しいB_Naviが利用できます。タップして最新版へ更新':'更新プログラムを確認し、最新のB_Naviを再読み込み';
+  }
+ };
+ const updateMessage=(message,error)=>{if(settingsStatus)settingsStatus.textContent=message;setMessage(message,error);};
  // Protect against a stale HTML shell mixed with the current script.
  document.querySelectorAll('#track-open-settings').forEach(node=>{const section=node.closest('section');if(section?.querySelector('h3')?.textContent==='実走GPXの取り出し')section.remove();else node.remove();});
  document.getElementById('track-export-dialog')?.remove();
- if(!button)return;
+ if(!buttons.length)return;
  const activeJourney=()=>state.navActive||(typeof freeRideInProgress==='function'&&freeRideInProgress());
  let updating=false;
- button.addEventListener('click',async()=>{
+ const updateApp=async()=>{
   if(updating)return;
   if(activeJourney()&&!window.confirm('現在の走行や案内を中断してB_Naviを更新する？'))return;
-  if(navigator.onLine===false){setMessage('オフラインでは最新版を取得できません。通信できるときに更新してね。',true);return;}
-  updating=true;button.disabled=true;button.textContent='更新中…';
+  if(navigator.onLine===false){updateMessage('オフラインでは最新版を取得できません。通信できるときに更新してね。',true);return;}
+  updating=true;setUpdateState('running');
+  if(settingsStatus)settingsStatus.textContent='最新版を確認しています…';
   try{
    // An installing worker may already be caching a newer app shell.
    // Delete only positively identified older versioned application caches.
@@ -2243,15 +2266,17 @@ function bindAppUpdater(){
    url.searchParams.set('refresh',String(Date.now()));
    location.replace(url.href);
   }catch(error){
-   updating=false;button.disabled=false;button.textContent='↻ 更新';
-   setMessage('B_Naviの更新を確認できませんでした：'+String(error?.message||error),true);
+   updating=false;setUpdateState('idle');
+   updateMessage('B_Naviの更新を確認できませんでした：'+String(error?.message||error),true);
   }
- });
+ };
+ for(const item of buttons)item.addEventListener('click',updateApp);
  if('serviceWorker' in navigator){
   navigator.serviceWorker.addEventListener('controllerchange',()=>{
    // Do not interrupt navigation or an ongoing route calculation.
-   button.textContent='↻ 新版あり';
-   button.title='新しいB_Naviが利用できます。タップして最新版へ更新';
+   if(updating)return;
+   setUpdateState('available');
+   if(settingsStatus)settingsStatus.textContent='新版があります。更新ボタンで最新版へ切り替えられます。';
   });
   navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
    .then(reg=>reg.update().catch(()=>{})).catch(()=>{});
