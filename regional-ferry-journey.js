@@ -1,0 +1,117 @@
+/* Phase 5.4: explicit ferry itinerary using the existing audited stage runner.
+ * Ferry events contain NO geometry, road distance, GPX or voice cues.
+ * Port handoffs are on land; last metres of boarding follow staff instructions.
+ * Planning preview only, not a navigable route or a sailing guarantee. */
+(function(root){'use strict';
+const get=(n,p)=>root[n]||(typeof require==='function'?require(p):null);
+const F=get('BNaviFerryCatalogue','./regional-ferry.js'),U=get('BNaviFerryChoice','./regional-ferry-choice.js'),P=get('BNaviRegionalRoutePlan','./regional-route-plan.js'),C=get('BNaviRegionalCrossingChoice','./regional-crossing-choice.js'),S=get('BNaviRegionalShikoku','./regional-shikoku.js'),Port=get('BNaviFerryPortRoad','./regional-ferry-port-road.js'),R=get('BNaviRegionalStageRunner','./regional-stage-runner.js'),client=get('BNaviPublicBrouter','./public-brouter-client.js'),D=get('BNaviRegionalDig','./regional-dig.js'),L=get('BNaviDigLoop','./dig-loop-core.js'),moped=get('BNaviShimanamiWebRouter','./shimanami-web-router.js');
+const copy=x=>JSON.parse(JSON.stringify(x)),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b),fail=m=>{throw Error('フェリー旅程：'+m)};
+const highways={'seto-highway':['seto','BNaviRegionalSeto','./regional-seto.js','querySetoCrossing'],'akashi-naruto':['akashi','BNaviRegionalAkashiNaruto','./regional-akashi.js','queryAkashiNarutoCrossing'],'shimanami-highway':['e76','BNaviRegionalE76','./regional-e76.js','queryE76Crossing']};
+const marker=s=>['ferry','moped-bridge-reference'].includes(s.kind);
+function highway(id,deps){const h=highways[id];if(!h||!deps[h[0]])fail('高速接続資料なし');return {api:get(h[1],h[2]),data:deps[h[0]],query:h[3]};}
+function compile(spec,selected,deps){
+ const {ferry,ports,audits}=deps,{points,vehicle,journey,style,options={}}=spec;
+ const regions=U.classify(points,S);if(regions.some(x=>!x))fail('陸地判定不確実');
+ const plan=F.plan(ferry,{points,regions,vehicle,journey,style});
+ if(selected?.catalogueRevision!==ferry.revision||!Array.isArray(selected.choices))fail('選択資料が一致しません');
+ const cross=plan.legs.filter(l=>l.kind==='crossing');
+ if(selected.choices.length!==cross.length||new Set(selected.choices.map(c=>c.index)).size!==cross.length||!selected.choices.some(c=>c.kind==='ferry'))fail('横断選択不一致');
+ const stages=[],add=(kind,from,to,leg,extra={})=>{if(kind==='road'&&eq(from,to))return;stages.push({id:'s'+(stages.length+1),kind,from:copy(from),to:copy(to),leg,...extra});};
+ const gate=id=>{const p=ports.port(id);if(!p||!p.vehicleClasses.includes(vehicle))fail('車種・港接続未確認 '+id);
+ // Require a real two-direction 125cc handoff smoke test before using any
+ // port reference. Other classes are independently road-audited on request.
+ if(Port.readiness(ports,audits,id,1).status!=='road-handoff-tested')fail('港の実道路接続未検証 '+id);
+ return p;};
+ for(const l of plan.legs){
+  if(l.kind==='road'){add('road',l.from,l.to,l.index);continue;}
+  const chosen=selected.choices.find(x=>x.index===l.index);if(!chosen)fail('選択なし');
+  if(chosen.kind==='ferry'){
+   const c=l.candidates.find(x=>x.id===chosen.id);
+   if(!c||!eq(c,chosen.candidate))fail('航路選択不一致');
+   const first=gate(c.legs[0].from.id),last=gate(c.legs.at(-1).to.id);
+   add('road',l.from,first.gate.point,l.index,{portTo:first.id,referenceRevision:first.sourceSha256});
+   for(const [i,v] of c.legs.entries()){
+    const a=gate(v.from.id),b=gate(v.to.id);
+    if(i&&c.legs[i-1].to.id!==v.from.id)fail('異なる港での乗継');
+    add('ferry',a.gate.point,b.gate.point,l.index,{eventId:l.index+':'+i+':'+v.routeId,routeId:v.routeId,portFrom:a.id,portTo:b.id,fromName:v.from.name,toName:v.to.name,source:v.source,vessel:v.vessel,minutes:v.minutes,boarding:v.boarding,notes:v.notes,referenceOnly:true});
+   }
+   add('road',last.gate.point,l.to,l.index,{portFrom:last.id,referenceRevision:last.sourceSha256});
+  }else if(chosen.kind==='road'){
+   const c=C.chooseLeg({from:l.from,to:l.to,fromRegion:l.fromRegion,toRegion:l.toRegion,vehicle,ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'},deps);
+   if(!['highway','moped-bridge'].includes(c.kind)||c.name!==chosen.name)fail('道路横断選択不一致');
+   if(c.kind==='highway'){
+    const h=highway(c.id,deps),v=h.api.reference(h.data,c.direction);
+    add('road',l.from,v.entry,l.index,{crossingId:c.id,gateRole:'approach',referenceOnly:true});
+    add('highway',v.entry,v.exit,l.index,{crossingId:c.id,direction:c.direction,referenceRevision:h.data.sourceSha256,referenceOnly:true});
+    add('road',v.exit,l.to,l.index,{crossingId:c.id,gateRole:'departure',referenceOnly:true});
+   }else{
+    if(!deps.geometry||!deps.refs)fail('しまなみ原付参考資料なし');
+    for(const [i,s] of moped.plan([l.from,l.to],vehicle,deps.geometry,deps.refs).entries()){
+     if(s.type==='bridge')add('moped-bridge-reference',s.from,s.to,l.index,{eventId:l.index+':bridge:'+i,bridgeIndex:s.bridgeIndex,name:s.name,forward:s.forward,referenceOnly:true});
+     else add('road',s.from,s.to,l.index,{bridgeFrom:s.fromRole==='bridge',bridgeTo:s.toRole==='bridge',mopedStage:copy(s)});
+    }
+   }
+  }else fail('横断種類不正');
+ }
+ if(!stages.length||!stages.some(s=>s.kind==='ferry'))fail('船区間なし');
+ return {version:1,points:copy(points),stages,unresolved:[],executable:true,navigable:false,context:{vehicle,journey,style,profile:P.profileFor(vehicle,journey,style),options:copy(options),profileRevision:'phase3-20261217',adapterRevision:'phase5-ferry-dev1',catalogueRevision:ferry.revision,portRevision:ports.revision,auditRevision:audits.revision,selection:copy(selected)}};
+}
+function event(s){return {kind:s.kind,eventId:s.eventId,points:[],meters:0,gpx:null,cues:[],profile:null,referenceOnly:true};}
+function create(compiled,deps,{query=client.query,netFetch=fetch,onProgress=()=>{},isCurrent=()=>true,checkpoint=null,cache,alternative=0}={}){
+ const c=compiled.context,mode=c.journey==='dig'?1:['beginner','general','explore','fasttravel_priority'].indexOf(c.style);
+ // Rebuild to protect restored/modified plans, including selected port IDs.
+ if(!eq(compiled,compile({points:compiled.points,vehicle:c.vehicle,journey:c.journey,style:c.style,options:c.options},c.selection,deps)))fail('計画再構成不一致');
+ if(![0,1,2].includes(alternative)||alternative&&c.journey!=='dig')fail('候補条件不正');
+ const check=()=>{if(!isCurrent())throw Error('計算中止');};
+ function verify(s,r){
+  if(marker(s))return eq(r,event(s));
+  const t=client.trackFromGeoJSON(r.evidence);
+  if(!eq(t.points,r.points)||!eq(t.cues,r.cues)||t.meters!==r.meters)return false;
+  if(s.kind==='highway'){const h=highway(s.crossingId,deps);return h.api.audit(h.data,r.evidence,t,s.direction).sourceSha256===s.referenceRevision;}
+  if(s.mopedStage)moped.validateRoad(s.mopedStage,t);
+  return client.auditRegionalRoad(r.evidence,t,c.vehicle).roadOnly===true;
+ }
+ async function execute(s,ctx,{signal}){
+  check();if(signal.aborted)fail('中止');
+  if(marker(s))return event(s);
+  let r;
+  if(s.kind==='highway'){const h=highway(s.crossingId,deps);r=await client[h.query](h.data,s.direction,netFetch);}
+  else r=await query(s.mopedStage?.via?[s.from,...s.mopedStage.via,s.to]:[s.from,s.to],c.vehicle,mode,netFetch,null,c.options.custom??null,{regionalRoad:true,allowCarFallback:false,...(c.journey==='dig'?{digStyle:c.style,alternativeIndex:s.leg===compiled.points.length-1?alternative:0}:{})});
+  check();if(signal.aborted)fail('中止');
+  if(!r?.track||r.baseProfile!==(s.kind==='highway'?'bn_big_general':c.profile))fail('BRF不一致');
+  return {kind:s.kind,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,profile:c.profile,evidence:r.regionalEvidence};
+ }
+ return R.createSession(compiled,{execute,verify,checkpoint,onProgress,...(cache?{cache}:{})});
+}
+function summarize(p,snapshot,alternative=0){
+ if(snapshot?.status!=='complete'||snapshot.results.length!==p.stages.length||snapshot.navigable!==false)fail(snapshot?.failure?.message||'区間未完了');
+ const sections=[],events=[];let meters=0,seaMinutes=0,known=true;
+ for(const [i,x] of snapshot.results.entries()){
+  const s=p.stages[i],r=x.result;if(!eq(s,x.stage))fail('区間順序不一致');R.checkResult(s,r,p.context);
+  if(marker(s)){events.push(copy(s));if(s.kind==='ferry'){if(s.minutes===null)known=false;else seaMinutes+=s.minutes;}
+   sections.push({kind:s.kind,type:s.kind==='ferry'?'ferry':'bridge',points:[],label:s.kind==='ferry'?'⛴ '+s.fromName+' → '+s.toName+(s.minutes===null?'':('（約'+s.minutes+'分・待ち別）')):'橋参考：'+s.name,source:s.source??null,referenceOnly:true,gpx:null});
+  }else{meters+=r.meters;sections.push({kind:s.kind,type:'road',points:copy(r.points),meters:r.meters,label:s.kind==='highway'?'高速横断':s.portTo?'乗船港への道路':s.portFrom?'下船港からの道路':'一般道路',color:'#7957b5',width:5,gpx:null});}
+ }
+ const roads=sections.filter(s=>s.points.length);if(!roads.length)fail('道路なし');
+ const closure=p.context.journey==='dig'?L.meters(roads[0].points[0],roads.at(-1).points.at(-1)):null;if(closure!==null&&closure>30)fail('周遊帰着不一致');
+ return {meters,sections,events,seaMinutes:known?seaMinutes:null,overlap:D.overlapSections(sections),closureMeters:closure,alternative,navigable:false,sourceSnapshot:copy(snapshot)};
+}
+function planningGpx(item){
+ if(item?.navigable!==false||!item.sections?.length)fail('計画GPXなし');
+ const roads=item.sections.filter(s=>['road','highway'].includes(s.kind)&&s.points.length>=2);
+ if(!roads.length)fail('道路なし');
+ return '<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>道路区間別の計画GPX。船・原付橋参考区間を除外。乗船・下船は現地誘導。</desc></metadata>'+roads.map((s,i)=>'<trk><name>Road '+(i+1)+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
+}
+async function calculate(spec,selected,deps,opts={}){
+ const p=compile(spec,selected,deps),run=async(plan,alternative=0)=>summarize(plan,await create(plan,deps,{...opts,alternative}).resume(),alternative);
+ if(spec.journey==='guide')return {plan:p,item:await run(p),navigable:false};
+ const primary=await run(p),baseline=await run(compile({...spec,journey:'guide',style:'general',options:{}},selected,deps));
+ const budget=L.applyDistanceBudget(baseline.meters,[primary]);
+ return {plan:p,baseline,candidates:budget.accepted,rejected:budget.rejected,navigable:false};
+}
+async function load(bridgeData,netFetch=fetch){
+ const [raw,ref,audits]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
+ const ferry=F.createCatalogue(raw);return {...bridgeData,ferry,ports:Port.catalogue(ref,ferry),audits};
+}
+const api={compile,create,summarize,planningGpx,calculate,load};root.BNaviFerryJourney=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof window==='undefined'?globalThis:window);
