@@ -15,4 +15,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check regional-shikoku.js && node --check shimanami-web-router.js && node --check sw.js
-      - run: node --test tests/regional-shikoku.test.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
+      - run: node --test tests/regional-shikoku.test.cjs tests/regional-seto.test.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
