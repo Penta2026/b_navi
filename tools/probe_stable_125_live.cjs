@@ -18,10 +18,10 @@ const net=async(u,o={})=>{
  try{const r=await fetch(u,{...o,headers:{...o.headers,Origin:'https://penta2026.github.io',Referer:'https://penta2026.github.io/b_navi/'}});const body=await r.text();console.log('LIVE_HTTP',calls,r.status);fs.writeFileSync('stable-live-evidence/'+calls+'.txt',body);if(!r.ok)stopped=true;return new Response(body,{status:r.status,headers:r.headers});}catch(e){stopped=true;throw e}finally{last=Date.now()}
 };
 (async()=>{
- const base=await A.create(A.stableBaselinePlan(p),{netFetch:net,stableBaseline:true,onRepairProgress:console.log,onProgress:s=>console.log('LIVE_BASE',s.completed,s.total,s.status,s.failure?.message||'')}).resume();save('base',base);
+ const base=await A.create(A.stableBaselinePlan(p),{netFetch:net,stableBaseline:true,directBasic:true,onRepairProgress:console.log,onProgress:s=>console.log('LIVE_BASE',s.completed,s.total,s.status,s.failure?.message||'')}).resume();save('base',base);
  if(base.status!=='complete')throw Error('baseline '+base.completed+'/'+base.total+' '+base.failure?.message);
  A.composeStable(p,base,{status:'ready',results:[]});
- const dig=await A.create(p,{netFetch:net,stableBase:base,splitLongRoad:true,onRepairProgress:console.log,onProgress:s=>console.log('LIVE_DIG',s.completed,s.total,s.status,s.failure?.message||'')}).resume();save('dig',dig);
+ const dig=await A.create(p,{netFetch:net,stableBase:base,splitLongRoad:true,directBasic:true,onRepairProgress:console.log,onProgress:s=>console.log('LIVE_DIG',s.completed,s.total,s.status,s.failure?.message||'')}).resume();save('dig',dig);
  const result=A.composeStable(p,base,dig),item=D.candidate({...result,regionalPlan:p},{catalogue,hint});save('result',result);
  console.log('LIVE_STABLE_PASS',JSON.stringify({completed:result.completed,total:result.total,meters:item.meters,closure:item.closureMeters,fallback:item.generalFallbackStages,fallbackMeters:item.generalFallbackMeters,digStatus:dig.status,calls}));
 })().catch(e=>{console.error('LIVE_STABLE_FAIL',e.message);process.exitCode=1});

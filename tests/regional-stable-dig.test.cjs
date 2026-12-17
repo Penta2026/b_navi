@@ -152,3 +152,29 @@ test('large subsegment evidence uses lossless gzip and restores before continuin
  const done=await R.baseCorridor(bp,s,{query:mock,checkpointStore:st});
  assert.equal(n,10);assert.equal(done.evidence.parts[0].raw.padding.length,360000);assert.equal(st.m.size,0);
 });
+
+test('direct-first public basic search uses six directional requests and reuses audited crossings in Dig',async()=>{
+ const h=[34.397,132.459],spec={points:[h,K,h],regions:['honshu','kyushu','honshu'],vehicle:1,journey:'dig',style:'luxury',options:{custom:{preferences:{view:'distance',ride:'efficient'}},request:{}},ferryPolicy:'avoid',highwayPolicy:'avoid',profileRevision:'phase6-direct-test',adapterRevision:'phase3-ic-preview-v3',catalogue};
+ const pol=P.plan(spec),selection=Object.fromEntries(pol.legs.map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id==='kanmon-road')]));
+ const p=S.compile({...spec,selection,approvals:['kanmon-road']}),bp=A.stableBaselinePlan(p),calls=[];
+ const query=async(q,v,m,net,progress,custom,opts)=>{calls.push({q,opts});return reply(q,v,opts,Math.max(1000,Math.round(Math.hypot((q[0][0]-q[1][0])*111195,(q[0][1]-q[1][1])*92000)*1.2)))};
+ const base=await A.create(bp,{query,stableBaseline:true,directBasic:true}).resume();
+ assert.equal(base.status,'complete',base.failure?.message);assert.equal(calls.length,6);
+ assert.ok(calls.filter(x=>!x.opts.regionalTunnel).every(x=>x.opts.stableBaseRoad));
+ const dig=await A.create(p,{query,stableBase:base,directBasic:true,splitLongRoad:true}).resume();
+ assert.equal(dig.status,'complete',dig.failure?.message);assert.equal(calls.length,10);
+ assert.ok(calls.slice(6).every(x=>x.opts.digStyle==='luxury'&&!x.opts.regionalTunnel));
+ assert.equal(dig.results[1].result.evidence.reason,'fixed-crossing');
+ assert.equal(dig.results[4].result.evidence.reason,'fixed-crossing');
+ assert.equal(D.candidate({...A.composeStable(p,base,dig),regionalPlan:p},deps).generalFallbackMeters,0);
+});
+test('direct watchdog does not retry automatically; explicit next search uses short corridor',async()=>{
+ const h=[34.397,132.459],spec={points:[h,K,h],regions:['honshu','kyushu','honshu'],vehicle:1,journey:'dig',style:'smart',options:{custom:null,request:{}},ferryPolicy:'avoid',highwayPolicy:'avoid',profileRevision:'phase6-direct-resume-test',adapterRevision:'phase3-ic-preview-v3',catalogue};
+ const pol=P.plan(spec),selection=Object.fromEntries(pol.legs.map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id==='kanmon-road')]));
+ const p=S.compile({...spec,selection,approvals:['kanmon-road']}),bp=A.stableBaselinePlan(p),calls=[];
+ const query=async(q,v,m,net,progress,custom,opts)=>{calls.push(q);throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})};
+ const first=await A.create(bp,{query,stableBaseline:true,directBasic:true,clock:()=>10000}).resume();
+ assert.equal(first.status,'service-paused');assert.equal(calls.length,1);assert.deepEqual(calls[0],[bp.stages[0].from,bp.stages[0].to]);
+ const second=await A.create(bp,{query,stableBaseline:true,directBasic:true,clock:()=>100000}).resume();
+ assert.equal(second.status,'service-paused');assert.equal(calls.length,2);assert.notDeepEqual(calls[1][1],calls[0][1]);
+});

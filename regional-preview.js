@@ -142,7 +142,7 @@ async function preview(spec,{onProgress=()=>{},onBaseReady=()=>{},isCurrent=()=>
   const baseKey='dig-stable-base',baseCheckpoint=await readCheckpoint(baseKey,basePlan);
   let baseSession,baseSaved=!!baseCheckpoint,baseLast=baseCheckpoint?.results.length??0,baseCancelled=false;
   const cancelBase=()=>{if(!baseCancelled){baseCancelled=true;baseSession?.cancel()}};
-  const baseHandlers={stableBaseline:true,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else cancelBase()},onProgress:s=>{
+  const baseHandlers={stableBaseline:true,directBasic:true,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else cancelBase()},onProgress:s=>{
    if(!isCurrent()){cancelBase();return}
    if(s.completed>baseLast&&s.completed<s.total){baseSaved=saveCheckpoint(baseKey,baseSession.checkpoint());baseLast=s.completed;}
    onProgress('基本経路を確保 '+s.completed+'/'+s.total+' 区間'+(baseSaved?'（途中保存）':''));
@@ -173,7 +173,7 @@ async function preview(spec,{onProgress=()=>{},onBaseReady=()=>{},isCurrent=()=>
   }
   onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',stableBase,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',stableBase,directBasic:true,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){
   if(checkpoint)await clearCheckpoint(journey,compiled);
   if(stableBase&&isCurrent())return {...adapter.composeStable(compiled,stableBase,{status:'failed',results:[]}),regionalPlan:compiled};
   throw e

@@ -5,7 +5,19 @@ const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./pu
 const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
 const cache=runner.createCache(),stableBaseCache=runner.createCache(),stableDigCache=runner.createCache();
-function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,splitLongRoad=false,stableBaseline=false,stableBase=null,onRepairProgress=()=>{}}={}){
+// Remember only an unsuccessful direct search, for an explicit later retry.
+// No additional network call after a public service rejection.
+const directFailures=new Map(),DIRECT_TTL=30*60*1000,DIRECT_KEY='bnavi.basic-direct-failure.v1';
+function directFailed(key,clock){
+ let when=directFailures.get(key);
+ try{const disk=JSON.parse(root.localStorage?.getItem(DIRECT_KEY)||'null');if(disk?.key===key&&Number.isFinite(disk.when))when=Math.max(when??0,disk.when)}catch{}
+ return Number.isFinite(when)&&clock()>=when&&clock()-when<DIRECT_TTL;
+}
+function markDirect(key,clock){
+ directFailures.clear();directFailures.set(key,clock());
+ try{root.localStorage?.setItem(DIRECT_KEY,JSON.stringify({key,when:clock()}))}catch{}
+}
+function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,splitLongRoad=false,stableBaseline=false,stableBase=null,directBasic=false,onRepairProgress=()=>{}}={}){
  const ctx=compiled.context;
  if(!compiled.executable||compiled.stages.some(s=>s.crossingId&&!['kanmon-walk','kanmon-road','kanmon-highway'].includes(s.crossingId)))throw Error('関門以外の未監査横断は対象外');
  if(ctx.vehicle===0&&compiled.stages.some(s=>s.kind==='road-tunnel')||ctx.vehicle!==0&&compiled.stages.some(s=>s.kind==='push-walk'))throw Error('車種と横断条件が不一致');
@@ -33,14 +45,26 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   const repairEnabled=endpointRepair&&context.journey==='dig'&&stage.kind==='road'&&!!repair;
   if(repairEnabled)opts.captureEndpointEvidence=true;
   if(stableBaseline&&context.journey==='guide'&&stage.kind==='road')opts.stableBaseRoad=true;
-  if(stableBaseline&&repair?.corridorPlan(compiled,stage))return repair.baseCorridor(compiled,stage,{query,netFetch,onRequest,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  const corridor=stableBaseline&&repair?.corridorPlan(compiled,stage);
+  const directKey=corridor&&directBasic?runner.planKey({stage,context,opts}):null;
+  const direct=directKey&&!directFailed(directKey,clock);
+  if(corridor&&!direct)return repair.baseCorridor(compiled,stage,{query,netFetch,onRequest,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   const base=baseRows.get(stage.id);
+  // A fixed audited crossing needs no scenery search. Preserve its raw
+  // directional general evidence rather than issuing the same query again.
+  if(directBasic&&context.journey==='dig'&&tunnel&&base)return repair.generalFallback(compiled,stage,base,'fixed-crossing');
+  if(direct)onRepairProgress(stage.id+' 基本道路：軽量一括探索');
+  const directDig=directBasic&&context.journey==='dig'&&stage.kind==='road'&&base&&base.evidence?.kind!==repair?.BASE_SPLIT;
   if(context.journey==='dig'&&stage.kind==='road'&&base?.evidence?.kind===repair?.BASE_SPLIT)return repair.refineCorridor(compiled,stage,base,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
-  if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  if(!directDig&&splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   let r;
   try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
   catch(e){
    if(signal.aborted)throw Object.assign(Error('計算中止'),{code:'CANCELLED'});
+   if(direct&&['BROUTER_WATCHDOG','BROUTER_ENDPOINT_MISMATCH'].includes(e?.code)){
+    markDirect(directKey,clock);
+    throw Object.assign(Error(String(e.message)+'／次回の同条件検索は短区間方式で再開します'),{code:e.code});
+   }
    if(!repairEnabled||e?.code!=='BROUTER_ENDPOINT_MISMATCH')throw e;
    return repair.repair(compiled,stage,e,{query,netFetch,onRequest,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   }
