@@ -23,7 +23,7 @@ function overlapSections(sections){
  }
  return {meters:total,repeatedMeters:Math.min(total,repeat),uniqueMeters:Math.max(0,total-repeat),ratio:Math.min(1,repeat/total)};
 }
-function candidate(snapshot){
+function candidate(snapshot,deps={}){
  const p=snapshot?.regionalPlan,c=p?.context;
  if(snapshot?.status!=='complete'||snapshot.navigable!==false||snapshot.diagnosticOnly||!p?.executable||c?.journey!=='dig'||snapshot.completed!==p.stages.length||snapshot.total!==p.stages.length||snapshot.results?.length!==p.stages.length)throw Error('未完了・未監査の周遊は候補にできません');
  loop.validateLoop(p.points);
@@ -31,12 +31,16 @@ function candidate(snapshot){
  for(const [i,x] of snapshot.results.entries()){
   const st=p.stages[i],r=x.result;if(!eq(st,x.stage))throw Error('候補区間の順序不一致');runner.checkResult(st,r,c);
   if(st.crossingId)crossings.add(st.crossingId);
-  if(i){const prev=snapshot.results[i-1];const limit=st.crossingId==='kanmon-highway'||prev.stage.crossingId==='kanmon-highway'?15:st.referenceOnly||prev.stage.referenceOnly?120:30;if(loop.meters(prev.result.points.at(-1),r.points[0])>limit)throw Error('候補区間の接続不一致')}
+  if(i){const prev=snapshot.results[i-1];const limit=st.crossingId==='kanmon-highway'||prev.stage.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto'].includes(st.crossingId)||['seto-highway','akashi-naruto'].includes(prev.stage.crossingId)?30:st.referenceOnly||prev.stage.referenceOnly?120:30;if(loop.meters(prev.result.points.at(-1),r.points[0])>limit)throw Error('候補区間の接続不一致')}
   if(st.kind==='push-walk'){if(c.vehicle!==0||r.meters!==780||!eq(r.points,[st.from,st.to])||r.gpx!==null)throw Error('押し歩き区間不正');walking+=r.meters}
   else {
    const track=client.trackFromGeoJSON(r.evidence);if(!eq(track.points,r.points)||!eq(track.cues,r.cues)||track.meters!==r.meters)throw Error('候補の生応答不一致');
    if(st.kind==='road')client.auditRegionalRoad(r.evidence,track,c.vehicle);
    else if(st.kind==='road-tunnel'&&c.vehicle!==0)client.auditKanmon125(r.evidence,track,[st.from,st.to]);
+   else if(st.kind==='highway'&&c.vehicle===2&&['seto-highway','akashi-naruto'].includes(st.crossingId)){
+    const seto=st.crossingId==='seto-highway',key=seto?'seto':'akashi',api=seto?root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null):root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null),data=deps[key]||(typeof require==='function'?require('./data/'+key+'_ic_reference.json'):null);
+    if(!api||!data||data.sourceSha256!==c.catalogueRevision||st.referenceRevision!==data.sourceSha256)throw Error('四国横断資料不一致');api.audit(data,r.evidence,track,st.direction);
+   }
    else if(st.kind==='highway'&&c.vehicle===2){const ic=root.BNaviRegionalIC||(typeof require==='function'?require('./regional-ic.js'):null);if(ic.audit(r.evidence,track,st.direction).revision!==c.icRevision)throw Error('IC資料不一致')}
    else throw Error('未対応横断');
   }
