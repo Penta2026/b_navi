@@ -5,11 +5,11 @@ let dataPromise=null,phase4Promise=null;
 const phase4Enabled=()=>!!root.BNaviRegionalCrossingChoice&&new URLSearchParams(root.location.search).get('regionalPhase4')!=='0';
 const phase4Potential=points=>phase4Enabled()&&Array.isArray(points)&&points.slice(1).some((p,i)=>root.BNaviRegionalShikoku.pair(points[i],p));
 async function phase4Data(){
- if(!phase4Promise)phase4Promise=Promise.all(['seto','akashi'].map(async id=>{const r=await fetch('./data/'+id+'_ic_reference.json');if(!r.ok)throw Error('四国横断資料取得失敗 HTTP '+r.status);return r.json()})).then(([seto,akashi])=>({seto,akashi})).catch(e=>{phase4Promise=null;throw e});
+ if(!phase4Promise)phase4Promise=Promise.all(['seto','akashi','e76'].map(async id=>{const r=await fetch('./data/'+id+'_ic_reference.json');if(!r.ok)throw Error('四国横断資料取得失敗 HTTP '+r.status);return r.json()})).then(([seto,akashi,e76])=>({seto,akashi,e76})).catch(e=>{phase4Promise=null;throw e});
  return phase4Promise;
 }
 async function recordData(){const d=await data();return phase4Enabled()?{...d,...await phase4Data()}:d;}
-function phase4Adapter(compiled){const rev=compiled.context.adapterRevision;return rev==='phase4-seto-dev1'?['seto',root.BNaviRegionalSeto]:rev==='phase4-akashi-dev1'?['akashi',root.BNaviRegionalAkashiNaruto]:null;}
+function phase4Adapter(compiled){const rev=compiled.context.adapterRevision;return rev==='phase4-seto-dev1'?['seto',root.BNaviRegionalSeto]:rev==='phase4-akashi-dev1'?['akashi',root.BNaviRegionalAkashiNaruto]:rev==='phase4-e76-dev1'?['e76',root.BNaviRegionalE76]:null;}
 async function data(){
  if(!dataPromise)dataPromise=Promise.all(['japan_coast_reference.json','regional_gateways.json'].map(async name=>{
   const r=await fetch('./data/'+name);if(!r.ok)throw Error('広域資料取得失敗 HTTP '+r.status);return r.json();
@@ -85,7 +85,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  const compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
- const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':'明石・鳴門'):'関門';
+ const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':phase4[0]==='e76'?'しまなみ高速':'明石・鳴門'):'関門';
  let checkpoint=readCheckpoint(journey,compiled);
  if(!isCurrent())throw Error('計算条件が変更されました');
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
@@ -116,7 +116,7 @@ function planningGpx(snapshot){
   runner.checkResult(stage,r,p.context);
   const walk=stage.kind==='push-walk';
   if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
-  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
+  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
  }).join('')+'</gpx>';
 }
 root.BNaviRegionalPreview={preview,planningGpx,recordData,phase4Potential,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};
