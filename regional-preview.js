@@ -31,7 +31,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
  }
  if(!root.confirm((vehicle===0?'関門人道（押し歩き）':useHighway?'関門橋・IC':'関門トンネル車道')+'を経由する有料横断の試験計算を行いますか？ 走行案内・GPX採用はしません。'))throw Error('横断計算を中止しました');
  approvals.push(id);
- const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v2'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v3'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
