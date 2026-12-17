@@ -22,3 +22,5 @@ jobs:
           name: shikoku-full-evidence
           path: shikoku-full-evidence/
           retention-days: 14
+
+# Verify targeted endpoint-role fix; stop on any transport or audit failure.
