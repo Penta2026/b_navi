@@ -1,0 +1,24 @@
+name: Derive Kanmon public-road anchor reference
+on:
+  push:
+    branches: ['fix/phase6-stable-baseline-first']
+    paths: ['.github/workflows/derive-kanmon-anchors.yml','tools/derive_kanmon_baseline_anchors.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  derive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: return-live-evidence
+          run-id: 50016069813
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: prior-return-evidence
+      - run: node tools/derive_kanmon_baseline_anchors.cjs prior-return-evidence/2.txt
