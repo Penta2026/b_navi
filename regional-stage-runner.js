@@ -107,6 +107,23 @@ function key(context,stage){
  return canonical({context,stage:rest});
 }
 function planKey(compiled){return canonical(compiled)}
+// Offer a user-stop candidate only, never alter an audited crossing seam.
+// This is a proposal, not a verified facility entrance or a route adoption.
+function endpointCandidate(plan,stage,offsets){
+ if(plan?.context?.journey!=='dig'||stage?.kind!=='road'||!Array.isArray(plan.points)||!Array.isArray(offsets))return null;
+ for(const x of offsets){
+  if(!x||!['from','to'].includes(x.side)||!valid(x.requested)||!valid(x.road)||!eq(stage[x.side],x.requested))continue;
+  if(x.side==='from'&&(stage.portFrom||stage.bridgeFrom||stage.gateRole==='departure')||x.side==='to'&&(stage.portTo||stage.bridgeTo||stage.gateRole==='approach'))continue;
+  const distance=Math.round(meters(x.requested,x.road));
+  if(distance<=300||distance>1500||distance!==x.meters)continue;
+  const indices=plan.points.map((p,i)=>eq(p,x.requested)?i:-1).filter(i=>i>=0);
+  if(!indices.length||!(indices.length===1&&indices[0]>0&&indices[0]<plan.points.length-1||indices.length===2&&indices[0]===0&&indices[1]===plan.points.length-1))continue;
+  const index=indices[0],road=x.road.map(v=>Number(v.toFixed(6)));
+  if(plan.points.some((p,i)=>!indices.includes(i)&&meters(p,road)<1))continue;
+  return {index,side:x.side,requested:x.requested.slice(),road,meters:distance};
+ }
+ return null;
+}
 const CHECKPOINT_TTL=30*60*1000;
 function createSession(compiled,{execute,verify,cache=createCache(),onProgress=()=>{},checkpoint=null,clock=()=>Date.now()}={}){
  if(!compiled?.executable||compiled.unresolved?.length||!compiled.stages?.length||typeof execute!=='function'||typeof verify!=='function')throw Error('未解決の旅程・未検証アダプターでは実行できません');
@@ -172,6 +189,10 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
     }catch(e){
      if(!current())throw issue('CANCELLED','計算を中止しました');
      status=errorKind(e);failure={stageId:stage.id,leg:stage.leg,kind:status,message:String(e?.message||e).slice(0,500)};
+     if(e?.code==='BROUTER_ENDPOINT_MISMATCH'){
+      const candidate=endpointCandidate(p,stage,e.endpointOffsets);
+      if(candidate)failure.endpointCandidate=candidate;
+     }
      notify();return snapshot();
     }
    }
@@ -181,5 +202,5 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
  }
  return Object.freeze({resume,cancel,snapshot,checkpoint:()=>({version:1,planKey:identity,createdAt,results:snapshot().results})});
 }
-const api={compile,createCache,createSession,key,errorKind,checkResult,planKey};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+const api={compile,createCache,createSession,key,errorKind,checkResult,planKey,endpointCandidate};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

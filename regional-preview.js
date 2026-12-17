@@ -102,7 +102,9 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
- throw Error(title+'試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ const error=Error(title+'試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ if(result.failure?.endpointCandidate)error.endpointCandidate=result.failure.endpointCandidate;
+ throw error;
 }
 // Planning export keeps every audited road as a separate track and marks
 // the pedestrian crossing as a reference-only walking track. Never join gaps.

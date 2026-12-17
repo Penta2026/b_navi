@@ -565,8 +565,19 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const goalOffset=Math.round(farMeters(track.points.at(-1),points.at(-1)));
  // Accept a nearby *candidate* end only for the interactive main search.
  // The UI must explicitly obtain approval before adopting this route.
- if(startOffset>300||goalOffset>(reviewArrival?1500:300))
-  throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
+ if(startOffset>300||goalOffset>(reviewArrival?1500:300)){
+  const error=Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
+  // A rejected route stays rejected. Only an already audited ordinary road
+  // may supply candidate coordinates; never a tunnel, IC, port or ferry.
+  if(regionalRoadAudit?.roadOnly===true){
+   error.code='BROUTER_ENDPOINT_MISMATCH';
+   error.endpointOffsets=[
+    {side:'from',requested:points[0].slice(),road:track.points[0].slice(),meters:startOffset},
+    {side:'to',requested:points.at(-1).slice(),road:track.points.at(-1).slice(),meters:goalOffset}
+   ];
+  }
+  throw error;
+ }
  progress('done','公開BRouter：経路を受信しました');
  const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalICAudit,...(regionalIC?{connectorProfile:profile==='bn_big_fasttravel_priority'?'bn_big_general (audited IC only)':profile}:regionalTunnel&&Number(vehicle)===1&&requestOptions?.digStyle!==undefined?{connectorProfile:'bn_125_general (audited trunk tunnel only)'}:{}),regionalEvidence:regionalIC||regionalRoad||regionalTunnel||regionalPush||regionalHighway?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
