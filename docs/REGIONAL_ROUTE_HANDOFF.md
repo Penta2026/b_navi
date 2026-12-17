@@ -238,3 +238,10 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - tools/probe_shikoku_small_live.cjs / run 49975894079 成功。広島[34.397,132.459]〜松山[33.84,132.77]：50cc一般案内215266.288m、道路7・橋参考6、125cc Luxury BRF単一往復候補457683.632m、道路14・橋参考12、帰着0m、道路重複推定45.132%。計23通信すべてHTTP200。既存composer・UI橋参考線処理を使用し、接続監査合格。実通信は案内一般とLuxury単一候補の道路計算であり、ディグ全候補生成・一般基準距離・追加地形経由・実端末走行までは未確認。橋は参考線、連続走行GPXではない。
 - 淡路島を概略海岸線で別島判定し、125cc以下で本州⇔淡路の横断は明石〜岩屋のジェノバライン候補、四国⇔淡路は大鳴門橋を通さず未解決で停止。淡路島内だけの道路計算を阻害しない。運航・積載条件は工程5で検証。公式 https://www.jenova-line.co.jp/jikoku.php および https://www.jb-honshi.co.jp/customer_index/guide/faq/qa_riyo.html 。まりん・あわじのみ125cc以下搭載可能。強風・ドック等に注意。
 - 案内しまなみの道路区間別計画GPXを追加、橋参考線と隙間を除外。試験 run 49976188110 合格。開発ブランチのみ、main 15.6.26と19 BRF無変更。残：大型E76広域、E30/E28全旅程、ディグ基準・保存復元・実ブラウザ・正式統合。フェリーの実計算は工程5。
+
+
+### 工程4.5 後半：E30/E28全旅程・E76広域対応（2026-12-17）
+- E30全旅程初回49976674373はs3端点監査で停止。IC側30m・高速15m・区間接続30m・帰着30mを維持し、利用者指定点だけ従来一般道路300mに区別（b7cb78b）。端点差の診断を追加。再試験49976982398成功：岡山〜高松〜岡山の大型Smart158311m、6/6、帰着0m、一般道重複15.3656%、一般BRF基準163496m（-3.1713%）、候補採用1、計画保存603613bytes、再構成・GPX・原典欠落拒否に合格。大阪〜徳島の大型fasttravel143973m、3/3。全21通信HTTP200。GPS実走行試験は別。
+- E76公式 https://www.jb-honshi.co.jp/customer_index/guide/route-guide/use_e.html / https://www.city.imabari.ehime.jp/douro/simanami/index.html 。検索窓のみ https://kosoku.jp/ic.php?ic=%E8%A5%BF%E7%80%AC%E6%88%B8%E5%B0%BE%E9%81%93 と https://mapfan.com/spots/S3Y%2CJ%2CTV4 。中国・四国PBF抽出49976853771成功、41086ノード・7936way、SHA256 000d7f6c1528ed098021e3821c8c9b9cb1b4bb936b7f179b8c48a91361b0d945、data/e76_ic_reference.json。実通信49977341726成功：尾道→今治59966m/963点、今治→尾道62211m/1029点、全4通信HTTP200・独立監査合格。
+- E76をregional-e76.js、public-brouter-client.js、regional-crossing-choice.js、regional-preview.js、Dig候補・記録・一般基準に接続。15.6.28開発版、PWA資産更新。旧島内ルートは維持。回帰49977724346 54/54合格、失敗0・skip0（ブラウザ入口VM模擬含む）。E76全旅程の実通信・実ブラウザ動作・GPS現地試験は未確認。125cc以下の橋参考線は走行GPXと分離。
+- 125cc広域Luxuryの既存実通信候補を再利用し、一般BRF基準と復路代替を検証するtools/probe_shikoku_small_dig_full.cjs、workflow run 49977724481 を追加。完了・合否はログで別途確認。公開main15.6.26・既存19BRFは変更なし。
