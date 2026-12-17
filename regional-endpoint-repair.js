@@ -5,7 +5,22 @@ const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require
 const KIND='regional-endpoint-composite-v1',MAX_LOCAL=2500,PIN_LIMIT=30;
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const dist=(a,b)=>{const r=Math.PI/180,x=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)))};
-const SPLIT='regional-road-split-v1',isComposite=e=>e?.kind===KIND||e?.kind===SPLIT;
+const SPLIT='regional-road-split-v1',GENERAL='regional-general-fallback-v1',isComposite=e=>[KIND,SPLIT,GENERAL].includes(e?.kind);
+const generalReasons=['service-paused','dig-incomplete','endpoint-join','distance-budget','fixed-crossing'];
+function generalTrack(plan,stage,e){
+ const c=plan.context;
+ if(c.journey!=='dig'||!['road','road-tunnel'].includes(stage.kind)||e?.kind!==GENERAL||e.sourceProfile!==client.profileName(c.vehicle,1)||!generalReasons.includes(e.reason)||(stage.kind==='road-tunnel')!==(e.reason==='fixed-crossing'))throw Error('一般道路補完の原典不一致');
+ const t=client.trackFromGeoJSON(e.raw);
+ if(stage.kind==='road-tunnel')client.auditKanmon125(e.raw,t,[stage.from,stage.to]);else client.auditRegionalRoad(e.raw,t,c.vehicle);
+ return t;
+}
+function generalFallback(plan,stage,base,reason){
+ const e={kind:GENERAL,sourceProfile:base.profile,reason:stage.kind==='road-tunnel'?'fixed-crossing':reason,raw:base.evidence};
+ const t=generalTrack(plan,stage,e);
+ if(!eq(t.points,base.points)||!eq(t.cues,base.cues)||t.meters!==base.meters)throw Error('一般道路補完の経路原典不一致');
+ const r={kind:stage.kind,profile:plan.context.profile,...t,gpx:client.gpxFromTrack(t,'regional general fallback (planning only)'),evidence:e};
+ runner.checkResult(stage,r,plan.context);return r;
+}
 const splitLimits=v=>[{trigger:75000,target:35000},{trigger:90000,target:45000},{trigger:110000,target:55000}][v];
 function shouldSplit(plan,stage){
  const c=plan.context,limits=splitLimits(c.vehicle);
@@ -230,8 +245,8 @@ function validate(plan,stage,evidence){
  return {points,cues,meters};
 }
 function track(plan,stage,result){
- const split=result.evidence?.kind===SPLIT,t=split?splitTrack(plan,stage,result.evidence):validate(plan,stage,result.evidence);
- if(!eq(t.points,result.points)||!eq(t.cues,result.cues)||t.meters!==result.meters||result.profile!==plan.context.profile||result.gpx!==client.gpxFromTrack(t,split?'regional road split (planning only)':'regional endpoint repair (planning only)'))throw Error('端点補正経路と原典が一致しません');
+ const split=result.evidence?.kind===SPLIT,general=result.evidence?.kind===GENERAL,t=general?generalTrack(plan,stage,result.evidence):split?splitTrack(plan,stage,result.evidence):validate(plan,stage,result.evidence);
+ if(!eq(t.points,result.points)||!eq(t.cues,result.cues)||t.meters!==result.meters||result.profile!==plan.context.profile||result.gpx!==client.gpxFromTrack(t,general?'regional general fallback (planning only)':split?'regional road split (planning only)':'regional endpoint repair (planning only)'))throw Error('端点補正経路と原典が一致しません');
  return t;
 }
 async function repair(plan,stage,error,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{}}={}){
@@ -264,5 +279,5 @@ async function repair(plan,stage,error,{query=client.query,netFetch=fetch,onRequ
  try{t=validate(plan,stage,evidence)}catch{throw error}
  return {kind:stage.kind,profile:c.profile,points:t.points,meters:t.meters,cues:t.cues,gpx:client.gpxFromTrack(t,'regional endpoint repair (planning only)'),evidence};
 }
-const api={KIND,SPLIT,isComposite,validate,track,repair,shouldSplit,splitAnchors,split};root.BNaviRegionalEndpointRepair=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={KIND,SPLIT,GENERAL,isComposite,validate,track,repair,shouldSplit,splitAnchors,split,generalFallback};root.BNaviRegionalEndpointRepair=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

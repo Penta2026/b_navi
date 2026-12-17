@@ -135,6 +135,29 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   if(!isCurrent())throw Error('計算条件が変更されました');
   if(canBind&&bindings?.length){compiled=runner.bindEndpoints(original,bindings,sameRegion);checkpoint=await readCheckpoint(journey,compiled);}
  }
+ const adapter=root.BNaviRegionalKanmon;
+ let stableBase=null,basePlan=null;
+ if(journey==='dig'&&!phase4&&typeof adapter.stableBaselinePlan==='function'){
+  basePlan=adapter.stableBaselinePlan(compiled);
+  const baseKey='dig-stable-base',baseCheckpoint=await readCheckpoint(baseKey,basePlan);
+  let baseSession,baseSaved=!!baseCheckpoint,baseLast=baseCheckpoint?.results.length??0;
+  baseSession=adapter.create(basePlan,{checkpoint:baseCheckpoint,onProgress:s=>{
+   if(!isCurrent()){baseSession.cancel();return}
+   if(s.completed>baseLast&&s.completed<s.total){baseSaved=saveCheckpoint(baseKey,baseSession.checkpoint());baseLast=s.completed;}
+   onProgress('基本経路を確保 '+s.completed+'/'+s.total+' 区間'+(baseSaved?'（途中保存）':''));
+  }});
+  stableBase=await baseSession.resume();
+  if(!isCurrent())throw Error('計算条件が変更されました');
+  if(stableBase.status!=='complete'){
+   if(stableBase.completed){const c=baseSession.checkpoint();baseSaved=saveCheckpoint(baseKey,c)||await saveLargeCheckpoint(baseKey,c);}
+   else if(baseCheckpoint&&stableBase.status==='needs-verification')await clearCheckpoint(baseKey,basePlan);
+   throw Error('基本経路 '+stableBase.completed+'/'+stableBase.total+' 区間：'+(stableBase.failure?.stageId??'')+' '+(stableBase.failure?.message||stableBase.status)+(baseSaved?'／30分以内に同じ条件で再開できます':''));
+  }
+  // Verify complete return closure before any optional exploration.
+  adapter.composeStable(compiled,stableBase,{status:'ready',results:[]});
+  await clearCheckpoint(baseKey,basePlan);
+  onProgress('基本周遊を確保済み／ディグ経路を探索（失敗時は一般道路を保持）');
+ }
  const checkpointWithBindings=()=>({...session.checkpoint(),...(compiled.endpointBindings?{originalPlanKey:runner.planKey(original),endpointBindings:compiled.endpointBindings}:{})});
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
  const handlers={checkpoint,onProgress:s=>{
@@ -147,6 +170,11 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)await clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
+ if(stableBase){
+  const chosen=adapter.composeStable(compiled,stableBase,result);
+  await clearCheckpoint(journey,compiled);
+  return {...chosen,regionalPlan:compiled};
+ }
  if(result.status==='complete'){await clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){await clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){const c=checkpointWithBindings();stored=saveCheckpoint(journey,c)||await saveLargeCheckpoint(journey,c);}
@@ -165,10 +193,10 @@ function planningGpx(snapshot){
  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>区間別計画。押し歩きは参考線・エンジン停止。区間の隙間は接続しない。現地規制を確認。</desc></metadata>'+snapshot.results.map(({stage,result:r},i)=>{
   if(runner.planKey(stage)!==runner.planKey(p.stages[i])||!Object.hasOwn(names,stage.kind))throw Error('GPX区間不一致');
   runner.checkResult(stage,r,p.context);
-  if(['regional-endpoint-composite-v1','regional-road-split-v1'].includes(r.evidence?.kind))root.BNaviRegionalEndpointRepair.track(p,stage,r);
+  if(root.BNaviRegionalEndpointRepair?.isComposite(r.evidence))root.BNaviRegionalEndpointRepair.track(p,stage,r);
   const walk=stage.kind==='push-walk';
   if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
-  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
+  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':r.evidence?.kind==='regional-general-fallback-v1'&&stage.kind==='road'?'一般BRF補完・ディグ条件未反映':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
  }).join('')+'</gpx>';
 }
 root.BNaviRegionalPreview={preview,planningGpx,recordData,phase4Potential,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};

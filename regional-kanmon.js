@@ -62,6 +62,48 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  };
  return runner.createSession(compiled,{execute,verify,cache,onProgress,checkpoint,clock});
 }
+// Stable Dig: obtain a directional general-road loop before optional Dig.
+// No general result is inserted into the Dig session cache.
+function stableBaselinePlan(p){
+ const c=p.context;
+ if(c.journey!=='dig'||p.stages.some(s=>!['road','road-tunnel','push-walk'].includes(s.kind)))throw Error('安定周遊の対象外');
+ const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=c.options.request??{};
+ return {...p,context:{...c,journey:'guide',style:'general',profile:client.profileName(c.vehicle,1),options:{custom:null,request}}};
+}
+function composeStable(p,base,dig){
+ const bp=stableBaselinePlan(p),eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ const gap=(a,b)=>{const r=Math.PI/180,x=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)))};
+ if(base.status!=='complete'||base.results.length!==p.stages.length||base.navigable!==false)throw Error('一般道路の全周遊が未確保です');
+ const complete=dig.status==='complete'&&dig.results.length===p.stages.length;
+ const baseMeters=base.results.reduce((n,x)=>n+x.result.meters,0);
+ const validLoop=xs=>{
+  if(xs.length!==p.stages.length)return false;
+  if(gap(xs[0].result.points[0],xs.at(-1).result.points.at(-1))>30)return false;
+  for(let i=1;i<xs.length;i++)if(gap(xs[i-1].result.points.at(-1),xs[i].result.points[0])>(xs[i-1].stage.referenceOnly||xs[i].stage.referenceOnly?120:30))return false;
+  try{if(p.endpointBindings)runner.sharedPoints(p,xs,{complete:true})}catch{return false}
+  return true;
+ };
+ for(const [i,x] of base.results.entries()){
+  const st=p.stages[i];if(!eq(st,x.stage))throw Error('一般基準区間不一致');
+  runner.checkResult(st,x.result,bp.context);
+ }
+ if(!validLoop(base.results))throw Error('一般道路の周遊接続が未確認です');
+ const baseRows=base.results.map(({stage,result})=>({stage,result:stage.kind==='push-walk'?result:repair.generalFallback(p,stage,result,dig.status==='service-paused'?'service-paused':'dig-incomplete')}));
+ const total=xs=>xs.reduce((n,x)=>n+x.result.meters,0);
+ const finish=results=>({status:'complete',total:p.stages.length,completed:p.stages.length,nextStage:null,failure:null,results,navigable:false,diagnosticOnly:false});
+ if(complete&&validLoop(dig.results)&&total(dig.results)<=baseMeters*1.7)return finish(dig.results);
+ // A partial optimization is retained only at the SAME actual endpoints as
+ // the general route. Otherwise keep the complete, independently audited base.
+ let rows=baseRows.map((x,i)=>{
+  const d=dig.results[i];if(!d||!eq(d.stage,x.stage))return x;
+  const t=d.result,b=x.result;
+  if(!eq(t.points[0],b.points[0])||!eq(t.points.at(-1),b.points.at(-1)))return x.stage.kind==='road'?{stage:x.stage,result:repair.generalFallback(p,x.stage,base.results[i].result,'endpoint-join')}:x;
+  return d;
+ });
+ if(!validLoop(rows)||total(rows)>baseMeters*1.7)rows=baseRows.map((x,i)=>x.stage.kind==='road'?{stage:x.stage,result:repair.generalFallback(p,x.stage,base.results[i].result,'distance-budget')}:x);
+ if(!validLoop(rows))throw Error('周遊の接続監査に失敗しました');
+ return finish(rows);
+}
 // A diagnostic is a separate session, never a partial ride itinerary.
 // Only an explicitly selected, approved Kanmon highway candidate can create it.
 function createHighwayDiagnostic(plan,selection,approvals,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.queryKanmonHighwayPreview}={}){
@@ -90,5 +132,5 @@ function createHighwayDiagnostic(plan,selection,approvals,{netFetch=fetch,onProg
  };
  return runner.createSession(compiled,{execute,verify,cache,onProgress});
 }
-const api={create,createHighwayDiagnostic};root.BNaviRegionalKanmon=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+const api={create,createHighwayDiagnostic,stableBaselinePlan,composeStable};root.BNaviRegionalKanmon=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -46,14 +46,15 @@ function candidate(snapshot,deps={}){
    else if(st.kind==='highway'&&c.vehicle===2){const ic=root.BNaviRegionalIC||(typeof require==='function'?require('./regional-ic.js'):null);if(ic.audit(r.evidence,track,st.direction).revision!==c.icRevision)throw Error('IC資料不一致')}
    else throw Error('未対応横断');
   }
-  meters+=r.meters;sections.push({kind:st.kind,type:st.kind==='push-walk'?'walk':'road',points:clone(r.points),meters:r.meters,referenceOnly:true,navigable:false,gpx:null,color:st.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(st.kind==='push-walk'?{dash:'6 6',label:'人道参考線・押し歩き'}:{label:'道路試験候補'})});
+  const generalFallback=st.kind==='road'&&r.evidence?.kind===repair?.GENERAL;
+  meters+=r.meters;sections.push({id:st.id,generalFallback,kind:st.kind,type:st.kind==='push-walk'?'walk':'road',points:clone(r.points),meters:r.meters,referenceOnly:true,navigable:false,gpx:null,color:st.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(st.kind==='push-walk'?{dash:'6 6',label:'人道参考線・押し歩き'}:{label:generalFallback?'一般道路補完（ディグ条件未反映）':'道路試験候補'})});
  }
  if(crossings.size!==1)throw Error('横断候補の条件不一致');
  const sharedRoadPoints=p.endpointBindings?runner.sharedPoints(p,snapshot.results,{complete:true}):null;
  const closure=loop.meters(sections[0].points[0],sections.at(-1).points.at(-1));if(closure>30)throw Error('周遊の帰着位置不一致');
  const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=c.options.request??{};
  const identity=runner.planKey({...p,context:{...c,options:{...c.options,request}}});
- return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,...(sharedRoadPoints?{sharedRoadPoints}:{}),endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),longRoadSplit:snapshot.results.some(x=>x.result.evidence?.kind==='regional-road-split-v1'),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
+ return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,...(sharedRoadPoints?{sharedRoadPoints}:{}),endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),longRoadSplit:snapshot.results.some(x=>x.result.evidence?.kind==='regional-road-split-v1'),generalFallbackMeters:sections.filter(s=>s.generalFallback).reduce((n,s)=>n+s.meters,0),generalFallbackStages:sections.filter(s=>s.generalFallback).map(s=>s.id),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
 }
 function add(previous,item){
  if(previous&&previous.identity!==item.identity)throw Error('異なる計画の候補は比較できません');
@@ -67,6 +68,6 @@ function add(previous,item){
  items.sort((a,b)=>a.overlap.ratio-b.overlap.ratio||a.meters-b.meters||a.alternative-b.alternative);
  const distanceBaseline=previous?.distanceBaseline??null,budget=loop.applyDistanceBudget(distanceBaseline?.meters??baseline.meters,items);return {regionalPreview:true,islandPreview:true,identity:item.identity,baseline,pool:items,candidates:budget.accepted,rejected:budget.rejected,attempted,duplicate,showAll:previous?.showAll??false,distanceBaseline,navigable:false};
 }
-function paths(result,index=0){const palette=['#7957b5','#2585ba','#26976b'],items=result.showAll?result.candidates:[result.candidates[index]];return items.filter(Boolean).flatMap((c,i)=>c.sections.map(s=>({...s,color:s.kind==='push-walk'?'#b87925':palette[i%palette.length]})))}
+function paths(result,index=0){const palette=['#7957b5','#2585ba','#26976b'],items=result.showAll?result.candidates:[result.candidates[index]];return items.filter(Boolean).flatMap((c,i)=>c.sections.map(s=>({...s,color:s.kind==='push-walk'?'#b87925':s.generalFallback?'#667788':palette[i%palette.length]})))}
 const api={candidate,add,paths,overlapSections};root.BNaviRegionalDig=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

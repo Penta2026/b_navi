@@ -48,7 +48,7 @@ function validate(record,deps){
   const track=repair?.isComposite(result.evidence)?repair.track(rebuilt,stage,result):client.trackFromGeoJSON(result.evidence);
   // Local cue offsets remain local; never offset across an unverified gap.
   const cues=track.cues.map(cue=>({...cue,point:clone(track.points[cue.offset])}));
-  roadMeters+=track.meters;sections.push({id:stage.id,kind:stage.kind,type:'road',points:clone(track.points),meters:track.meters,cues,gpx:null});
+  roadMeters+=track.meters;sections.push({id:stage.id,kind:stage.kind,type:'road',generalFallback:stage.kind==='road'&&result.evidence?.kind===repair?.GENERAL,points:clone(track.points),meters:track.meters,cues,gpx:null});
  }
  return {record:clone(record),candidate,sections,transitions,roadMeters,walkingMeters,meters:roadMeters+walkingMeters,vehicle:c.vehicle,style:c.style,stops:points,preferences:clone(c.options.custom?.preferences??{}),navigable:false};
 }
@@ -64,7 +64,7 @@ function roadGpx(record,deps){
  if(!roads.length)throw Error('道路区間なし');
  const names={road:'Ordinary road','road-tunnel':'Kanmon road tunnel',highway:record.crossing==='seto-highway'?'Seto highway':record.crossing==='akashi-naruto'?'Akashi Naruto highway':record.crossing==='shimanami-highway'?'Shimanami highway':'Kanmon highway'};
  // Separate trk elements, not one flattened line; no rte or automatic cue data.
- return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi regional planning preview" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>Planning only. Separate road tracks; gaps and walking sections are not connected. Verify local restrictions.</desc></metadata>'+roads.map(s=>'<trk><name>'+s.id+' '+names[s.kind]+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi regional planning preview" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>Planning only. Separate road tracks; gaps and walking sections are not connected. Verify local restrictions.</desc></metadata>'+roads.map(s=>'<trk><name>'+s.id+' '+names[s.kind]+(s.generalFallback?' (general fallback)':'')+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
 }
 function encode(record,deps){validate(record,deps);const raw=JSON.stringify(record);if(raw.length>MAX_CHARS)throw Error('広域保存資料が端末上限を超えています');return raw}
 function decode(raw,deps){if(typeof raw!=='string'||!raw||raw.length>MAX_CHARS)throw Error('保存資料なし、または容量超過');return validate(JSON.parse(raw),deps)}
