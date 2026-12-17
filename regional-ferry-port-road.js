@@ -45,6 +45,7 @@ function audit(spec,result,client){
   const dirs=['approach','departure'];
   if(found.length>2||new Set(found.map(c=>c.direction)).size!==found.length)fail('試験結果重複');
   for(const c of found)if(!dirs.includes(c.direction)||c.sourceSha256!==p.sourceSha256||c.roadOnly!==true||c.navigable!==false||![c.firstGap,c.lastGap].every(n=>Number.isFinite(n)&&n>=0&&n<=15)||!Number.isFinite(c.meters)||c.meters<30||c.meters>5000||!Number.isInteger(c.points)||c.points<2)fail('試験結果と道路資料不一致');
+  if(p.auditBinding==='node-way-v1'&&found.some(c=>c.gateNode!==p.gate.node||c.gateWay!==p.gate.way||c.probeNode!==p.probe.node||c.probeWay!==p.probe.way))fail('試験結果の実道路ノード不一致');
   if(found.length!==2)return {status:'unverified',navigable:false};
   return {status:'road-handoff-tested',port:id,vehicle,gate:clone(p.gate.point),sourceSha256:p.sourceSha256,finalBoarding:'follow-local-instructions',navigable:false};
  }
