@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-national-port-20261217-2",
+  "revision": "phase5-national-port-20261217-3",
   "ports": [
     {
       "id": "misaki",
@@ -815,6 +815,1326 @@
         "gapMeters": 52.3
       },
       "note": "大洗港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "niigata-snf",
+      "sourceSha256": "0c0bfa14225830b118b7acc550858d4ca04b6638f83417bb3492ce08464210df",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 8754431170,
+        "way": 157987068,
+        "point": [
+          37.9380647,
+          139.069075
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 6873190374,
+        "way": 57375367,
+        "point": [
+          37.9383623,
+          139.0718906
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 525626795,
+        "type": "way",
+        "name": "新日本海フェリー 新潟フェリーターミナル",
+        "point": [
+          37.938154133333335,
+          139.06869654444444
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 13.2
+      },
+      "note": "新日本海フェリー 新潟フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "niigata-sado",
+      "sourceSha256": "0c0bfa14225830b118b7acc550858d4ca04b6638f83417bb3492ce08464210df",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 895384354,
+        "way": 186678763,
+        "point": [
+          37.9292996,
+          139.0627619
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 1974281336,
+        "way": 1441845195,
+        "point": [
+          37.9270735,
+          139.0615655
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "臨港道路万代島埠頭1号線",
+          "oneway": "yes",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 381543591,
+        "type": "way",
+        "name": "佐渡汽船フェリーターミナル",
+        "point": [
+          37.92982464444444,
+          139.0619301
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 25.5
+      },
+      "note": "佐渡汽船フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "ryotsu",
+      "sourceSha256": "35806142d2cba98e5fc1c43fbd3a5d8a5aace5fdbc52ca0e44fcda6c580ea053",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 2017806805,
+        "way": 642517350,
+        "point": [
+          38.0809485,
+          138.4371625
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "probe": {
+        "node": 895715266,
+        "way": 1552737444,
+        "point": [
+          38.0799393,
+          138.4386511
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 895456120,
+        "type": "node",
+        "name": "両津港佐渡汽船ターミナル",
+        "point": [
+          38.081653,
+          138.438069
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 111.5
+      },
+      "note": "両津港佐渡汽船ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "tsuruga-snf",
+      "sourceSha256": "f035750788a8d0290113b538505f546d90c6d8d3b70777af71fd324db72176e8",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 9051973202,
+        "way": 978256402,
+        "point": [
+          35.6792991,
+          136.0732007
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 1886693955,
+        "way": 978256402,
+        "point": [
+          35.6793026,
+          136.0711914
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 502540705,
+        "type": "way",
+        "name": "敦賀新港 新日本海フェリーターミナル",
+        "point": [
+          35.67861851428571,
+          136.07221111428572
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 61.5
+      },
+      "note": "敦賀新港 新日本海フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "nagoya-ferry",
+      "sourceSha256": "056ad6fd036f1b385a126e737a81b28c390b59d2da169c2e601ecfc4482be2de",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 475475420,
+        "way": 39661505,
+        "point": [
+          35.0611983,
+          136.8463469
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 8600825511,
+        "way": 1253224998,
+        "point": [
+          35.0593741,
+          136.847984
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "oneway": "yes"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 7114836583,
+        "type": "node",
+        "name": "名古屋フェリー埠頭",
+        "point": [
+          35.0601424,
+          136.8450383
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 167.2
+      },
+      "note": "名古屋フェリー埠頭 の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "maizuru",
+      "sourceSha256": "f21c5dfbb4b9e28bba12a670b33b85082791e6a04d187e76268422b4beadc507",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 10583707481,
+        "way": 42067121,
+        "point": [
+          35.4813153,
+          135.3911461
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 522454063,
+        "way": 42067121,
+        "point": [
+          35.4793132,
+          135.3918246
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 98595490,
+        "type": "way",
+        "name": "舞鶴フェリーターミナル",
+        "point": [
+          35.481638794736845,
+          135.39193286842107
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 65.1
+      },
+      "note": "舞鶴フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "osaka-sunflower-1",
+      "sourceSha256": "c352abacf49510041e43bb60639ae0c25855c15f56a12ee35b55c42d0dccb93b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12546695076,
+        "way": 43930414,
+        "point": [
+          34.6374673,
+          135.4105551
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "probe": {
+        "node": 558661756,
+        "way": 43930414,
+        "point": [
+          34.6389311,
+          135.4097405
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 12546694834,
+        "type": "node",
+        "name": "さんふらわあターミナル(大阪)第1ターミナル",
+        "point": [
+          34.6375786,
+          135.4111733
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 57.9
+      },
+      "note": "さんふらわあターミナル(大阪)第1ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "osaka-sunflower-2",
+      "sourceSha256": "c352abacf49510041e43bb60639ae0c25855c15f56a12ee35b55c42d0dccb93b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12546695086,
+        "way": 181266020,
+        "point": [
+          34.6348264,
+          135.4081036
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 558661751,
+        "way": 181266020,
+        "point": [
+          34.6358626,
+          135.4069884
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1243097597,
+        "type": "way",
+        "name": "さんふらわあターミナル(大阪)第2ターミナル",
+        "point": [
+          34.63439115,
+          135.40781719999998
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 40.6
+      },
+      "note": "さんふらわあターミナル(大阪)第2ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "osaka-cityline",
+      "sourceSha256": "c352abacf49510041e43bb60639ae0c25855c15f56a12ee35b55c42d0dccb93b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 306330008,
+        "way": 27904399,
+        "point": [
+          34.6198347,
+          135.4326827
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 1916988207,
+        "way": 564734782,
+        "point": [
+          34.6187308,
+          135.4350314
+        ],
+        "tags": {
+          "description": "大阪市 主要地方道",
+          "highway": "primary",
+          "lanes": "4",
+          "maxspeed": "60",
+          "name": "大阪市道浜口南港線",
+          "name:en": "Osaka City Road Hamaguchi Nnanko Line",
+          "name:ja": "大阪市道浜口南港線",
+          "name:ja-Hira": "おおさかしどうはまぐちなんこうせん",
+          "name:ja-Latn": "Ōsakashidō Hamaguchi Nnankō Sen",
+          "official_ref": "5002015",
+          "oneway": "yes",
+          "surface": "asphalt",
+          "wikidata": "Q11381714",
+          "wikipedia": "ja:住之江通"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 366620915,
+        "type": "way",
+        "name": "南港フェリーターミナル",
+        "point": [
+          34.61959807916667,
+          135.43237645416667
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 17.7
+      },
+      "note": "南港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "kobe-sunflower",
+      "sourceSha256": "8d97b6c151a6d1d1bca6937c88d311d23185688f0ee1d515bb5fe299f242b6e7",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12541373699,
+        "way": 68272757,
+        "point": [
+          34.6961801,
+          135.2825542
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "maxspeed": "40",
+          "source": "KSJ2;GSI/KIBAN 2500;NARO",
+          "source_ref": "http://nlftp.mlit.go.jp/ksj/jpgis/datalist/KsjTmplt-N02-v1_1.html;http://wiki.osm.org/wiki/GSI_KIBAN",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 12541373757,
+        "way": 68272757,
+        "point": [
+          34.6958468,
+          135.2851332
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "maxspeed": "40",
+          "source": "KSJ2;GSI/KIBAN 2500;NARO",
+          "source_ref": "http://nlftp.mlit.go.jp/ksj/jpgis/datalist/KsjTmplt-N02-v1_1.html;http://wiki.osm.org/wiki/GSI_KIBAN",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 98893139,
+        "type": "way",
+        "name": "フェリーさんふらわあターミナル",
+        "point": [
+          34.69705760588236,
+          135.28253746666667
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 79.8
+      },
+      "note": "フェリーさんふらわあターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "kobe-han9",
+      "sourceSha256": "8d97b6c151a6d1d1bca6937c88d311d23185688f0ee1d515bb5fe299f242b6e7",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12541373757,
+        "way": 68272757,
+        "point": [
+          34.6958468,
+          135.2851332
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "maxspeed": "40",
+          "source": "KSJ2;GSI/KIBAN 2500;NARO",
+          "source_ref": "http://nlftp.mlit.go.jp/ksj/jpgis/datalist/KsjTmplt-N02-v1_1.html;http://wiki.osm.org/wiki/GSI_KIBAN",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 12541373699,
+        "way": 68272757,
+        "point": [
+          34.6961801,
+          135.2825542
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "maxspeed": "40",
+          "source": "KSJ2;GSI/KIBAN 2500;NARO",
+          "source_ref": "http://nlftp.mlit.go.jp/ksj/jpgis/datalist/KsjTmplt-N02-v1_1.html;http://wiki.osm.org/wiki/GSI_KIBAN",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 935454429,
+        "type": "way",
+        "name": "阪九フェリーターミナル",
+        "point": [
+          34.69669566923077,
+          135.28495723076924
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 83.5
+      },
+      "note": "阪九フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "yawatahama-uw",
+      "sourceSha256": "97320ece14f5e76a9ecbae9f08ec3216ad0c90959c6f232c31ef05ab34503d29",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 14391413782,
+        "way": 1581263465,
+        "point": [
+          33.4587872,
+          132.4154998
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 1474760702,
+        "way": 134094460,
+        "point": [
+          33.4609895,
+          132.4149502
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1040718749,
+        "type": "way",
+        "name": "八幡浜港フェリーターミナル",
+        "point": [
+          33.458461484615384,
+          132.4152804076923
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 12.3
+      },
+      "note": "八幡浜港フェリーターミナル の近隣陸上道路接続点。宇和島運輸・九四オレンジ共用施設（https://www.city.yawatahama.ehime.jp/intro/access/）。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "yawatahama-orange",
+      "sourceSha256": "97320ece14f5e76a9ecbae9f08ec3216ad0c90959c6f232c31ef05ab34503d29",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 14391413782,
+        "way": 1581263465,
+        "point": [
+          33.4587872,
+          132.4154998
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 1474760702,
+        "way": 134094460,
+        "point": [
+          33.4609895,
+          132.4149502
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1040718749,
+        "type": "way",
+        "name": "八幡浜港フェリーターミナル",
+        "point": [
+          33.458461484615384,
+          132.4152804076923
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 12.3
+      },
+      "note": "八幡浜港フェリーターミナル の近隣陸上道路接続点。宇和島運輸・九四オレンジ共用施設（https://www.city.yawatahama.ehime.jp/intro/access/）。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "beppu-uw",
+      "sourceSha256": "38a6569792f26b26266b6e079fe8756a78a21f1f00de4e4032ebdddd1402e03b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12593108143,
+        "way": 412851838,
+        "point": [
+          33.2999631,
+          131.5032323
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 12593109095,
+        "way": 412851838,
+        "point": [
+          33.2990452,
+          131.503192
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 156276742,
+        "type": "way",
+        "name": "別府港 第2フェリーターミナル (Beppu Port Ferry Terminal 2)",
+        "point": [
+          33.299619486666664,
+          131.50375406666666
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 36.1
+      },
+      "note": "別府港 第2フェリーターミナル (Beppu Port Ferry Terminal 2) の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "beppu-sunflower",
+      "sourceSha256": "38a6569792f26b26266b6e079fe8756a78a21f1f00de4e4032ebdddd1402e03b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12593109067,
+        "way": 1360350347,
+        "point": [
+          33.3050273,
+          131.5028798
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 1691713640,
+        "way": 1360350347,
+        "point": [
+          33.3037869,
+          131.5028913
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 12593107855,
+        "type": "node",
+        "name": "さんふらわあターミナル（別府）",
+        "point": [
+          33.3053086,
+          131.5039498
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 104.2
+      },
+      "note": "さんふらわあターミナル（別府） の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "usuki-uw",
+      "sourceSha256": "66b29cc811620ad9b3c8947f6398bcd00e4e66751ac1b1f577dbf9de254a5293",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 14386153689,
+        "way": 1580480247,
+        "point": [
+          33.1226827,
+          131.8174687
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "probe": {
+        "node": 1298123385,
+        "way": 114642000,
+        "point": [
+          33.1220933,
+          131.8201496
+        ],
+        "tags": {
+          "highway": "secondary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "臼杵津久見線",
+          "name:ja": "臼杵津久見線",
+          "ref": "217",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 14386153632,
+        "type": "node",
+        "name": "臼杵港フェリーターミナル",
+        "point": [
+          33.1228467,
+          131.8160892
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 129.8
+      },
+      "note": "臼杵港フェリーターミナル の近隣陸上道路接続点。2025年5月17日移転後の板知屋1260共用施設（https://pref.oita.jp/site/usuki17005/usukikouiten.html）。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "usuki-orange",
+      "sourceSha256": "66b29cc811620ad9b3c8947f6398bcd00e4e66751ac1b1f577dbf9de254a5293",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 14386153689,
+        "way": 1580480247,
+        "point": [
+          33.1226827,
+          131.8174687
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "probe": {
+        "node": 1298123385,
+        "way": 114642000,
+        "point": [
+          33.1220933,
+          131.8201496
+        ],
+        "tags": {
+          "highway": "secondary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "臼杵津久見線",
+          "name:ja": "臼杵津久見線",
+          "ref": "217",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 14386153632,
+        "type": "node",
+        "name": "臼杵港フェリーターミナル",
+        "point": [
+          33.1228467,
+          131.8160892
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 129.8
+      },
+      "note": "臼杵港フェリーターミナル の近隣陸上道路接続点。2025年5月17日移転後の板知屋1260共用施設（https://pref.oita.jp/site/usuki17005/usukikouiten.html）。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "oita-sunflower",
+      "sourceSha256": "6c1a6b20b4d941d632a6599b5df9f5026e8185f1a72bcb85b26430a798f2893c",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 5452402843,
+        "way": 125443903,
+        "point": [
+          33.246096,
+          131.5873478
+        ],
+        "tags": {
+          "highway": "residential",
+          "lanes": "2"
+        }
+      },
+      "probe": {
+        "node": 1393284381,
+        "way": 125443903,
+        "point": [
+          33.2453739,
+          131.5886266
+        ],
+        "tags": {
+          "highway": "residential",
+          "lanes": "2"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 4148611529,
+        "type": "node",
+        "name": "西大分港フェリーターミナル",
+        "point": [
+          33.2461578,
+          131.5885865
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 115.4
+      },
+      "note": "西大分港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "shibushi",
+      "sourceSha256": "a6b2ee1acf55c1a465a37789744e1b8d5bcaccbe7fc77978c7e8b108cf4e307b",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 9176518680,
+        "way": 124004597,
+        "point": [
+          31.4603614,
+          131.098024
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 9176518671,
+        "way": 993272078,
+        "point": [
+          31.461878,
+          131.0960641
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "oneway": "yes"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 993370531,
+        "type": "way",
+        "name": "志布志港フェリー旅客待合所",
+        "point": [
+          31.46100702,
+          131.09810382
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 58.4
+      },
+      "note": "志布志港フェリー旅客待合所 の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "shinmoji-han9-1",
+      "sourceSha256": "aaee3e150d455853934c87147376c18db15068b9894999cc1b80bce187b283e1",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1528380263,
+        "way": 139406388,
+        "point": [
+          33.885715,
+          130.9903208
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 1528380424,
+        "way": 139406388,
+        "point": [
+          33.8859255,
+          130.9891933
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 292391840,
+        "type": "way",
+        "name": "阪九フェリー新門司ターミナル 第1ターミナル",
+        "point": [
+          33.88525458888889,
+          130.9900428888889
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 19.1
+      },
+      "note": "阪九フェリー新門司ターミナル 第1ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "shinmoji-han9-2",
+      "sourceSha256": "aaee3e150d455853934c87147376c18db15068b9894999cc1b80bce187b283e1",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1528379534,
+        "way": 139404958,
+        "point": [
+          33.8836876,
+          130.9897799
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 12568155059,
+        "way": 139404958,
+        "point": [
+          33.8842583,
+          130.9871226
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 292391839,
+        "type": "way",
+        "name": "阪九フェリー新門司ターミナル 第2ターミナル",
+        "point": [
+          33.883315707142856,
+          130.98968533571428
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 12.8
+      },
+      "note": "阪九フェリー新門司ターミナル 第2ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "shinmoji-cityline",
+      "sourceSha256": "aaee3e150d455853934c87147376c18db15068b9894999cc1b80bce187b283e1",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1528376387,
+        "way": 139404360,
+        "point": [
+          33.8716885,
+          130.9853786
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 1528376640,
+        "way": 139404360,
+        "point": [
+          33.8726997,
+          130.9829404
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 684889745,
+        "type": "way",
+        "name": "名門大洋フェリー 新門司港フェリーターミナル",
+        "point": [
+          33.871265799999996,
+          130.98555843846154
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 37.7
+      },
+      "note": "名門大洋フェリー 新門司港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "shinmoji-tqf",
+      "sourceSha256": "aaee3e150d455853934c87147376c18db15068b9894999cc1b80bce187b283e1",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 9388042240,
+        "way": 139406788,
+        "point": [
+          33.8776201,
+          130.9950021
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 9125580093,
+        "way": 139406788,
+        "point": [
+          33.8776653,
+          130.9981776
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 987275830,
+        "type": "way",
+        "name": "東京九州フェリー 新門司フェリーターミナル",
+        "point": [
+          33.87642996666667,
+          130.99435558333332
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 126.1
+      },
+      "note": "東京九州フェリー 新門司フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "kagoshima-shinko",
+      "sourceSha256": "8a1e285f3a376dd40ccb4c801f89e1930702ad871ef4669f46d6ffdf2a3eb5e2",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 875822897,
+        "way": 107678804,
+        "point": [
+          31.5797495,
+          130.5688029
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "5",
+          "lanes:backward": "2",
+          "lanes:forward": "3",
+          "maxspeed": "50",
+          "name": "鹿児島港臨港道路",
+          "surface": "asphalt",
+          "turn:lanes:forward": "left|left|through;right"
+        }
+      },
+      "probe": {
+        "node": 1237058206,
+        "way": 107678793,
+        "point": [
+          31.5783392,
+          130.5667051
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "lane_markings": "no",
+          "lanes": "2",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 432777819,
+        "type": "way",
+        "name": "奄美・沖縄フェリーターミナル",
+        "point": [
+          31.58038105714286,
+          130.56865687142857
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 55.2
+      },
+      "note": "奄美・沖縄フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "naha-marix",
+      "sourceSha256": "290dc2a37735f5c82b45b0eed72009b1483450cbd1878c22b6312c4b38d1ebff",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 5079065456,
+        "way": 91763822,
+        "point": [
+          26.2114078,
+          127.6698673
+        ],
+        "tags": {
+          "alt_name": "那覇港通り",
+          "alt_name:en": "Naha Port Street",
+          "alt_name:ja-Hira": "なはこうどおり",
+          "alt_name:ja-Latn": "Nahakō-dōri",
+          "highway": "trunk",
+          "lanes": "2",
+          "lanes:backward": "1",
+          "lanes:forward": "1",
+          "name": "国道390号",
+          "name:en": "National Highway Route 390",
+          "name:ja": "国道390号",
+          "name:ja-Hira": "なはこうどおり",
+          "name:ja-Latn": "Nahakō-dōri",
+          "ref": "390",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 1401570601,
+        "way": 1002593425,
+        "point": [
+          26.2126177,
+          127.6678065
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "lit": "yes",
+          "loc_name": "沖縄ガス通り",
+          "loc_name:en": "Okinawa Gas Street",
+          "maxspeed": "50",
+          "name": "臨港道路港湾1号線",
+          "name:en": "Rinko-Doro Road First Port Line",
+          "name:ja-Latn": "Rinkōdōro kōwan-ichigōsen",
+          "oneway": "yes",
+          "source": "Bing 2012",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 92889193,
+        "type": "way",
+        "name": "那覇港フェリーターミナル",
+        "point": [
+          26.2108287,
+          127.67012881999999
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 35
+      },
+      "note": "那覇港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "naze",
+      "sourceSha256": "ffa797c206a401174a55073cf1361130dd35afe4bd18dd5b08a2b5d8ac0e9ca8",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1862640245,
+        "way": 175699287,
+        "point": [
+          28.3875642,
+          129.4952492
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 1378158323,
+        "way": 123669762,
+        "point": [
+          28.3854858,
+          129.4942718
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1862640373,
+        "type": "node",
+        "name": "名瀬新港フェリーターミナル",
+        "point": [
+          28.3879499,
+          129.4949457
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 52.2
+      },
+      "note": "名瀬新港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
     }
   ]
 }
