@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-port-research-20261217-1",
+  "revision": "phase5-port-research-20261217-2",
   "ports": [
     {
       "id": "akashi",
@@ -183,6 +183,347 @@
         2
       ],
       "note": "県道39号側の港構内進入分岐。車両切符売場への最終構内経路は未監査。"
+    },
+    {
+      "id": "kure",
+      "sourceSha256": "fd1305a7391fb2b72424e9050b83fb7d2f7df1e539cfbfeb4fdb88f82609e698",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 314790768,
+        "way": 28465986,
+        "point": [
+          34.2410209,
+          132.5571906
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 345593676,
+        "way": 150737288,
+        "point": [
+          34.2419919,
+          132.558277
+        ],
+        "tags": {
+          "alt_name": "蔵本通り",
+          "alt_name:ja": "蔵本通り",
+          "highway": "secondary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "呉港線",
+          "name:en": "Kure Port Line",
+          "name:ja": "呉港線",
+          "name:ja-Hira": "くれこうせん",
+          "name:ja_rm": "Kurekō-sen",
+          "official_name": "広島県道242号呉港線",
+          "ref": "242",
+          "source": "survey;Bing,2013-3",
+          "surface": "asphalt",
+          "wikipedia": "ja:広島県道242号呉港線"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "宝橋西詰の4番乗り場車両入口側。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "yanai",
+      "sourceSha256": "15aa5937138a82a2ed3071cbcffb1ffc20b1d915f585924dfceaa33da2bbc1fa",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 4374932491,
+        "way": 439820950,
+        "point": [
+          33.9573546,
+          132.1337001
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 1287642756,
+        "way": 113562388,
+        "point": [
+          33.9567797,
+          132.1343925
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "防予フェリー待機場側の構内連絡道路。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "mitsuhama",
+      "sourceSha256": "087db665c368c60a62061015558019c086261f302e6be01e883562e27b14cb6e",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 592212660,
+        "way": 152772056,
+        "point": [
+          33.8652686,
+          132.709653
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "probe": {
+        "node": 592212665,
+        "way": 310257988,
+        "point": [
+          33.8647909,
+          132.7114594
+        ],
+        "tags": {
+          "foot": "yes",
+          "highway": "trunk",
+          "lanes": "2",
+          "name": "国道437号",
+          "name:en": "National Highway Route 437",
+          "name:ja": "国道437号",
+          "ref": "437",
+          "source": "GSImaps/std",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "防予フェリー待合所東側の車両接続道路。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "kobe",
+      "sourceSha256": "501af99e4c70371068650e0d4d0bd29f4e2b4929897dcc0e74a1ccd8cfed37f0",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 6590571147,
+        "way": 701771053,
+        "point": [
+          34.6834943,
+          135.1988393
+        ],
+        "tags": {
+          "highway": "service",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 9830022885,
+        "way": 283921169,
+        "point": [
+          34.6847064,
+          135.1985544
+        ],
+        "tags": {
+          "highway": "trunk",
+          "lanes": "5",
+          "lanes:backward": "1",
+          "lanes:forward": "4",
+          "maxspeed": "40",
+          "name": "国道174号",
+          "name:en": "National Highway Route 174",
+          "name:ja": "国道174号",
+          "ref": "174",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "神戸三宮フェリーターミナル北側の車両進入連絡道路。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "takamatsu-east",
+      "sourceSha256": "38c870ac0f37fb7b703ffdf4e9750bc8e099af276b1eca51e32ccffaf25f66aa",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1032739069,
+        "way": 88985679,
+        "point": [
+          34.3547834,
+          134.0749648
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "noname": "yes",
+          "service": "driveway"
+        }
+      },
+      "probe": {
+        "node": 6322525304,
+        "way": 88985669,
+        "point": [
+          34.3526308,
+          134.075901
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "ジャンボフェリー施設の東側進入連絡道路。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "uno",
+      "sourceSha256": "7edc4096e95597add977a44f506d6cf69b614dff9ed852a5e3471a8090c0dcf3",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1483494349,
+        "way": 135029267,
+        "point": [
+          34.4934287,
+          133.9522487
+        ],
+        "tags": {
+          "highway": "service",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 588196244,
+        "way": 46141967,
+        "point": [
+          34.4944137,
+          133.9518498
+        ],
+        "tags": {
+          "highway": "primary",
+          "lanes": "2",
+          "maxspeed": "30",
+          "name": "倉敷玉野線",
+          "name:en": "Kurashiki Tamano Line",
+          "name:ja": "倉敷玉野線",
+          "name:ja-Hira": "くらしきたまのせん",
+          "name:ja-Latn": "Kurashiki Tamano-sen",
+          "ref": "22;466",
+          "source": "NRPB of MLIT Japan;GSImaps/std",
+          "source:ja": "国土画像情報(オルソ化空中写真)国土計画局",
+          "surface": "asphalt",
+          "wikidata": "Q11472434",
+          "wikipedia": "ja:岡山県道22号倉敷玉野線"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "宮浦行車両フェリー切符売場北側の接続道路。廃止宇高航路とは別。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "miyanoura",
+      "sourceSha256": "03df555b1c37bab7ec38104d94d203114de6af984863bcbafcc3fad8e6017a2a",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 892741718,
+        "way": 75615687,
+        "point": [
+          34.4569788,
+          133.9751397
+        ],
+        "tags": {
+          "highway": "secondary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "北風戸積浦線",
+          "ref": "256",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 4688298877,
+        "way": 231864302,
+        "point": [
+          34.4585329,
+          133.9747338
+        ],
+        "tags": {
+          "highway": "secondary",
+          "name": "北風戸積浦線",
+          "ref": "256"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "宮浦港東側の県道256号と港側道路の接続。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+    },
+    {
+      "id": "takamatsu-sunport",
+      "sourceSha256": "0448dd6a1090776fe9e031f114364c1f765d0e11dbe9477e38c572ef2147b588",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 713077096,
+        "way": 1338141114,
+        "point": [
+          34.3541116,
+          134.0482861
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 740877202,
+        "way": 61862566,
+        "point": [
+          34.35238,
+          134.0479655
+        ],
+        "tags": {
+          "foot": "no",
+          "highway": "tertiary",
+          "stop": "both"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "直島行1・2番乗り場側の陸上連絡道路。東港とは別。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
     }
   ]
 }
