@@ -37,7 +37,35 @@ function splitAnchors(plan,stage,seed,reverseSeed=false){
 // by the Dig profile. Bind the next request to the preceding audited endpoint.
 // The 30m limit applies only to its offset from the seed, NEVER to a gap
 // between two actual tracks. Do not insert straight-line geometry.
-const SPLIT_ANCHOR_LIMIT=30,MAX_SPLIT_MERGES=2;
+const SPLIT_ANCHOR_LIMIT=30,MAX_SPLIT_MERGES=2,MAX_SPLIT_RELOCATIONS=2;
+// Choose a different existing general-track vertex a few km from the artificial
+// boundary. Both adjacent Dig requests remain separate and directional.
+function alternateAnchor(plan,seed,anchors,index,side){
+ if(![1,-1].includes(side)||!Number.isInteger(index)||index<1||index>=anchors.length-1)throw Error('中継点変更条件不正');
+ const pts=rawTrack(seed,plan.context.vehicle).points.slice().reverse();
+ const k=pts.findIndex(q=>eq(q,anchors[index]));
+ if(k<1||k>=pts.length-1)throw Error('中継点変更の原典不一致');
+ const bound=pts.findIndex(q=>eq(q,anchors[index+side]));
+ let length=0,best=null;
+ for(let j=k+side;j>0&&j<pts.length-1&&(bound<0||(side>0?j<bound:j>bound));j+=side){
+  length+=dist(pts[j-side],pts[j]);if(length>8000)break;
+  const q=pts[j];
+  if(length>=2000&&dist(q,anchors[index-1])>=1000&&dist(q,anchors[index+1])>=1000){best=q;if(length>=4000)break;}
+ }
+ if(!best)throw Error('短距離の代替中継点を確保できません');
+ return best.slice();
+}
+function relocatedAnchors(plan,stage,e){
+ const original=splitAnchors(plan,stage,e.seed,e.seedDirection==='reverse'),a=original.map(q=>q.slice());
+ if(e.relocations===undefined)return a;
+ if(plan.context.vehicle!==1||e.seedDirection!=='reverse'||!Array.isArray(e.relocations)||e.relocations.length>MAX_SPLIT_RELOCATIONS)throw Error('中継点変更資料不正');
+ let last=0;
+ for(const r of e.relocations){
+  if(!r||!Number.isInteger(r.index)||r.index<=last||r.index>=a.length-1)throw Error('中継点変更順序不正');
+  a[r.index]=alternateAnchor(plan,e.seed,original,r.index,r.side);last=r.index;
+ }
+ return a;
+}
 function checkSplitPart(plan,stage,anchors,i,t,previous,endIndex=i+1){
  const n=anchors.length-1,label='長距離分割の接続監査 '+stage.id+' '+(endIndex===i+1?i+1:(i+1)+'–'+endIndex)+'/'+n+'：';
  const start=t.points[0],end=t.points.at(-1);
@@ -59,7 +87,7 @@ function checkSplitPart(plan,stage,anchors,i,t,previous,endIndex=i+1){
 function splitTrack(plan,stage,e){
  const c=plan.context;
  if(e.seedDirection!==undefined&&e.seedDirection!=='reverse')throw Error('分割原典の方向不正');
- const anchors=splitAnchors(plan,stage,e.seed,e.seedDirection==='reverse');
+ const anchors=relocatedAnchors(plan,stage,e);
  const n=anchors.length-1;
  if(e.seedProfile!==client.profileName(c.vehicle,1)||!eq(anchors,e.anchors)||!Array.isArray(e.parts)||e.parts.length>n||e.parts.length<n-MAX_SPLIT_MERGES)throw Error('長距離分割の原典不一致');
  let cursor=0,merges=0;
@@ -104,7 +132,7 @@ async function split(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=
   guard();if(r?.baseProfile!==general||!r.regionalEvidence)throw Error('分割用一般BRFの原典なし');
   seed=r.regionalEvidence;anchors=splitAnchors(plan,stage,seed);
  }
- const parts=[];
+ const parts=[],relocations=[],originalAnchors=anchors.map(q=>q.slice());
  let previous=null,merges=0;
  const requestPart=async(from,to,label)=>{
   guard();
@@ -126,6 +154,28 @@ async function split(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=
    if(e.code!=='SPLIT_REVERSAL'||i===0||merges>=MAX_SPLIT_MERGES||(parts.at(-1)?.span??1)!==1)throw e;
    const before=parts.length>1?rawTrack(parts.at(-2).raw,c.vehicle):null;
    const start=before?before.points.at(-1).slice():anchors[i-1];
+   if(c.vehicle===1&&reverseSeed){
+    if(relocations.length>=MAX_SPLIT_RELOCATIONS)throw e;
+    // Never merge long 125cc return searches. Try at most two nearby seed
+    // vertices only for a geometry reversal, never retry a service failure.
+    let recovered=null,lastError=e;
+    for(const side of [1,-1]){
+     let q;try{q=alternateAnchor(plan,seed,originalAnchors,i,side)}catch(err){lastError=err;continue}
+     const trial=anchors.map(p=>p.slice());trial[i]=q;
+     guard();onProgress('長距離分割：'+stage.id+' '+i+'–'+(i+1)+' 中継点変更・短区間再探索');guard();
+     const left=await requestPart(start,q,i+'/'+(anchors.length-1)+' 中継点変更');
+     try{checkSplitPart(plan,stage,trial,i-1,left.t,before,i);}
+     catch(err){lastError=err;if(err.code==='SPLIT_REVERSAL')continue;throw err}
+     const right=await requestPart(left.t.points.at(-1).slice(),anchors[i+1],(i+1)+'/'+(anchors.length-1)+' 中継点変更');
+     try{checkSplitPart(plan,stage,trial,i,right.t,left.t);}
+     catch(err){lastError=err;if(err.code==='SPLIT_REVERSAL')continue;throw err}
+     recovered={q,side,left,right};break;
+    }
+    if(!recovered)throw lastError;
+    anchors[i]=recovered.q;relocations.push({index:i,side:recovered.side});
+    parts.pop();parts.push({profile:c.profile,raw:recovered.left.raw},{profile:c.profile,raw:recovered.right.raw});previous=recovered.right.t;
+    continue;
+   }
    merges++;
    guard();onProgress('長距離分割：'+stage.id+' '+i+'–'+(i+1)+' 中継点折返しのため2小区間を一体再探索（'+c.style+'）');guard();
    const joined=await requestPart(start,anchors[i+1],i+'–'+(i+1)+'/'+(anchors.length-1)+' 結合再探索');
@@ -135,7 +185,7 @@ async function split(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=
   }
   parts.push({profile:c.profile,raw});previous=t;
  }
- const evidence={kind:SPLIT,seedProfile:general,seed,...(reverseSeed?{seedDirection:'reverse'}:{}),anchors,parts},t=splitTrack(plan,stage,evidence);
+ const evidence={kind:SPLIT,seedProfile:general,seed,...(reverseSeed?{seedDirection:'reverse'}:{}),...(relocations.length?{relocations}:{}),anchors,parts},t=splitTrack(plan,stage,evidence);
  return {kind:stage.kind,profile:c.profile,...t,gpx:client.gpxFromTrack(t,'regional road split (planning only)'),evidence};
 }
 function eligible(plan,stage,side,road){

@@ -135,3 +135,28 @@ test('return request watchdog identifies substage and does not retry',async()=>{
  await assert.rejects(R.split(plan,back,{reverseSeed:seed,query:async()=>{n++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),e=>e.code==='BROUTER_WATCHDOG'&&/s6 1\/\d+ 小区間/.test(e.message));
  assert.equal(n,1);
 });
+
+test('125 return seam reversal changes middle vertex, never merges the two long requests',async()=>{
+ const back={...stage,id:'s6',leg:2,from:G,to:H},anchors=R.splitAnchors(plan,back,seed,true),calls=[];
+ const custom={preferences:{view:'distance',ride:'efficient'}};
+ const r=await R.split(plan,back,{reverseSeed:seed,custom,query:async(...args)=>{
+  const [p]=args;calls.push(args);
+  return result(raw(calls.length===3?[p[0],anchors[1],p[1]]:p,40000),'bn_125_dig_luxury');
+ }});
+ assert.equal(r.evidence.relocations.length,1);assert.equal(r.evidence.relocations[0].index,2);
+ assert.notDeepEqual(r.evidence.anchors[2],anchors[2]);assert.deepEqual(r.evidence.anchors[1],anchors[1]);assert.deepEqual(r.evidence.anchors[3],anchors[3]);
+ assert.deepEqual(calls[3][0],[anchors[1],r.evidence.anchors[2]]);
+ assert.deepEqual(calls[4][0],[r.evidence.anchors[2],anchors[3]]);
+ assert.ok(r.evidence.parts.every(p=>p.span===undefined));
+ assert.ok(calls.every(a=>a[5]===custom&&a[6].digStyle==='luxury'));
+ assert.deepEqual(R.track(plan,back,r).points,r.points);
+ const bad=structuredClone(r);bad.evidence.relocations[0].side=0;assert.throws(()=>R.track(plan,back,bad));
+ const bad2=structuredClone(r);delete bad2.evidence.relocations;assert.throws(()=>R.track(plan,back,bad2));
+});
+test('125 return relocation stops on public watchdog, does not try another point or long merge',async()=>{
+ const back={...stage,id:'s6',leg:2,from:G,to:H},anchors=R.splitAnchors(plan,back,seed,true);let n=0;
+ await assert.rejects(R.split(plan,back,{reverseSeed:seed,query:async(p)=>{
+  n++;if(n===4)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});
+  return result(raw(n===3?[p[0],anchors[1],p[1]]:p,40000),'bn_125_dig_luxury');
+ }}),e=>e.code==='BROUTER_WATCHDOG'&&/中継点変更/.test(e.message));assert.equal(n,4);
+});

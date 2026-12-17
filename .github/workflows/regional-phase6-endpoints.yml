@@ -1,7 +1,7 @@
 name: Phase 6.1 endpoint review regression
 on:
   push:
-    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter', 'fix/phase6-ferry-per-leg-ui', 'fix/phase6-dig-efficiency-long-split', 'fix/phase6-split-road-handoff', 'fix/phase6-split-reversal', 'fix/phase6-fixed-tunnel', 'fix/phase6-return-seed-checkpoint']
+    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter', 'fix/phase6-ferry-per-leg-ui', 'fix/phase6-dig-efficiency-long-split', 'fix/phase6-split-road-handoff', 'fix/phase6-split-reversal', 'fix/phase6-fixed-tunnel', 'fix/phase6-return-seed-checkpoint', 'fix/phase6-short-seam-recovery']
   workflow_dispatch:
 permissions:
   contents: read
