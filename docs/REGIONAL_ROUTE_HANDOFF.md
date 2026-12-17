@@ -197,3 +197,10 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 開発ブランチ regional-phase4-shikoku をmainから分離。工程4.1の第一段階として、既存Natural Earth概略海岸線から本州・四国の内側判定を同梱し、従来のしまなみ島内判定では対象外だった広域本州⇔四国の125cc以下旅程を既存6橋計画に接続。R317経由・方向・元地点・既存接続監査・橋参考線と走行GPXの分離は維持。共通runnerへの移植はまだ行っていない。
 - CI 49963462036: 28/28合格、失敗・skipなし。実通信・端末UIは未試験。mainと19 BRFは変更なし。
 - 残：125以下の広域実通信、既存しまなみ処理の共通runner統合、大型しまなみIC・瀬戸大橋・明石鳴門の方向別接続データと監査、車種/モード選択、GPX・ディグ往復、実機・回帰。未確認IC座標は捏造しない。
+
+
+## 工程4.2 瀬戸大橋・工程4.3方針変更（2026-12-17）
+- ユーザー指定：明石・鳴門方面で125cc以下を遠いしまなみ海道へ強制迂回させず、フェリー案内を優先する。瀬戸大橋を含む他地域への適用範囲は今後の候補選択設計で確認し、一律しまなみへの誘導は避ける。フェリーを利用できない場合に自動的に長距離迂回を確定しない。
+- 航路候補：神戸〜高松（ジャンボフェリー、125cc以下受付確認、公式 https://ferry.co.jp/news/news-74557/ ）、明石〜岩屋（淡路ジェノバライン、125cc以下は指定船のみ、https://www.jenova-line.co.jp/jikoku.php ）。後者は淡路島までであり、大鳴門橋を125cc以下で渡れることを意味しない。四国行きは直接航路を候補とし、淡路島行きと区別。港の道路接続、便・料金・受付・運航・予約・海上GPX分離は工程5で検証。現時点で航路選択UIや自動案内は未実装。
+- 瀬戸大橋：公式IC https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/kojima.html と https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/sakaide.html 。OSM取得run 49963938744成功、source SHA256 c93a7dc78eeeb87b936933e7ebc1a0768d96d3786348d8851fe5ec4a8a3b5f5a、data/seto_ic_reference.json、方向別参照303/266座標。POIは検索窓のみ。元OSM応答はartifactに保持。
+- regional-seto.js と public-brouter-client.js に独立E30計算、双方向の一般道ランプ接続・タグ・形状・距離監査、共通runnerの案内/ディグ用計画を追加。車種126cc以上限定、固定区間のみ一般大型BRF派生、高速区間以外の既存BRFは維持。Seto live run 49964383019成功：児島→坂出19,884m/266座標、坂出→児島19,663m/237座標、独立監査合格、HTTP200×4、GPX artifact。Seto回帰49964473221は31/31、失敗0、skip0。接続道路を含む全旅程、実ブラウザ案内/ディグへの統合、自動選択は未完了。mainは無変更、既存19 BRF不変更、参照はresearch-only、navigable=false。
