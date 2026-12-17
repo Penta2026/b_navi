@@ -32,3 +32,9 @@ test('actual directional references dispatched to matching audited runner, no ne
  assert.equal(C.prepare(spec([O,T,N,E],2),deps).kind,'pending');
  assert.equal(C.prepare(spec([H,M],0),deps).kind,'legacy-shimanami');
 });
+
+test('verified E76 data activates mainland highway adapter while small bikes retain moped paths',()=>{
+ const full={...deps,e76:require('../data/e76_ic_reference.json')};
+ for(const style of ['smart','adventure','luxury']){const q=C.prepare(spec([H,M,H],2,'dig',style),full);assert.equal(q.kind,'regional-runner');assert.equal(q.selection.dispatch,'shimanami-highway');assert.equal(q.compiled.context.catalogueRevision,full.e76.sourceSha256);assert.equal(q.compiled.stages.filter(s=>s.kind==='highway').length,2);}
+ for(const v of [0,1])assert.equal(C.prepare(spec([H,M],v),full).kind,'legacy-shimanami');
+});
