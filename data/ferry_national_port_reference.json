@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-national-port-20261217-1",
+  "revision": "phase5-national-port-20261217-2",
   "ports": [
     {
       "id": "misaki",
@@ -166,6 +166,655 @@
         2
       ],
       "note": "浅野町5-11 青函フェリー待機場南西側の道路分岐。最終構内・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "hakodate-tsugaru",
+      "sourceSha256": "02fd5b69cc5dc384b6aa25104dbfa3eef48d37117b0edbeda97b57881e6b8df9",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 4804432877,
+        "way": 896311578,
+        "point": [
+          41.8082434,
+          140.7108201
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "津軽海峡フェリーのりばアクセス線"
+        }
+      },
+      "probe": {
+        "node": 4804432874,
+        "way": 896311578,
+        "point": [
+          41.8097793,
+          140.7125271
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "津軽海峡フェリーのりばアクセス線"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 559087568,
+        "type": "way",
+        "name": "津軽海峡フェリー函館ターミナル",
+        "point": [
+          41.80753181111111,
+          140.71055528888888
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 55.3
+      },
+      "note": "津軽海峡フェリー函館ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "muroran",
+      "sourceSha256": "befb096fb75417a66be54ed766c51cd899426d66e2644eb9bc56e520ed345b07",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 8588792667,
+        "way": 461382814,
+        "point": [
+          42.325493,
+          140.9773869
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 2283126357,
+        "way": 461382814,
+        "point": [
+          42.3227392,
+          140.9773701
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 5557877921,
+        "type": "node",
+        "name": "室蘭フェリーターミナル",
+        "point": [
+          42.3251487,
+          140.9770065
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 49.4
+      },
+      "note": "室蘭フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "tomakomai-east-snf",
+      "sourceSha256": "53e6b30a5f4d86804b4a60c82b26c4693e8f4ad9d592ae84429b093ae30b1720",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 6066458784,
+        "way": 360337555,
+        "point": [
+          42.6092082,
+          141.8198541
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "周文ふ頭中央線"
+        }
+      },
+      "probe": {
+        "node": 1697844072,
+        "way": 360337555,
+        "point": [
+          42.6106152,
+          141.8210691
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "周文ふ頭中央線"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1364266383,
+        "type": "node",
+        "name": "新日本海フェリー 苫小牧東港ターミナル",
+        "point": [
+          42.6100067,
+          141.8195535
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 92.1
+      },
+      "note": "新日本海フェリー 苫小牧東港ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "tomakomai-west-silver",
+      "sourceSha256": "53e6b30a5f4d86804b4a60c82b26c4693e8f4ad9d592ae84429b093ae30b1720",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 2969813917,
+        "way": 550943671,
+        "point": [
+          42.6378953,
+          141.6342001
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 5320853549,
+        "way": 550943671,
+        "point": [
+          42.6369097,
+          141.6311221
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 293389402,
+        "type": "way",
+        "name": "苫小牧西港フェリーターミナル",
+        "point": [
+          42.638443775,
+          141.63513116250002
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 35.5
+      },
+      "note": "苫小牧西港フェリーターミナル の近隣陸上道路接続点。西港共用ターミナル（https://www.tomakai.com/ferry/operation/）。事業者の受付は個別。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "tomakomai-west-taiheiyo",
+      "sourceSha256": "53e6b30a5f4d86804b4a60c82b26c4693e8f4ad9d592ae84429b093ae30b1720",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 2969813917,
+        "way": 550943671,
+        "point": [
+          42.6378953,
+          141.6342001
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 5320853549,
+        "way": 550943671,
+        "point": [
+          42.6369097,
+          141.6311221
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 293389402,
+        "type": "way",
+        "name": "苫小牧西港フェリーターミナル",
+        "point": [
+          42.638443775,
+          141.63513116250002
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 35.5
+      },
+      "note": "苫小牧西港フェリーターミナル の近隣陸上道路接続点。西港共用ターミナル（https://www.tomakai.com/ferry/operation/）。事業者の受付は個別。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "tomakomai-west-sunflower",
+      "sourceSha256": "53e6b30a5f4d86804b4a60c82b26c4693e8f4ad9d592ae84429b093ae30b1720",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 2969813917,
+        "way": 550943671,
+        "point": [
+          42.6378953,
+          141.6342001
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 5320853549,
+        "way": 550943671,
+        "point": [
+          42.6369097,
+          141.6311221
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 293389402,
+        "type": "way",
+        "name": "苫小牧西港フェリーターミナル",
+        "point": [
+          42.638443775,
+          141.63513116250002
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 35.5
+      },
+      "note": "苫小牧西港フェリーターミナル の近隣陸上道路接続点。西港共用ターミナル（https://www.tomakai.com/ferry/operation/）。事業者の受付は個別。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "otaru-snf",
+      "sourceSha256": "0bb52d6826c35bd5fae046c543980e2f5a8f57e9585414864fbc8f0b3204a4a5",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1644236690,
+        "way": 151600932,
+        "point": [
+          43.1895987,
+          141.0163253
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "YahooJapan/ALPSMAP",
+          "yh:STRUCTURE": "地上",
+          "yh:TOTYUMONO": "供用中",
+          "yh:TYPE": "その他一般道",
+          "yh:WIDTH": "3.0m〜5.5m",
+          "yh:WIDTH_RANK": "3"
+        }
+      },
+      "probe": {
+        "node": 1644235692,
+        "way": 151600932,
+        "point": [
+          43.1883284,
+          141.0184523
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "YahooJapan/ALPSMAP",
+          "yh:STRUCTURE": "地上",
+          "yh:TOTYUMONO": "供用中",
+          "yh:TYPE": "その他一般道",
+          "yh:WIDTH": "3.0m〜5.5m",
+          "yh:WIDTH_RANK": "3"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 1235217457,
+        "type": "way",
+        "name": "小樽港 フェリーターミナル",
+        "point": [
+          43.19048415483871,
+          141.01717479677419
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 68.3
+      },
+      "note": "小樽港 フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "aomori-tsugaru",
+      "sourceSha256": "6a96d78061653f94ff7042cdeed75c550dec9db8415003b7ff9ad54c8a42cd56",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 8347084474,
+        "way": 226185664,
+        "point": [
+          40.8455698,
+          140.7159258
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "name": "津軽海峡フェリーのりばアクセス線"
+        }
+      },
+      "probe": {
+        "node": 1156213272,
+        "way": 226185662,
+        "point": [
+          40.8433334,
+          140.7164942
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "noname": "yes",
+          "oneway": "yes"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 26618394,
+        "type": "way",
+        "name": "津軽海峡フェリー青森ターミナル",
+        "point": [
+          40.846157257142856,
+          140.71612112857142
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 58.1
+      },
+      "note": "津軽海峡フェリー青森ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "oma",
+      "sourceSha256": "f155465e08fe31d58bd9bf92d44dd562e583bf5c86c89b05f268cc3783e34366",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 5285043163,
+        "way": 896314246,
+        "point": [
+          41.5260355,
+          140.8983665
+        ],
+        "tags": {
+          "highway": "trunk",
+          "name": "国道279号",
+          "name:en": "National Highway Route 279",
+          "name:ja": "国道279号",
+          "ref": "279;338",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 1252369939,
+        "way": 109385243,
+        "point": [
+          41.5242011,
+          140.9001015
+        ],
+        "tags": {
+          "highway": "trunk",
+          "lanes": "2",
+          "name": "国道279号",
+          "name:en": "National Highway Route 279",
+          "name:ja": "国道279号",
+          "official_name": "一般国道279号",
+          "ref": "279;338",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 546943118,
+        "type": "way",
+        "name": "津軽海峡フェリー 大間ターミナル",
+        "point": [
+          41.52617783,
+          140.89882677999998
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 32.5
+      },
+      "note": "津軽海峡フェリー 大間ターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "hachinohe",
+      "sourceSha256": "53eed0530de298c5919dd3f4d39d31e650ac751597b942e470f093d4520a57ad",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 5289616333,
+        "way": 547432942,
+        "point": [
+          40.5469841,
+          141.5065136
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "noname": "yes"
+        }
+      },
+      "probe": {
+        "node": 1196691350,
+        "way": 103641391,
+        "point": [
+          40.5461247,
+          141.5038796
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "lanes:forward": "2",
+          "noname": "yes",
+          "oneway": "yes",
+          "source": "Bing,2007"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 545807844,
+        "type": "way",
+        "name": "八戸港フェリーターミナル",
+        "point": [
+          40.548049983333335,
+          141.5068852
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 103.4
+      },
+      "note": "八戸港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "akita-snf",
+      "sourceSha256": "c86009e1f691a87fa794cf48572b86081b0b51d3a94b68631769c5fda5ebeeb7",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 3648951238,
+        "way": 120298836,
+        "point": [
+          39.755269,
+          140.0588517
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "lanes": "2"
+        }
+      },
+      "probe": {
+        "node": 1349181943,
+        "way": 120298836,
+        "point": [
+          39.7565581,
+          140.0570877
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "lanes": "2"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 123726863,
+        "type": "way",
+        "name": "新日本海フェリー 秋田フェリーターミナル",
+        "point": [
+          39.75499434285714,
+          140.0585422285714
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 33.7
+      },
+      "note": "新日本海フェリー 秋田フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "sendai-ferry",
+      "sourceSha256": "88ec2cd57aa8c2a55f7d37dc84fc446d985413a92f3e4b70d725b28efa98b03c",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 14133087414,
+        "way": 838811760,
+        "point": [
+          38.274544,
+          141.0053033
+        ],
+        "tags": {
+          "highway": "residential",
+          "oneway": "yes"
+        }
+      },
+      "probe": {
+        "node": 5298024259,
+        "way": 224817329,
+        "point": [
+          38.2766956,
+          141.0061565
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "oneway": "yes",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 424708960,
+        "type": "way",
+        "name": "仙台港フェリーターミナルビル",
+        "point": [
+          38.27436395263158,
+          141.0054302157895
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 6.4
+      },
+      "note": "仙台港フェリーターミナルビル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "oarai",
+      "sourceSha256": "745e1b51e9888cf9ee8d1c89e5114db41678b87bca77591a7974cd5daf154e48",
+      "source": "OpenStreetMap contributors / ODbL / regional extract",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 4157047694,
+        "way": 545674758,
+        "point": [
+          36.3095532,
+          140.5739544
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 1125003979,
+        "way": 548664807,
+        "point": [
+          36.3109957,
+          140.5739932
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "source": "Bing",
+          "surface": "paved"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "facility": {
+        "id": 13974421170,
+        "type": "node",
+        "name": "大洗港フェリーターミナル",
+        "point": [
+          36.3092705,
+          140.5734886
+        ],
+        "sourceRun": 49991308840,
+        "gapMeters": 52.3
+      },
+      "note": "大洗港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
     }
   ]
 }
