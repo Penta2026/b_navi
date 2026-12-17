@@ -44,6 +44,10 @@ else if(process.argv[2]==='--resume-50'){
  const regions=pts=>pts.map(p=>policy.kanmonLandHint(base,p).region);
  selected=[{id:'guide-big-fast-bridge',vehicle:2,journey:'guide',style:'fasttravel_priority',points:[H,K],regions:regions([H,K]),custom:null,crossing:'kanmon-highway',limit:5},{id:'dig-big-luxury-coastal',vehicle:2,journey:'dig',style:'luxury',points:[H,K,H],regions:regions([H,K,H]),custom:{preferences:{...custom.preferences,terrain:'auto',mountain:false,river:false}},crossing:'kanmon-road',limit:8}];
 }
+else if(process.argv[2]==='--125-dig-full-live'){
+ const h=policy.makeLandHints(require('../data/japan_coast_reference.json'));const points=[H,K,H];
+ selected=[{id:'dig-125-luxury-long',vehicle:1,journey:'dig',style:'luxury',points,regions:points.map(p=>policy.kanmonLandHint(h,p).region),custom:{preferences:{...custom.preferences,terrain:'auto',mountain:false,river:false}},crossing:'kanmon-road',limit:8}];
+}
 else if(process.argv[2]==='--fast-tunnel-only')selected=[representatives[4]];
 else if(process.argv[2]==='--acceptance'){
  const dir=process.argv[3];if(!dir)throw Error('verified 125 guide evidence required');
@@ -88,7 +92,7 @@ async function run(test){
   const u=new URL(url);
   if(u.origin==='https://penta2026.github.io'&&u.pathname.startsWith('/b_navi/profiles/')&&u.pathname.endsWith('.brf')){
    const source=path.basename(u.pathname);
-   if(source!==report.profile+'.brf'&&!(report.profile==='bn_big_fasttravel_priority'&&crossing==='kanmon-highway'&&stageId==='s2'&&source==='bn_big_general.brf'))throw Error('BRF identity mismatch');
+   if(source!==report.profile+'.brf'&&!(report.profile==='bn_big_fasttravel_priority'&&crossing==='kanmon-highway'&&stageId==='s2'&&source==='bn_big_general.brf')&&!(test.vehicle===1&&test.journey==='dig'&&compiled.stages.find(s=>s.id===stageId)?.kind==='road-tunnel'&&source==='bn_125_general.brf'))throw Error('BRF identity mismatch');
    return new Response(fs.readFileSync(path.join('profiles',source),'utf8'));
   }
   if(u.origin!=='https://brouter.de'||!['/brouter','/brouter/profile'].includes(u.pathname))throw Error('unexpected endpoint');
