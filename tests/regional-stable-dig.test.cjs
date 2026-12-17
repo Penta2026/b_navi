@@ -105,3 +105,37 @@ test('baseline short search watchdog stops immediately without requesting next s
  await assert.rejects(R.baseCorridor(bp,s,{query:async()=>{calls++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),e=>e.code==='BROUTER_WATCHDOG'&&/基本道路 1\//.test(e.message));
  assert.equal(calls,1);
 });
+
+function prefixStore(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m}}
+function prefixFixture(){const p=plan(1),bp=A.stableBaselinePlan(p),s={...bp.stages[0],from:[34.397,132.459]};return {bp,s}}
+test('watchdog at 8/9: save each audited baseline subsegment, reload and request only remaining two',async()=>{
+ const {bp,s}=prefixFixture(),st=prefixStore(),calls=[];let now=10000;
+ const mock=async(q,v,m,net,progress,custom,opts)=>{calls.push(q);if(calls.length===8)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return reply(q,v,opts,24000)};
+ await assert.rejects(R.baseCorridor(bp,s,{query:mock,checkpointStore:st,clock:()=>now}),e=>e.code==='BROUTER_WATCHDOG'&&/7\/9 を端末保存/.test(e.message));
+ assert.equal(calls.length,8);assert.equal(st.m.size,1);
+ const rec=JSON.parse([...st.m.values()][0]);assert.equal(rec.evidence.parts.length,7);
+ now+=20000;
+ const done=await R.baseCorridor(bp,s,{query:mock,checkpointStore:st,clock:()=>now});
+ assert.equal(calls.length,10);assert.deepEqual(calls[8],calls[7]);assert.equal(done.evidence.parts.length,9);assert.equal(st.m.size,0);
+ assert.deepEqual(R.track(bp,s,done).points,done.points);
+});
+test('expired, altered, illegal or different-vehicle subsegment checkpoint is not reused',async()=>{
+ for(const bad of ['expired','illegal','key','index']){
+  const {bp,s}=prefixFixture(),st=prefixStore();let n=0,now=10000;
+  const mock=async(q,v,m,net,progress,custom,opts)=>{if(++n===3)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return reply(q,v,opts,24000)};
+  await assert.rejects(R.baseCorridor(bp,s,{query:mock,checkpointStore:st,clock:()=>now}),/watchdog/);
+  const [k,raw]=[...st.m][0],x=JSON.parse(raw);
+  if(bad==='expired')now+=1800001;
+  if(bad==='illegal')x.evidence.parts[0].raw.features[0].properties.messages[1][2]='highway=motorway';
+  if(bad==='key')x.key+='different-vehicle';
+  if(bad==='index')x.evidence.indexes[5]++;
+  st.m.set(k,JSON.stringify(x));const calls=[];
+  await R.baseCorridor(bp,s,{checkpointStore:st,clock:()=>now,query:async(q,v,m,net,progress,custom,opts)=>{calls.push(q);return reply(q,v,opts,24000)}});
+  assert.equal(calls.length,9);assert.deepEqual(calls[0][0],s.from);
+ }
+});
+test('subsegment storage quota failure never claims durable save',async()=>{
+ const {bp,s}=prefixFixture(),st=prefixStore();st.setItem=()=>{throw Error('quota')};let n=0;
+ await assert.rejects(R.baseCorridor(bp,s,{checkpointStore:st,query:async(q,v,m,net,progress,custom,opts)=>{if(++n===2)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return reply(q,v,opts,24000)}}),e=>e.code==='BROUTER_WATCHDOG'&&!/端末保存/.test(e.message));
+ assert.equal(n,2);assert.equal(st.m.size,0);
+});

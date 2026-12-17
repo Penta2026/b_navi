@@ -70,12 +70,75 @@ function corridorResult(plan,stage,e){
  const t=corridorTrack(plan,stage,e),r={kind:stage.kind,profile:plan.context.profile,...t,gpx:client.gpxFromTrack(t,e.kind===BASE_SPLIT?'regional general corridor (planning only)':'regional dig corridor (planning only)'),evidence:e};
  runner.checkResult(stage,r,plan.context);return r;
 }
-async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{},opts={}}={}){
+// Only one unfinished corridor prefix per browser, no uploads or automatic retry.
+// Store original audited responses, not a fabricated line; re-audit on every restore.
+const PART_STORE='bnavi.regional-base-corridor-prefix.v1',PART_TTL=30*60*1000,PART_MAX=2000000;
+let partMemory=null;
+function browserPartStore(){try{return root.localStorage??null}catch{return null}}
+async function readPartStore(store){
+ try{
+  const s=store?.getItem(PART_STORE);if(!s||s.length>PART_MAX)return null;
+  if(!s.startsWith('gzip:'))return JSON.parse(s);
+  if(typeof DecompressionStream!=='function')return null;
+  const bytes=Uint8Array.from(atob(s.slice(5)),x=>x.charCodeAt(0)),reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),decoder=new TextDecoder();
+  let out='',size=0;
+  try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>16000000)throw Error('容量超過');out+=decoder.decode(value,{stream:true});}}
+  finally{await reader.cancel().catch(()=>{});}
+  return JSON.parse(out+decoder.decode());
+ }catch{return null}
+}
+async function writePartStore(store,record,isCurrent){
+ try{
+  let s=JSON.stringify(record);
+  if(s.length>PART_MAX){
+   if(typeof CompressionStream!=='function')return false;
+   const blob=new Blob([s]);if(blob.size>16000000)return false;
+   const bytes=new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+   let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+   s='gzip:'+btoa(binary);
+  }
+  if(!store||s.length>PART_MAX||!isCurrent())return false;
+  store.setItem(PART_STORE,s);return true;
+ }catch{return false}
+}
+function replayPrefix(plan,stage,e){
+ if(e?.kind!==BASE_SPLIT)throw Error('基本道路保存形式不正');
+ const anchors=corridorAnchors(plan,stage,e),p=corridorPlan(plan,stage);
+ if(!Array.isArray(e.parts)||!e.parts.length||e.parts.length>=anchors.length-1)throw Error('基本道路保存区間数不正');
+ if(e.indexes.some((k,i)=>k!==p.indexes[i]&&e.parts.length<i+2))throw Error('未計算中継点の変更不正');
+ let prev=null,points=0;
+ for(const [i,part] of e.parts.entries()){
+  if(part.profile!==plan.context.profile)throw Error('基本道路保存BRF不一致');
+  const t=rawTrack(part.raw,plan.context.vehicle);corridorCheck(plan,stage,anchors,i,t,prev);points+=t.points.length;
+  if(points>100000)throw Error('基本道路保存容量超過');prev=t;
+ }
+ return {anchors,prev,changes:e.indexes.filter((k,i)=>k!==p.indexes[i]).length};
+}
+async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{},opts={},checkpointStore,clock=()=>Date.now()}={}){
  const p=corridorPlan(plan,stage),c=plan.context;
  if(!p||c.journey!=='guide'||c.style!=='general')throw Error('基本道路分割の対象外');
- const e={kind:BASE_SPLIT,reference:CORRIDOR.sourceSha256,indexes:p.indexes.slice(),parts:[]};
- const anchors=corridorAnchors(plan,stage,e);
+ let e={kind:BASE_SPLIT,reference:CORRIDOR.sourceSha256,indexes:p.indexes.slice(),parts:[]};
+ let anchors=corridorAnchors(plan,stage,e),prev=null,changes=0,stored=false;
  const guard=()=>{if(!isCurrent())throw Object.assign(Error('計算条件が変更されました'),{code:'CANCELLED'})};
+ const live=query===client.query&&netFetch===fetch,store=checkpointStore===undefined?(live?browserPartStore():null):checkpointStore;
+ const key=runner.planKey({context:c,stage,opts,reference:CORRIDOR.sourceSha256});
+ const valid=r=>r?.version===1&&r.key===key&&Number.isFinite(r.createdAt)&&clock()>=r.createdAt&&clock()-r.createdAt<PART_TTL;
+ const disk=await readPartStore(store);guard();
+ const candidates=[...(live&&valid(partMemory)?[partMemory]:[]),...(valid(disk)?[disk]:[])].sort((a,b)=>b.evidence.parts.length-a.evidence.parts.length);
+ for(const r of candidates){
+  try{
+   const saved=JSON.parse(JSON.stringify(r.evidence)),verified=replayPrefix(plan,stage,saved);
+   e=saved;anchors=verified.anchors;prev=verified.prev;changes=verified.changes;stored=r===disk;
+   onProgress(stage.id+' 基本道路 '+e.parts.length+'/'+(anchors.length-1)+' 監査済み小区間を復元');break;
+  }catch{/* Invalid stored geometry is never reused. */}
+ }
+ const persist=async()=>{
+  if(e.parts.length>=anchors.length-1||(!live&&!store))return;
+  guard();
+  const record={version:1,key,createdAt:clock(),evidence:JSON.parse(JSON.stringify(e))};
+  if(live)partMemory=record;
+  stored=await writePartStore(store,record,isCurrent);guard();
+ };
  const request=async(from,to,label)=>{
   guard();onProgress(stage.id+' 基本道路 '+label);guard();
   let r;try{r=await query([from,to],c.vehicle,1,netFetch,onRequest,null,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,alternativeIndex:0});}
@@ -84,8 +147,8 @@ async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequ
   return {profile:c.profile,raw:r.regionalEvidence,t:rawTrack(r.regionalEvidence,c.vehicle)};
  };
  const part=x=>({profile:x.profile,raw:x.raw});
- let prev=null,changes=0;
- for(let i=0;i<anchors.length-1;i++){
+ try{
+ for(let i=e.parts.length;i<anchors.length-1;i++){
   const from=prev?prev.points.at(-1):anchors[i],r=await request(from,anchors[i+1],(i+1)+'/'+(anchors.length-1));
   try{corridorCheck(plan,stage,anchors,i,r.t,prev)}
   catch(err){
@@ -102,11 +165,20 @@ async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequ
     e.indexes=trial.indexes;anchors[i]=aa[i];e.parts.pop();e.parts.push(part(a),part(b));prev=b.t;changes++;recovered=true;break;
    }
    if(!recovered)throw err;
-   continue;
+   await persist();continue;
   }
-  e.parts.push(part(r));prev=r.t;
+  e.parts.push(part(r));prev=r.t;await persist();
  }
- return corridorResult(plan,stage,e);
+ const result=corridorResult(plan,stage,e);
+ if(live&&partMemory?.key===key)partMemory=null;
+ // Remove only the matching record; avoid deleting a different tab's plan.
+ try{const current=await readPartStore(store);if(current?.key===key&&isCurrent())store.removeItem(PART_STORE)}catch{}
+ guard();return result;
+ }catch(err){
+  if(err?.code==='CANCELLED'||!isCurrent()||!e.parts.length)throw err;
+  const suffix=stored?'／監査済み小区間 '+e.parts.length+'/'+(anchors.length-1)+' を端末保存。30分以内に同じ条件で再開':live?'／監査済み小区間 '+e.parts.length+'/'+(anchors.length-1)+' を同じページ内に保持（端末保存不可）':'';
+  throw Object.assign(Error(String(err?.message||err)+suffix),{code:err?.code});
+ }
 }
 async function refineCorridor(plan,stage,base,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{},custom=null,opts={}}={}){
  const c=plan.context,guide={...plan,context:{...c,journey:'guide',style:'general',profile:client.profileName(c.vehicle,1)}};
