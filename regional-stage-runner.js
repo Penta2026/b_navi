@@ -63,7 +63,13 @@ function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='a
  const context={vehicle,journey,style,profile:plan.profile,options:plan.options,profileRevision,adapterRevision,catalogueRevision:catalogue.revision,ferryPolicy,highwayPolicy,...(stages.some(s=>s.kind==='highway'&&s.crossingId==='kanmon-highway')?{icRevision:stages.find(s=>s.kind==='highway').referenceRevision}:{})};
  return {version:1,context,stages,unresolved,points:clone(points),executable:!unresolved.length&&stages.length>0,navigable:false};
 }
+const nonGeometry=s=>['ferry','moped-bridge-reference'].includes(s.kind);
 function checkResult(stage,result,context){
+ // Non-road transfer events carry endpoints only in the plan, never geometry.
+ if(nonGeometry(stage)){
+  if(context.adapterRevision!=='phase5-ferry-dev1'||!valid(stage.from)||!valid(stage.to)||!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length||result.meters!==0||result.gpx!==null||!Array.isArray(result.cues)||result.cues.length||result.referenceOnly!==true||result.profile!==null||result.eventId!==stage.eventId)throw Error('非走行区間に道路形状・案内を混入できません');
+  return;
+ }
  if(!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length<2||result.points.length>100000||!result.points.every(valid)||!Number.isFinite(result.meters)||result.meters<=0)throw Error('区間結果の形状・距離が不正です');
  if(stage.kind==='highway-diagnostic'&&(context.diagnosticOnly!==true||context.vehicle!==2||stage.referenceOnly!==true||result.profile!==context.profile))throw Error('高速道路試験条件不一致');
  const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
@@ -72,7 +78,7 @@ function checkResult(stage,result,context){
  // tolerance. Never connect the gap with synthetic geometry; loop closure
  // and stage joins retain their existing 30m limit.
  const icRoad=stage.kind==='road'&&['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId);
- const startLimit=icRoad&&stage.gateRole==='approach'?300:limit,endLimit=icRoad&&stage.gateRole==='departure'?300:limit;
+ const startLimit=stage.portFrom?15:stage.bridgeFrom?25:icRoad&&stage.gateRole==='approach'?300:limit,endLimit=stage.portTo?15:stage.bridgeTo?25:icRoad&&stage.gateRole==='departure'?300:limit;
  const startGap=meters(result.points[0],stage.from),endGap=meters(result.points.at(-1),stage.to);
  if(startGap>startLimit||endGap>endLimit)throw Error('指定区間の端点と経路が一致しません（始点 '+Math.round(startGap)+'m／'+startLimit+'m、終点 '+Math.round(endGap)+'m／'+endLimit+'m）');
  if(road){
@@ -118,6 +124,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
   pending=clone(checkpoint.results);
  }
  function join(previous,prev,stage,result){
+  if(prev&&(nonGeometry(previous)||nonGeometry(stage))){const a=nonGeometry(previous)?previous.to:prev.points.at(-1),b=nonGeometry(stage)?stage.from:result.points[0],limit=previous.kind==='ferry'||stage.kind==='ferry'?15:25;if(meters(a,b)>limit)throw issue('UNVERIFIED','乗船・橋接続不一致。直線補完しません');return;}
   if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId)||['seto-highway','akashi-naruto','shimanami-highway'].includes(previous.crossingId)?30:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
  }
  const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false,diagnosticOnly:p.context.diagnosticOnly===true});
