@@ -23,5 +23,9 @@ test('watchdog formatting also handles other HTTP codes, ordinary errors remain 
 test('app suppresses misleading road-connection advice for watchdog only and assets match',()=>{
  const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
  assert.match(read('app.js'),/e\?\.code!=='BROUTER_WATCHDOG'&&\/no track found\|HTTP 400/);
- for(const p of ['index.html','sw.js'])assert.ok(read(p).includes('public-brouter-client.js?v=20261216-route-coordinator-v1'));
+ const versions=[...read('index.html').matchAll(/public-brouter-client\.js\?v=([\w.-]+)"/g)];
+ assert.equal(versions.length,1);
+ assert.match(versions[0][1],/^20261217-regional-phase3-preview-v\d+$/);
+ assert.ok(read('sw.js').includes('public-brouter-client.js?v='+versions[0][1]+"'"));
+
 });
