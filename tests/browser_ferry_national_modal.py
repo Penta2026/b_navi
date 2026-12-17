@@ -35,6 +35,28 @@ with sync_playwright() as pw:
   page.evaluate("""()=>{window.pending=BNaviFerryChoice.request({points:[[38.03,138.4],[38.05,138.41]],vehicle:1,journey:'guide',style:'general'},{netFetch:localFetch});}""")
   assert page.evaluate('()=>window.pending')['kind']=='road'
   assert dialog.is_hidden()
+  # Direct Kanmon: no dialog, and no irrelevant ferry choices.
+  page.evaluate("""()=>{window.pending=BNaviFerryChoice.request({points:[[34.397,132.459],[33.883,130.875],[34.397,132.459]],vehicle:1,journey:'dig',style:'luxury'},{netFetch:localFetch});}""")
+  assert page.evaluate('()=>window.pending')['kind']=='road'
+  assert dialog.is_hidden()
+  # Osaka waypoint: select the ferry only for Osaka -> Kitakyushu.
+  page.evaluate("""()=>{window.pending=BNaviFerryChoice.request({points:[[34.397,132.459],[34.69,135.5],[33.883,130.875],[34.397,132.459]],vehicle:1,journey:'dig',style:'luxury'},{netFetch:localFetch});}""")
+  dialog.wait_for(state='visible')
+  selects=dialog.locator('select')
+  assert selects.count()==2
+  first=selects.nth(0)
+  options=first.locator('option').evaluate_all('(nodes)=>nodes.map(n=>n.value)')
+  ferry_id=next(v for v in options if 'osaka-shinmoji-cityline' in v)
+  assert not any('yokosuka-shinmoji' in v for v in options)
+  assert selects.nth(1).input_value()=='road'
+  first.select_option(ferry_id)
+  assert page.locator('#ferry-confirm-accept').is_enabled()
+  page.locator('#ferry-confirm-accept').click()
+  result=page.evaluate('()=>window.pending')
+  assert result['choices'][0]['index']==2 and result['choices'][0]['kind']=='ferry'
+  assert result['choices'][1]['index']==3 and result['choices'][1]['kind']=='road'
+  assert dialog.is_hidden()
+  print('ROUTE_FIRST_FERRY_FILTER_PASS',width)
   assert not errors,(width,errors)
   print('NATIONAL_MODAL_PASS',width)
   page.close()

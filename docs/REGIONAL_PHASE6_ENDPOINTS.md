@@ -25,3 +25,5 @@ Release decision: explicit opt-in via ?regionalEndpointTrial=1, preserving estab
 
 ## Route-first + per-leg ferry relevance (v56-dev15.8.7)
 Normal and trial Dig requests no longer start OSM preflight automatically. Trial URL enables existing post-error general-BRF repair; rejected user endpoints offer explicit OSM recovery, no automatic watchdog retry or unsafe fallback. Optional ferries are filtered per ordered leg using sourced port handoff coordinates, not entire island names. Individual access cap 40–120km and combined 60–160km, scaled by direct leg distance. Required ferries are not removed. Geographic heuristic only, not a driving ETA. Catalogue unchanged.
+
+Mixed ferry + Kanmon planning: reuse existing vehicle-specific gate references and tunnel audit; 50cc uses push-walk reference, excluded from road GPX and road distance. Mixed itineraries remain planning only, GPS guidance blocked. New filter applies at browser selection; low-level catalogue enumeration remains available for research. No live navigation or watchdog elimination claimed.
