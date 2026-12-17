@@ -20,7 +20,7 @@ function createSession(record,deps,{clock=()=>Date.now(),speak=()=>false,cancelS
  function quiet(){if(audio){cancelSpeech();audio=false}}
  function emit(){const s={...g.snapshot(),active,fixReady:fresh(latest)};onState(s);return s}
  function fresh(f){const now=clock();return !!f&&Array.isArray(f.point)&&f.point.length===2&&f.point.every(Number.isFinite)&&Number.isFinite(f.accuracy)&&f.accuracy>=0&&f.accuracy<=30&&Number.isFinite(f.time)&&f.time<=now+1000&&now-f.time<=5000}
- function stop(){active=false;latest=null;quiet();return emit()}
+ function stop(){if(!active)return {...g.snapshot(),active:false,fixReady:false};active=false;latest=null;quiet();if(g.snapshot().status!=='complete')g.suspend('広域試験案内を停止しました');return emit()}
  function check(){if(!active)throw Error('案内停止中');if(!isCurrent()){stop();throw Error('計画条件が変わりました')}}
  function observe(pos){
   if(!active)return emit();if(!isCurrent())return stop();
@@ -41,7 +41,7 @@ function createSession(record,deps,{clock=()=>Date.now(),speak=()=>false,cancelS
  function action(confirmed){
   check();if(confirmed!==true)throw Error('安全な場所で確認してください');const s=g.snapshot();
   quiet();
-  if(s.status==='awaiting-transition'){g.advance(true);latest=null;if(g.snapshot().status==='complete')return stop();return emit()}
+  if(s.status==='awaiting-transition'){if(!fresh(latest)||Number.isFinite(latest.speed)&&latest.speed>0.8)throw Error('停止位置を新しいGPSで確認してください');g.advance(true);latest=null;if(g.snapshot().status==='complete')return stop();return emit()}
   if(!fresh(latest)||latest.time<=lastAccepted)throw Error('新しいGPS位置を取得してください');
   if(Number.isFinite(latest.speed)&&latest.speed>0.8)throw Error('停止してから確認してください');
   if(s.status==='awaiting-start')g.start(latest,true);

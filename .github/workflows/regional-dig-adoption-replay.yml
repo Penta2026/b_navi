@@ -1,0 +1,30 @@
+name: Regional Dig GPS audio adoption replay
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-dig-adoption-replay.yml','tools/probe_regional_dig_adoption.cjs','regional-dig-adoption.js','regional-dig-guidance.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49947719961
+          name: regional-record-evidence
+          path: records
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49949020478
+          name: regional-baseline-evidence
+          path: baseline
+      - run: node tools/probe_regional_dig_adoption.cjs records baseline

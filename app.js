@@ -1940,19 +1940,19 @@ const REGIONAL_DIG_RECORD_KEY='bnavi.regional-dig.planning.v4',REGIONAL_ADOPT_KE
  function startRegionalRide(record,deps,result,sig){
   if(!compareIdle()||signature()!==sig||digResult!==result||state.demoTimer||state.digDemo||window.BNaviExplore?.isBrowsing()||!window.isSecureContext||!navigator.geolocation)throw Error('GPS・HTTPS・走行状態を確認してください');
   if(!window.confirm('広域ディグの実GPS試験案内を開始しますか？ 安全な場所で区間切替を確認してください。トンネル内の測位喪失時は案内を保留します。'))return;
-  let timer=null,session,ended=false;
+  let timer=null,session,ended=false;const ownsGps=state.watchId==null;
   const panel=$('dig-regional-ride-panel'),action=$('dig-regional-ride-next'),stop=$('dig-regional-ride-stop');
   const current=()=>journeyMode==='dig'&&signature()===sig&&digResult===result&&!state.navActive&&!freeRideInProgress()&&!state.demoTimer&&!window.BNaviExplore?.isBrowsing()&&!document.hidden;
   const cleanup=()=>{if(ended)return;ended=true;if(timer!==null)clearInterval(timer);window.removeEventListener('pagehide',halt);document.removeEventListener('visibilitychange',visibility);$('journey-mode-toggle').disabled=false;calc.disabled=false;action.disabled=true;stop.disabled=true;};
-  const halt=()=>{session?.stop();cleanup();};
-  const visibility=()=>{if(document.hidden)halt()};
-  const display=s=>{panel.hidden=false;$('dig-regional-ride-status').textContent='区間 '+(s.index+1)+'/'+s.total+'：'+s.notice+(s.cue?'／次 '+cueText(s.cue.desc)+' 約'+Math.round(s.cue.meters)+'m':'');action.textContent=s.status==='walking'?'押し歩き終了確認':s.status==='awaiting-transition'?'次区間へ':'区間開始確認';action.disabled=!s.active||s.status==='road'||s.status!=='awaiting-transition'&&!s.fixReady;if(!s.active)cleanup()};
+  const halt=()=>{if(ended)return;session?.stop();cleanup();};
+  const visibility=()=>{if(document.hidden){halt();if(ownsGps)stopGps()}};
+  const display=s=>{panel.hidden=false;$('dig-regional-ride-status').textContent='区間 '+(s.index+1)+'/'+s.total+'：'+s.notice+(s.cue?'／次 '+cueText(s.cue.desc)+' 約'+Math.round(s.cue.meters)+'m':'');action.textContent=s.status==='walking'?'押し歩き終了確認':s.status==='awaiting-transition'?'次区間へ':'区間開始確認';action.disabled=!s.active||s.status==='road'||!s.fixReady;if(!s.active){cleanup();if(ownsGps&&state.watchId!=null)stopGps()}};
   session=BNaviRegionalDigAdoption.createSession(record,deps,{isCurrent:current,onState:display,cancelSpeech:()=>window.speechSynthesis?.cancel?.(),speak:(cue,now)=>speak(now?cueText(cue.desc):'およそ'+Math.max(10,Math.round(cue.meters/10)*10)+'メートル先、'+cueText(cue.desc))});
   window.BNaviRegionalRideSession={active:()=>!ended&&session.snapshot().active,observe:pos=>session.observe(pos),stop:halt};
   $('journey-mode-toggle').disabled=true;calc.disabled=true;stop.disabled=false;
   stop.onclick=()=>{halt();stopGps()};action.onclick=()=>{try{if(window.confirm('安全な場所に停止して区間を確認しましたか？'))session.action(true)}catch(e){$('dig-regional-ride-status').textContent=e.message}};
-  window.addEventListener('pagehide',halt);document.addEventListener('visibilitychange',visibility);timer=setInterval(()=>session.tick(),1000);
-  display(session.snapshot());speak('広域ディグ試験案内を開始します。安全な場所で区間を確認してください。');
+  window.addEventListener('pagehide',halt);document.addEventListener('visibilitychange',visibility);timer=setInterval(()=>{session.tick();if(ended&&ownsGps)stopGps()},1000);
+  display(session.snapshot());
   try{startGps()}catch(e){halt();throw e}
  }
 
