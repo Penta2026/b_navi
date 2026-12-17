@@ -1,0 +1,37 @@
+name: Regional Dig baseline and guidance
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-dig-baseline-guidance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-public-trip-live
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49947719961
+          name: regional-record-evidence
+          path: records
+      - run: node tools/probe_regional_dig_guidance.cjs records
+      - run: node tools/probe_regional_dig_baseline_live.cjs records
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-baseline-evidence
+          path: regional-baseline-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
