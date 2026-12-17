@@ -7,6 +7,7 @@ const policy=root.BNaviRegionalRoutePlan||(typeof require==='function'?require('
 const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require('./regional-stage-runner.js'):null);
 const dig=root.BNaviRegionalDig||(typeof require==='function'?require('./regional-dig.js'):null);
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
+const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const loop=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core.js'):null);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>runner.planKey(a)===runner.planKey(b);
@@ -40,7 +41,7 @@ function validate(record,deps){
   if(stage.kind==='push-walk'){
    walkingMeters+=result.meters;sections.push({id:stage.id,kind:stage.kind,type:'walk',referenceOnly:true,points:clone(result.points),meters:result.meters,cues:[],gpx:null});continue;
   }
-  const track=client.trackFromGeoJSON(result.evidence);
+  const track=repair?.isComposite(result.evidence)?repair.track(rebuilt,stage,result):client.trackFromGeoJSON(result.evidence);
   // Local cue offsets remain local; never offset across an unverified gap.
   const cues=track.cues.map(cue=>({...cue,point:clone(track.points[cue.offset])}));
   roadMeters+=track.meters;sections.push({id:stage.id,kind:stage.kind,type:'road',points:clone(track.points),meters:track.meters,cues,gpx:null});

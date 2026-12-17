@@ -571,6 +571,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   // may supply candidate coordinates; never a tunnel, IC, port or ferry.
   if(regionalRoadAudit?.roadOnly===true){
    error.code='BROUTER_ENDPOINT_MISMATCH';
+   if(requestOptions?.captureEndpointEvidence===true&&requestOptions?.digStyle!==undefined)error.endpointEvidence=raw;
    error.endpointOffsets=[
     {side:'from',requested:points[0].slice(),road:track.points[0].slice(),meters:startOffset},
     {side:'to',requested:points.at(-1).slice(),road:track.points.at(-1).slice(),meters:goalOffset}

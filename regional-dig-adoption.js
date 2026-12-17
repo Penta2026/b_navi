@@ -5,7 +5,9 @@ const records=get('BNaviRegionalDigRecord','./regional-dig-record.js'),baseline=
 const clone=x=>JSON.parse(JSON.stringify(x)),MAX=4000000;
 function validate(record,deps){
  if(record?.version!==5||record.kind!=='regional-dig-adopted'||record.navigable!==false)throw Error('広域走行選択形式不正');
- const v=records.validate(record.plan,deps),b=baseline.audit(v.candidate,deps,record.baselineEvidence);
+ const v=records.validate(record.plan,deps);
+ if(v.candidate.endpointRepaired)throw Error('端点補正を含む計画は区間接続の実走行検証待ちです。走行採用できません');
+ const b=baseline.audit(v.candidate,deps,record.baselineEvidence);
  if(v.meters>b.meters*1.7)throw Error('一般BRF基準の距離上限超過');
  return {record:clone(record),plan:v,baseline:b,navigable:false};
 }

@@ -3,6 +3,7 @@
 const loop=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core.js'):null);
 const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require('./regional-stage-runner.js'):null);
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
+const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const clone=x=>JSON.parse(JSON.stringify(x));
 function overlapSections(sections){
@@ -33,6 +34,7 @@ function candidate(snapshot,deps={}){
   if(st.crossingId)crossings.add(st.crossingId);
   if(i){const prev=snapshot.results[i-1];const limit=st.crossingId==='kanmon-highway'||prev.stage.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto','shimanami-highway'].includes(st.crossingId)||['seto-highway','akashi-naruto','shimanami-highway'].includes(prev.stage.crossingId)?30:st.referenceOnly||prev.stage.referenceOnly?120:30;if(loop.meters(prev.result.points.at(-1),r.points[0])>limit)throw Error('候補区間の接続不一致')}
   if(st.kind==='push-walk'){if(c.vehicle!==0||r.meters!==780||!eq(r.points,[st.from,st.to])||r.gpx!==null)throw Error('押し歩き区間不正');walking+=r.meters}
+  else if(repair?.isComposite(r.evidence)){repair.track(p,st,r);}
   else {
    const track=client.trackFromGeoJSON(r.evidence);if(!eq(track.points,r.points)||!eq(track.cues,r.cues)||track.meters!==r.meters)throw Error('候補の生応答不一致');
    if(st.kind==='road')client.auditRegionalRoad(r.evidence,track,c.vehicle);
@@ -50,7 +52,7 @@ function candidate(snapshot,deps={}){
  const closure=loop.meters(sections[0].points[0],sections.at(-1).points.at(-1));if(closure>30)throw Error('周遊の帰着位置不一致');
  const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=c.options.request??{};
  const identity=runner.planKey({...p,context:{...c,options:{...c.options,request}}});
- return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
+ return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
 }
 function add(previous,item){
  if(previous&&previous.identity!==item.identity)throw Error('異なる計画の候補は比較できません');
