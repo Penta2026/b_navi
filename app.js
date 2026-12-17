@@ -1570,8 +1570,8 @@ function syncDigDemoControls(){
  if($('dig-demo-jump'))$('dig-demo-jump').disabled=$('dig-demo-step').disabled;
 }
 function startDigDemo(){
- if(window.BNaviRegionalRideSession?.active?.())return;
  if(!demoEnabled())return;
+ if(window.BNaviRegionalRideSession?.active?.())return;
  if(state.navActive||freeRideInProgress()||window.BNaviExplore?.isBrowsing()||!window.BNaviJourneyMode?.hasAdopted?.()||window.BNaviJourneyMode?.isBusy?.())return;
  stopGps();stopDemo();window.BNaviJourneyMode.restoreSession?.();
  if(state.routeType==='shimanami'){state.islandIndex=0;state.awaitingBridge=false;loadIslandGuidance(0);}
@@ -1631,7 +1631,7 @@ function bindDigDemo(){
  $('dig-demo-step')?.addEventListener('click',()=>{if(state.digDemo&&state.demoPaused)digDemoTick(20)});
 }
 
-function startDemo(){if(window.BNaviRegionalRideSession?.active?.())return;if(!demoEnabled())return;if(window.BNaviJourneyMode?.isDig()){startDigDemo();return;}if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
+function startDemo(){if(!demoEnabled())return;if(window.BNaviRegionalRideSession?.active?.())return;if(window.BNaviJourneyMode?.isDig()){startDigDemo();return;}if(!['normal','imported'].includes(state.routeType)||!state.gpsPoints.length)return;stopVoiceGuidance(false);stopGps();stopDemo();state.demoIndex=0;state.saidCues=new Set();state.gpsAccuracy=0;$('demo-on').disabled=true;$('demo-off').disabled=false;state.demoTimer=setInterval(()=>{state.demoIndex=Math.min(state.gpsPoints.length-1,state.demoIndex+Math.max(1,Math.floor(state.gpsPoints.length/260)));state.location=state.gpsPoints[state.demoIndex];const prev=state.gpsPoints[Math.max(0,state.demoIndex-1)],cur=state.location;if(km(prev,cur)>.002){const r=Math.PI/180,d=(cur[1]-prev[1])*r,la=prev[0]*r,lb=cur[0]*r;const h=(Math.atan2(Math.sin(d)*Math.cos(lb),Math.cos(la)*Math.sin(lb)-Math.sin(la)*Math.cos(lb)*Math.cos(d))/r+360)%360;map.setGpsHeading(h);if(state.orientation==='head')map.setBearing(-h);}map.center(...state.location,Math.max(map.zoom,14));refreshMap();updateGpsProgress(true);if(state.demoIndex>=state.gpsPoints.length-1){stopDemo();$('nav-status').textContent='案内デモ：目的地に到着。';speak('目的地に到着しました');}},175);updateGpsProgress(true);}
 // Android ShimanamiIslandHandoff: pause <=65m from current leg end AND <=160m remaining;
 // resume <=90m from next island leg start. Bridge reference line is never a navigable GPX.
 function loadIslandGuidance(i){

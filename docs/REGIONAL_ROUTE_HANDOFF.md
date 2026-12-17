@@ -130,3 +130,9 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 
 ## 広域ディグ実GPS・音声試験入口（v11）
 - v5基準付き走行選択はv4原典・一般基準の全再監査と距離上限を必須。既存hasAdopted/走行GPXには流さない。専用の実GPS試験入口で既存watchPosition/speakを共用。GPS精度30m・5秒期限・時刻単調、経路外・測位喪失・押し歩き・区間遷移で音声保留、停止確認・区間開始位置確認必須。実端末の許可/音声/走行は未検証。navigable=falseのまま開発試験のみ。v5保存処理あり、UI復元は次工程。
+
+### 実GPS/音声接続の検証（2026-12-17）
+- 152a166a1da3bd7c4c322efe6b8cd4f05be20839、4fdd3893f70f59a7fc511d4f9e96bf110ab1348e。実GPSの既存watchPositionから試験専用controllerへ接続、実音声speakを再利用。停止確認・新鮮なGPS必須、5秒途絶で音声保留、バックグラウンドでは停止。既存フリー走行はstopGpsで解除。端末走行はまだ未検証。
+- https://github.com/Penta2026/b_navi/actions/runs/49949929488 成功：50cc Adventure初回・代替とも6区間、音声呼出模擬253/309、取消8/8、歩行区間の右左折案内なし。実GPS・スピーカー試験ではない。v5基準付き保存形式のencode/decode・改変拒否も合格。画面からのv5再読込・名前付き保存は未実装。
+- 初回回帰49949711800はデモ開始の先頭ガードを検査する既存テスト1件不合格。先頭のdemoEnabledを維持する形へ修正、PWA v13。最終回帰結果を確認すること。
+- 残：GPS喪失の現地試験、音声のタイミング/実端末許可、走行中UI安全性、一般基準125/大型・125周遊残区間、大型高速優先、v5復元とマイルート集、工程4〜7。本番採用・navigable=trueはまだ行わない。
