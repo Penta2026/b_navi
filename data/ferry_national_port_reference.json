@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-national-port-20261217-3",
+  "revision": "phase5-national-port-20261217-4",
   "ports": [
     {
       "id": "misaki",
@@ -2135,6 +2135,90 @@
         "gapMeters": 52.2
       },
       "note": "名瀬新港フェリーターミナル の近隣陸上道路接続点。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "yokosuka",
+      "sourceSha256": "c317389fd14db8c48eeb7d8f9e230f370a1e97bdc3223f981ffb35214fd57c64",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1675719478,
+        "way": 155144940,
+        "point": [
+          35.2813797,
+          139.6770774
+        ],
+        "tags": {
+          "est_width": "3.0m〜5.5m",
+          "highway": "tertiary",
+          "sidewalk": "separate",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 3283352573,
+        "way": 53856790,
+        "point": [
+          35.2813527,
+          139.6755091
+        ],
+        "tags": {
+          "cycleway:both": "track",
+          "cycleway:both:segregated": "no",
+          "highway": "tertiary",
+          "lanes": "2",
+          "parking:both": "no",
+          "sidewalk:both": "separate",
+          "source": "survey",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "新港町11-4、東京九州フェリーへの構内連絡道路が分岐する公道側。ターミナル約250m手前。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "izumiotsu",
+      "sourceSha256": "c9b5d9a84bcb872f882aa485be8fee1a99752ed1e32c766d41141670f172b4cd",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 1604516014,
+        "way": 167623697,
+        "point": [
+          34.5213859,
+          135.3980032
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "probe": {
+        "node": 1790030213,
+        "way": 167624192,
+        "point": [
+          34.5239412,
+          135.3956395
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "阪九泉大津ターミナルへ向かう構内道路が分岐する港湾部公道側。ターミナル約380m手前。最終車両受付・乗船は現地誘導。公道上停止を指示しない。"
     }
   ]
 }
