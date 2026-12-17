@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "ports": [
+    {
+      "id": "akashi",
+      "center": [
+        34.64520048,
+        134.9902592
+      ],
+      "radius": 0.004,
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "terminalWay": 742784915,
+      "accessNote": "公式バイク置き場案内。乗船桟橋ではなく陸上待機地点まで。"
+    },
+    {
+      "id": "iwaya",
+      "center": [
+        34.5904449,
+        135.0206914
+      ],
+      "radius": 0.005,
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "terminalWay": 693537253,
+      "accessNote": "公式バイク置き場案内。乗船桟橋ではなく陸上待機地点まで。"
+    },
+    {
+      "id": "hiroshima",
+      "center": [
+        34.35245,
+        132.45505
+      ],
+      "radius": 0.006,
+      "source": "https://www.city.hiroshima.lg.jp/facility/port/1026902/1026903/1014519.html",
+      "terminalWay": 170724700,
+      "accessNote": "東側10番のりば、車両はイから進入し窓口F。旅客ターミナル・西側入口を使わない。"
+    },
+    {
+      "id": "matsuyama",
+      "center": [
+        33.89107,
+        132.70648
+      ],
+      "radius": 0.006,
+      "source": "https://www.kankoko.com/contents/timetable.html",
+      "terminalWay": 988708956,
+      "accessNote": "車両切符売場・フェリー駐車場。旅客Cゲートとは区別。"
+    }
+  ]
+}
