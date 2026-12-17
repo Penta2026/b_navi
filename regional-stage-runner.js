@@ -57,6 +57,7 @@ function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='a
 }
 function checkResult(stage,result,context){
  if(!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length<2||result.points.length>100000||!result.points.every(valid)||!Number.isFinite(result.meters)||result.meters<=0)throw Error('区間結果の形状・距離が不正です');
+ if(stage.kind==='highway-diagnostic'&&(context.diagnosticOnly!==true||context.vehicle!==2||stage.referenceOnly!==true||result.profile!==context.profile))throw Error('高速道路試験条件不一致');
  const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
  const limit=stage.referenceOnly?120:300;
  if(meters(result.points[0],stage.from)>limit||meters(result.points.at(-1),stage.to)>limit)throw Error('指定区間の端点と経路が一致しません');
@@ -81,7 +82,7 @@ function key(context,stage){
 function createSession(compiled,{execute,verify,cache=createCache(),onProgress=()=>{}}={}){
  if(!compiled?.executable||compiled.unresolved?.length||!compiled.stages?.length||typeof execute!=='function'||typeof verify!=='function')throw Error('未解決の旅程・未検証アダプターでは実行できません');
  const p=clone(compiled),results=new Map();let status='ready',failure=null,busy=false,epoch=0,controller=null;
- const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false});
+ const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false,diagnosticOnly:p.context.diagnosticOnly===true});
  const notify=()=>{try{onProgress(snapshot())}catch{/* display errors must not restart routing */}};
  function cancel(){epoch++;if(controller)controller.abort();status='cancelled';notify()}
  async function resume(){
@@ -105,7 +106,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
      if(await verify(clone(stage),clone(result),clone(p.context),{signal,cached})!==true)throw issue('UNVERIFIED','区間監査に合格していません');
      if(!current())throw issue('CANCELLED','計算を中止しました');
      const previous=p.stages[p.stages.indexOf(stage)-1],prev=previous&&results.get(previous.id);
-     if(prev&&meters(prev.points.at(-1),result.points[0])>(stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+     if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
      // Never cache invalid or cancelled output.
      if(!cached)cache.put(k,result);
      results.set(stage.id,clone(result));notify();
