@@ -10,18 +10,18 @@ const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./pu
 const loop=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core.js'):null);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>runner.planKey(a)===runner.planKey(b);
-const PROFILE='phase3-20261217',ADAPTER='phase3-ic-preview-v1',MAX_CHARS=4000000;
+const PROFILE='phase3-20261217',ADAPTERS=new Set(['phase3-ic-preview-v1','phase3-ic-preview-v2','phase3-ic-preview-v3']),MAX_CHARS=4000000;
 function validate(record,{hint,catalogue}){
  if(record?.version!==4||record.kind!=='regional-dig-planning'||record.navigable!==false||typeof hint!=='function'||!catalogue)throw Error('広域ディグ保存形式が不正です');
  const snapshot=record.snapshot,p=snapshot?.regionalPlan,c=p?.context;
- if(!p?.executable||c?.journey!=='dig'||c.profileRevision!==PROFILE||c.adapterRevision!==ADAPTER||c.catalogueRevision!==catalogue.revision)throw Error('広域資料・BRF版が異なります。再計算してください');
+ if(!p?.executable||c?.journey!=='dig'||c.profileRevision!==PROFILE||!ADAPTERS.has(c.adapterRevision)||c.catalogueRevision!==catalogue.revision)throw Error('広域資料・BRF版が異なります。再計算してください');
  const crossing=record.crossing;
  if(!(c.vehicle===0?['kanmon-walk']:c.vehicle===1?['kanmon-road']:c.vehicle===2?['kanmon-road','kanmon-highway']:[]).includes(crossing))throw Error('車種別横断条件不一致');
  const req=c.options?.request??{},alt=req.regionalDigAlternative??0;
  if(Object.keys(req).some(k=>!['regionalDigAlternative','regionalDigAlternativeLeg'].includes(k))||![0,1,2].includes(alt)||(alt?req.regionalDigAlternativeLeg!==p.points.length-1:req.regionalDigAlternativeLeg!==undefined))throw Error('未対応の保存計算条件');
  const points=loop.validateLoop(p.points),regions=points.map(x=>hint(x).region);
  if(regions.some(x=>!x))throw Error('島判定が不確実です');
- const spec={points,regions,vehicle:c.vehicle,journey:'dig',style:c.style,options:c.options,ferryPolicy:'avoid',highwayPolicy:c.vehicle===2?'ask':'avoid',catalogue,profileRevision:PROFILE,adapterRevision:ADAPTER,enableKanmonIC:crossing==='kanmon-highway'};
+ const spec={points,regions,vehicle:c.vehicle,journey:'dig',style:c.style,options:c.options,ferryPolicy:'avoid',highwayPolicy:c.vehicle===2?'ask':'avoid',catalogue,profileRevision:PROFILE,adapterRevision:c.adapterRevision,enableKanmonIC:crossing==='kanmon-highway'};
  // Earlier archived CLI tests used avoid instead of ask for large tunnel.
  // Both policies are allowed for tunnel only; preserve exact approved plan.
  if(c.vehicle===2&&crossing==='kanmon-road'&&c.highwayPolicy==='avoid')spec.highwayPolicy='avoid';
