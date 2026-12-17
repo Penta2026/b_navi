@@ -59,7 +59,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
   selection[leg.index]=index;
  }
  approvals.push(id);
- const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:useHighway?'phase3-ic-preview-v4':'phase3-ic-preview-v3'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:journey==='dig'?'phase6-20261217-v1':'phase3-20261217',adapterRevision:useHighway?'phase3-ic-preview-v4':'phase3-ic-preview-v3'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
@@ -123,13 +123,13 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   }
   onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){stored=saveCheckpoint(journey,checkpointWithBindings());}
- const error=Error(title+'区間計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ const error=Error(title+'区間計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':result.completed===0?'／完了済みの親区間なし。同じページでは成功した小区間を再利用できる場合があります':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
  if(result.failure?.endpointCandidate)error.endpointCandidate=result.failure.endpointCandidate;
  throw error;
 }
@@ -144,7 +144,7 @@ function planningGpx(snapshot){
  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>区間別計画。押し歩きは参考線・エンジン停止。区間の隙間は接続しない。現地規制を確認。</desc></metadata>'+snapshot.results.map(({stage,result:r},i)=>{
   if(runner.planKey(stage)!==runner.planKey(p.stages[i])||!Object.hasOwn(names,stage.kind))throw Error('GPX区間不一致');
   runner.checkResult(stage,r,p.context);
-  if(r.evidence?.kind==='regional-endpoint-composite-v1')root.BNaviRegionalEndpointRepair.track(p,stage,r);
+  if(['regional-endpoint-composite-v1','regional-road-split-v1'].includes(r.evidence?.kind))root.BNaviRegionalEndpointRepair.track(p,stage,r);
   const walk=stage.kind==='push-walk';
   if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
   return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';

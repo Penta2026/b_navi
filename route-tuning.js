@@ -72,7 +72,7 @@ function tunePreferences(base,prefs,vehicle,mode=1,dig=false){
   };
   apply(widthBias[p.cruiseWidth]);
  }
- if(p.ride==='efficient')apply({trunk:-.12,primary:-.12,unclassified:.34,residential:.65,lanes1:.55,lanes15:.35,turn:70});
+ if(p.ride==='efficient')apply(dig?{trunk:-.12,primary:-.12,unclassified:.20,residential:.30,lanes1:.25,lanes15:.15,turn:10}:{trunk:-.12,primary:-.12,unclassified:.34,residential:.65,lanes1:.55,lanes15:.35,turn:70});
  if(p.backroad&&p.ride==='cruise')apply({lanes1:.55,lanes15:.25,turn:25}); // comfy backroads
  if(p.backroad&&p.ride==='efficient')apply({trunk:.15,primary:.12}); // do not undo backroad preference
  if(p.view==='distance')apply({turn:-35}); // fewer imposed detours, without compromising signal priority
@@ -94,7 +94,9 @@ function tunePreferences(base,prefs,vehicle,mode=1,dig=false){
   part=replaceUnique(part,re,key,n=>{
    // "Distance" flattens only SOFT road preferences, not access restrictions.
    const normalized=p.view==='distance'?1.01+(n-1.01)*.65:n;
-   return Math.max(1.01,Math.min(9999,normalized+delta[key]));
+   // Dig efficiency changes the existing soft preference, rather than adding large penalties.
+   const major=dig&&p.ride==='efficient'&&!p.backroad&&['trunk','primary'].includes(key);
+   return Math.max(1.01,Math.min(9999,(major?1.01+(normalized-1.01)*.72:normalized)+delta[key]));
   });
  }
  out=out.slice(0,begin)+part+out.slice(finish);
@@ -103,7 +105,7 @@ function tunePreferences(base,prefs,vehicle,mode=1,dig=false){
   out=replaceUnique(out,re,key,n=>Math.max(0,n+delta[key]));
  }
  out=replaceUnique(out,/^(\s*assign turncost\s+)([0-9]+(?:\.[0-9]+)?)(\s*)$/m,'turncost',
-  n=>Math.max(0,n+delta.turn));
+  n=>Math.max(0,n+(dig?Math.max(-35,Math.min(p.ride==='efficient'?25:60,delta.turn)):delta.turn)));
  const nstart=out.indexOf('---context:node');
  if(nstart<0)throw Error('BRF信号評価が見つかりません');
  const head=out.slice(0,nstart);
@@ -129,7 +131,8 @@ function tunePreferences(base,prefs,vehicle,mode=1,dig=false){
 
 `;
   // Scenic forests remain available; when coast is ON, rivers must not masquerade as the sea.
-  const scenicForRouting=p.coast?scenic.replace(/switch estimated_river_class=([3-6]) -[0-9.]+/g,'switch estimated_river_class=$1 0'):scenic;
+  const boundedScenic=dig&&p.ride==='efficient'?scenic.replace(/(-0\.\d+)/g,x=>(Number(x)*.5).toFixed(3)):scenic;
+  const scenicForRouting=p.coast?boundedScenic.replace(/switch estimated_river_class=([3-6]) -[0-9.]+/g,'switch estimated_river_class=$1 0'):boundedScenic;
   // Template literal avoids any implicit changes to the original town/forest/river tags.
   if(!out.includes('assign contextual_ride_bias\n')||!out.includes('    add traffic_route_bias ride_width_surface_bias'))throw Error('BRF景観評価を変更できません');
   out=out.replace('assign contextual_ride_bias\n',scenicForRouting+'assign contextual_ride_bias\n');

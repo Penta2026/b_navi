@@ -1,0 +1,59 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const T=require('../route-tuning.js'),C=require('../public-brouter-client.js'),R=require('../regional-endpoint-repair.js'),A=require('../regional-kanmon.js');
+const H=[34.397,132.459],G=[33.96,130.95],K=[33.883,130.875];
+const stage={id:'s1',leg:1,kind:'road',from:H,to:G,gateRole:'approach',crossingId:'kanmon-road',referenceOnly:true};
+const plan={context:{vehicle:1,journey:'dig',style:'luxury',profile:'bn_125_dig_luxury',options:{custom:{preferences:{view:'scenic',ride:'efficient'}},request:{}}},points:[H,K,H]};
+const points=Array.from({length:101},(_,i)=>i===0?H:i===100?G:[Number((H[0]+(G[0]-H[0])*i/100).toFixed(6)),Number((H[1]+(G[1]-H[1])*i/100).toFixed(6))]);
+const raw=(p,meters=1000,tags='highway=secondary')=>({type:'FeatureCollection',features:[{geometry:{type:'LineString',coordinates:p.map(q=>[q[1],q[0]])},properties:{'track-length':meters,voicehints:[],messages:[['Longitude','Latitude','WayTags','NodeTags','Distance'],[Math.round(p.at(-1)[1]*1e6),Math.round(p.at(-1)[0]*1e6),tags,'',meters]]}}]});
+const seed=raw(points,150000);
+const result=(raw,profile)=>({baseProfile:profile,regionalEvidence:raw,track:C.trackFromGeoJSON(raw)});
+const get=(s,re)=>Number(s.match(re)[1]),major=s=>get(s,/switch highway=trunk\|trunk_link ([\d.]+)/),turn=s=>get(s,/assign turncost ([\d.]+)/);
+test('efficient Dig soft costs are bounded, scenery remains, legal gates identical for all nine BRFs',()=>{
+ for(const [v,k] of ['50','125','big'].entries())for(const style of ['smart','adventure','luxury']){
+  const src=fs.readFileSync('profiles/bn_'+k+'_dig_'+style+'.brf','utf8'),a=T.tuneDigPreferences(src,{view:'scenic',ride:'normal'},v,style),b=T.tuneDigPreferences(src,{view:'scenic',ride:'efficient'},v,style);
+  const gates=s=>s.slice(s.indexOf('assign costfactor\n'),s.indexOf('    max 1.01'));
+  assert.equal(gates(a),gates(b));assert.equal(gates(src),gates(b));
+  assert.ok(major(b)<=major(a));assert.ok(major(b)>=1.01);assert.ok(turn(b)-turn(src)<=25);
+  assert.match(b,/assign additive_scenic_bias/);assert.match(b,/estimated_forest_class=6 -0\.120/);
+  assert.match(b,/max 1\.01/);
+ }
+ const src=fs.readFileSync('profiles/bn_big_dig_luxury.brf','utf8'),b=T.tuneDigPreferences(src,{view:'scenic',ride:'efficient'},2,'luxury');
+ assert.equal(turn(b),120);assert.equal(major(b),3.547);
+});
+test('long split uses existing seed vertices, preserves custom options, raw parts and exact joins',async()=>{
+ const calls=[],custom=plan.context.options.custom;
+ const v=await R.split(plan,stage,{custom,opts:{alternativeIndex:1},query:async(...args)=>{
+  calls.push(args);const [p]=args;if(calls.length===1)return result(seed,'bn_125_general');
+  const a=points.findIndex(q=>JSON.stringify(q)===JSON.stringify(p[0])),b=points.findIndex(q=>JSON.stringify(q)===JSON.stringify(p[1]));
+  return result(raw(points.slice(a,b+1),40000),'bn_125_dig_luxury');
+ }});
+ assert.ok(calls.length>=4&&calls.length<=9);assert.equal(calls[0][5],null);
+ for(const q of calls.slice(1)){assert.deepEqual(q[5],custom);assert.equal(q[6].digStyle,'luxury');assert.equal(q[6].alternativeIndex,1);assert.equal(q[6].allowCarFallback,false);}
+ assert.deepEqual(v.points,points);assert.equal(v.meters,(calls.length-1)*40000);assert.deepEqual(R.track(plan,stage,v).points,points);
+ assert.equal(v.evidence.kind,R.SPLIT);
+ const bad=structuredClone(v);bad.evidence.anchors[1][0]+=.001;assert.throws(()=>R.track(plan,stage,bad));
+ const bad2=structuredClone(v);bad2.evidence.parts[0].raw.features[0].properties.messages[1][2]='highway=footway';assert.throws(()=>R.track(plan,stage,bad2));
+});
+test('fixed crossing stages and short road legs not split; all vehicle thresholds',()=>{
+ for(const v of [0,1,2]){const p={...plan,context:{...plan.context,vehicle:v}};assert.equal(R.shouldSplit(p,stage),true);assert.equal(R.shouldSplit(p,{...stage,kind:'road-tunnel'}),false);assert.equal(R.shouldSplit(p,{...stage,to:[34.4,132.46]}),false);}
+ assert.equal(R.shouldSplit(plan,{...stage,portTo:'x'}),false);assert.equal(R.shouldSplit(plan,{...stage,bridgeFrom:'x'}),false);
+});
+test('seed watchdog stops all requests; broken seam and subrequest watchdog stop immediately',async()=>{
+ let n=0;await assert.rejects(R.split(plan,stage,{query:async()=>{n++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),/watchdog/);assert.equal(n,1);
+ n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw([p[0],[p[1][0]+.00001,p[1][1]]]),'bn_125_dig_luxury')}}),/接続監査/);assert.equal(n,2);
+ n=0;await assert.rejects(R.split(plan,stage,{query:async()=>{n++;if(n===1)return result(seed,'bn_125_general');throw Error('watchdog')}}),/watchdog/);assert.equal(n,2);
+});
+test('Kanmon adapter opts in only for long road, validates composite results and never retries',async()=>{
+ const p={...plan,version:1,executable:true,navigable:false,unresolved:[],stages:[stage]};
+ let calls=0;
+ const r=await A.create(p,{splitLongRoad:true,query:async(q)=>{calls++;if(calls===1)return result(seed,'bn_125_general');const a=points.findIndex(x=>JSON.stringify(x)===JSON.stringify(q[0])),b=points.findIndex(x=>JSON.stringify(x)===JSON.stringify(q[1]));return result(raw(points.slice(a,b+1),40000),'bn_125_dig_luxury')}}).resume();
+ assert.equal(r.status,'complete');assert.equal(r.completed,1);assert.equal(r.results[0].result.evidence.kind,R.SPLIT);
+});
+test('runtime and worker asset version, record replay, planning-only adoption protection',()=>{
+ const read=p=>fs.readFileSync(p,'utf8'),h=read('index.html'),w=read('sw.js'),a=read('app.js'),v=a.match(/BNAVI_RUNNING_VERSION='v([^']+)'/)[1];
+ assert.ok(h.includes('route-tuning.js?v=20261217-'+v));assert.ok(w.includes('route-tuning.js?v=20261217-'+v));
+ assert.match(read('regional-preview.js'),/splitLongRoad:journey==='dig'/);
+ assert.match(read('regional-dig-record.js'),/repair\.track\(rebuilt,stage,result\)/);assert.match(read('regional-dig-adoption.js'),/candidate\.endpointRepaired/);
+ assert.match(read('public-brouter-client.js'),/dig-tune-v3/);
+});

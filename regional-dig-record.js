@@ -11,7 +11,7 @@ const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?requ
 const loop=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core.js'):null);
 const clone=x=>JSON.parse(JSON.stringify(x));
 const same=(a,b)=>runner.planKey(a)===runner.planKey(b);
-const PROFILE='phase3-20261217',ADAPTERS=new Set(['phase3-ic-preview-v1','phase3-ic-preview-v2','phase3-ic-preview-v3']),MAX_CHARS=4000000;
+const PROFILES=new Set(['phase3-20261217','phase6-20261217-v1']),ADAPTERS=new Set(['phase3-ic-preview-v1','phase3-ic-preview-v2','phase3-ic-preview-v3']),MAX_CHARS=4000000;
 function validate(record,deps){
  const {hint,catalogue}=deps;
  if(record?.version!==4||record.kind!=='regional-dig-planning'||record.navigable!==false||typeof hint!=='function'||!catalogue)throw Error('広域ディグ保存形式が不正です');
@@ -19,14 +19,14 @@ function validate(record,deps){
  const phase4=c?.adapterRevision==='phase4-seto-dev1'?'seto':c?.adapterRevision==='phase4-akashi-dev1'?'akashi':c?.adapterRevision==='phase4-e76-dev1'?'e76':null;
  const connectorData=phase4?deps[phase4]:null;
  const connector=phase4==='e76'?root.BNaviRegionalE76||(typeof require==='function'?require('./regional-e76.js'):null):phase4==='seto'?root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null):phase4==='akashi'?root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null):null;
- if(!p?.executable||c?.journey!=='dig'||c.profileRevision!==PROFILE||(phase4?(!connector||!connectorData||c.catalogueRevision!==connectorData.sourceSha256):(!ADAPTERS.has(c.adapterRevision)||c.catalogueRevision!==catalogue.revision)))throw Error('広域資料・BRF版が異なります。再計算してください');
+ if(!p?.executable||c?.journey!=='dig'||!PROFILES.has(c.profileRevision)||(phase4?(!connector||!connectorData||c.catalogueRevision!==connectorData.sourceSha256):(!ADAPTERS.has(c.adapterRevision)||c.catalogueRevision!==catalogue.revision)))throw Error('広域資料・BRF版が異なります。再計算してください');
  const crossing=record.crossing;
  if(!(phase4?(c.vehicle===2?[phase4==='seto'?'seto-highway':phase4==='e76'?'shimanami-highway':'akashi-naruto']:[]):c.vehicle===0?['kanmon-walk']:c.vehicle===1?['kanmon-road']:c.vehicle===2?['kanmon-road','kanmon-highway']:[]).includes(crossing))throw Error('車種別横断条件不一致');
  const req=c.options?.request??{},alt=req.regionalDigAlternative??0;
  if(Object.keys(req).some(k=>!['regionalDigAlternative','regionalDigAlternativeLeg'].includes(k))||![0,1,2].includes(alt)||(alt?req.regionalDigAlternativeLeg!==p.points.length-1:req.regionalDigAlternativeLeg!==undefined))throw Error('未対応の保存計算条件');
  const points=loop.validateLoop(p.points),regions=points.map(x=>phase4?(root.BNaviRegionalShikoku||(typeof require==='function'?require('./regional-shikoku.js'):null)).mainland(x)||hint(x).region:hint(x).region);
  if(regions.some(x=>!x))throw Error('島判定が不確実です');
- const spec={points,regions,vehicle:c.vehicle,journey:'dig',style:c.style,options:c.options,ferryPolicy:'avoid',highwayPolicy:c.vehicle===2?'ask':'avoid',catalogue,profileRevision:PROFILE,adapterRevision:c.adapterRevision,enableKanmonIC:crossing==='kanmon-highway'};
+ const spec={points,regions,vehicle:c.vehicle,journey:'dig',style:c.style,options:c.options,ferryPolicy:'avoid',highwayPolicy:c.vehicle===2?'ask':'avoid',catalogue,profileRevision:c.profileRevision,adapterRevision:c.adapterRevision,enableKanmonIC:crossing==='kanmon-highway'};
  // Earlier archived CLI tests used avoid instead of ask for large tunnel.
  // Both policies are allowed for tunnel only; preserve exact approved plan.
  if(c.vehicle===2&&crossing==='kanmon-road'&&c.highwayPolicy==='avoid')spec.highwayPolicy='avoid';

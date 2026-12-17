@@ -5,7 +5,7 @@ const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./pu
 const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
 const cache=runner.createCache();
-function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,onRepairProgress=()=>{}}={}){
+function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,splitLongRoad=false,onRepairProgress=()=>{}}={}){
  const ctx=compiled.context;
  if(!compiled.executable||compiled.stages.some(s=>s.crossingId&&!['kanmon-walk','kanmon-road','kanmon-highway'].includes(s.crossingId)))throw Error('関門以外の未監査横断は対象外');
  if(ctx.vehicle===0&&compiled.stages.some(s=>s.kind==='road-tunnel')||ctx.vehicle!==0&&compiled.stages.some(s=>s.kind==='push-walk'))throw Error('車種と横断条件が不一致');
@@ -31,6 +31,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway'){const ref=ic.reference(stage.direction);if(JSON.stringify(points)!==JSON.stringify([ref.entry,ref.exit])||stage.referenceRevision!==ic.revision)throw Error('関門IC区間不一致');points=[ref.entry,ref.mid,ref.exit];opts.regionalIC=stage.direction;}
   const repairEnabled=endpointRepair&&context.journey==='dig'&&stage.kind==='road'&&!!repair;
   if(repairEnabled)opts.captureEndpointEvidence=true;
+  if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   let r;
   try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
   catch(e){

@@ -53,7 +53,7 @@ function candidate(snapshot,deps={}){
  const closure=loop.meters(sections[0].points[0],sections.at(-1).points.at(-1));if(closure>30)throw Error('周遊の帰着位置不一致');
  const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=c.options.request??{};
  const identity=runner.planKey({...p,context:{...c,options:{...c.options,request}}});
- return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,...(sharedRoadPoints?{sharedRoadPoints}:{}),endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
+ return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,...(sharedRoadPoints?{sharedRoadPoints}:{}),endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),longRoadSplit:snapshot.results.some(x=>x.result.evidence?.kind==='regional-road-split-v1'),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
 }
 function add(previous,item){
  if(previous&&previous.identity!==item.identity)throw Error('異なる計画の候補は比較できません');

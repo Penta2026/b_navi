@@ -1920,7 +1920,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.8';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.9';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2022,7 +2022,7 @@ const renderRegionalCandidates=()=>{
   for(const b of bound){const line=document.createElement('p'),actual=result.baseline.sharedRoadPoints?.find(x=>x.index===b.index)?.road;line.textContent=(b.index?'経由地'+b.index:'拠点')+'：元 '+fmt(b.requested)+' ／ 道路候補 '+fmt(b.road)+'（約'+b.meters+'m）'+(actual?' ／ 往復一致 '+fmt(actual):'');details.append(line)}list.append(details);
  }
  for(const [i,item] of result.candidates.entries()){
-  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(result.restoredPlan?'保存候補':i===0?'重複少なめ候補':'候補 '+(i+1))+'：'+(item.meters/1000).toFixed(1)+' km／一般道重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%'+(result.distanceBaseline?'／一般基準比 '+((item.meters/result.distanceBaseline.meters-1)*100).toFixed(1)+'%':result.restoredPlan?'':'／初回比 '+((item.meters/result.baseline.meters-1)*100).toFixed(1)+'%')+(item.walkingMeters?'／押し歩き参考 '+item.walkingMeters+'m':'')+(item.endpointRepaired?'／端点一般BRF補正（計画専用）':'')+(item.sharedRoadPoints?'／往復共通接続（計画専用）':'');
+  const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=(result.restoredPlan?'保存候補':i===0?'重複少なめ候補':'候補 '+(i+1))+'：'+(item.meters/1000).toFixed(1)+' km／一般道重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%'+(result.distanceBaseline?'／一般基準比 '+((item.meters/result.distanceBaseline.meters-1)*100).toFixed(1)+'%':result.restoredPlan?'':'／初回比 '+((item.meters/result.baseline.meters-1)*100).toFixed(1)+'%')+(item.walkingMeters?'／押し歩き参考 '+item.walkingMeters+'m':'')+(item.longRoadSplit?'／長距離分割（計画専用）':item.endpointRepaired?'／端点一般BRF補正（計画専用）':'')+(item.sharedRoadPoints?'／往復共通接続（計画専用）':'');
   b.onclick=()=>{if(!compareIdle()||signature()!==sig||digResult!==result)return;digSelected=i;result.showAll=false;result.confirmed=null;renderRegionalCandidates();refreshMap();map.fit(sampled(item.sections.flatMap(s=>s.points),4000))};list.append(b);
  }
  for(const alt of [1,2])if(!result.attempted.includes(alt)){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='帰路の代替候補 '+alt+' を追加計算';b.onclick=()=>addRegionalAlternative(alt,result,sig);list.append(b)}
@@ -2039,7 +2039,7 @@ const renderRegionalCandidates=()=>{
   action('道路区間別GPX（試験）',async()=>{if(!current())return;const record=result.confirmed;try{const deps=await BNaviRegionalPreview.recordData();if(!current()||record!==result.confirmed)return;if(!window.confirm('道路区間別の計画GPXです。押し歩き・接続の隙間は含めません。連続走行案内には使用しないでください。'))return;downloadGpx(BNaviRegionalDigRecord.roadGpx(record,deps),'B_Navi_DIG_regional_planning.gpx')}catch(e){$('dig-adopt-status').textContent=e.message}});
  }
  $('dig-adopt').disabled=true;for(const id of ['dig-export','dig-save'])$(id).disabled=true;$('dig-named-save').disabled=!(result.confirmed&&result.distanceBaseline);
- $('dig-candidate-status').textContent=(result.baseline.crossing==='seto-highway'?'瀬戸大橋':result.baseline.crossing==='akashi-naruto'?'明石・鳴門':result.baseline.crossing==='shimanami-highway'?'しまなみ高速':'関門')+'ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.distanceBaseline?'一般BRF基準 '+(result.distanceBaseline.meters/1000).toFixed(3)+' km／上限 '+(result.distanceBaseline.meters*1.7/1000).toFixed(3)+' km。':result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可。'+(result.candidates.some(x=>x.endpointRepaired||x.sharedRoadPoints)?'端点補正・共通接続候補は実GPS走行採用不可。':'一般基準合格後に区間別実GPS試験が可能（本番未採用）。')+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
+ $('dig-candidate-status').textContent=(result.baseline.crossing==='seto-highway'?'瀬戸大橋':result.baseline.crossing==='akashi-naruto'?'明石・鳴門':result.baseline.crossing==='shimanami-highway'?'しまなみ高速':'関門')+'ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.distanceBaseline?'一般BRF基準 '+(result.distanceBaseline.meters/1000).toFixed(3)+' km／上限 '+(result.distanceBaseline.meters*1.7/1000).toFixed(3)+' km。':result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可。'+(result.candidates.some(x=>x.endpointRepaired||x.sharedRoadPoints)?'端点補正・長距離分割・共通接続候補は実GPS走行採用不可。':'一般基準合格後に区間別実GPS試験が可能（本番未採用）。')+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
 };
 async function calculateRegionalBaseline(previous,sig){
  if(!compareIdle()||signature()!==sig||digResult!==previous||previous.distanceBaseline)return;
