@@ -49,7 +49,7 @@ else if(process.argv[2]==='--acceptance'){
   const t=client.trackFromGeoJSON(x.result.evidence);
   client.auditRegionalRoad(x.result.evidence,t,1);
   const pts=atEnd?[...t.points].reverse():t.points;let meters=0;
-  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];meters+=Math.hypot((b[0]-a[0])*111195,(b[1]-a[1])*111195*Math.cos(a[0]*Math.PI/180));if(meters>=3000&&hint(b).region===region)return b;if(meters>8000)break}
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];meters+=Math.hypot((b[0]-a[0])*111195,(b[1]-a[1])*111195*Math.cos(a[0]*Math.PI/180));if(meters>=3000&&hint(b).region===region)return b;if(meters>20000)break}
   throw Error('No audited compact fixture on '+region);
  }
  const h=pick(old.results[0],'honshu',true),k=pick(old.results[2],'kyushu',false);

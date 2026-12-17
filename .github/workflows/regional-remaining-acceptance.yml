@@ -32,7 +32,8 @@ jobs:
           run-id: 49947719961
           name: regional-record-evidence
           path: records
-      - run: node tools/probe_regional_full_trip_live.cjs --acceptance prior-guide
+      - name: Run remaining acceptance with independently classified road fixtures
+        run: node tools/probe_regional_full_trip_live.cjs --acceptance prior-guide
       - run: |
           sleep 5
           node tools/probe_regional_dig_baseline_live.cjs records dig-big-smart-road-fixture-alt0
