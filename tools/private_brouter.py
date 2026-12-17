@@ -17,9 +17,9 @@ import zipfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v1.7.9"
-ZIP_URL = "https://github.com/abrensch/brouter/releases/download/v1.7.9/brouter-1.7.9.zip"
-ZIP_SHA = "5f8ea4acc72d791589cbd7453c472df12ab955e2ad42e6ac84339ed883ce7987"
+RELEASE = "v1.7.10"
+ZIP_URL = "https://github.com/abrensch/brouter/releases/download/v1.7.10/brouter-1.7.10.zip"
+ZIP_SHA = "023fec3ba997758e8cd7ab9e1bae52e962af3f00b57683e3de86b84ffad01532"
 RD5_ROOT = "https://brouter.de/brouter/segments4/"
 HOST = "127.0.0.1"
 WEB_PORT, ENGINE_PORT = 8765, 17777
@@ -55,8 +55,8 @@ def download(url, dest, sha=None):
         tmp.unlink(missing_ok=True)
 
 def prepare(data, tiles):
-    archive = data / "brouter-1.7.9.zip"
-    install = data / "engine-1.7.9"
+    archive = data / "brouter-1.7.10.zip"
+    install = data / "engine-1.7.10"
     download(ZIP_URL, archive, ZIP_SHA)
     if not (install / ".complete").exists():
         if install.exists():

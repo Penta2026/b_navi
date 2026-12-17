@@ -24,9 +24,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            ~/.bnavi-engine/brouter-1.7.9.zip
+            ~/.bnavi-engine/brouter-1.7.10.zip
             ~/.bnavi-engine/segments4
-          key: bnavi-private-v1.7.9-E130-N30-v1
+          key: bnavi-private-v1.7.10-E130-N30-v1
       - run: |
           python tools/private_brouter.py --no-browser > private-engine-start.log 2>&1 &
           echo $! > /tmp/bnavi-engine.pid
