@@ -53,5 +53,11 @@ function plan(cat,{points,regions,vehicle,journey,style,ferryPolicy='alternative
  const legs=points.slice(1).map((to,i)=>({index:i+1,from:clone(points[i]),to:clone(to),fromRegion:regions[i],toRegion:regions[i+1],kind:regions[i]===regions[i+1]?'road':'crossing',candidates:candidates(cat,{fromRegion:regions[i],toRegion:regions[i+1],vehicle,ferryPolicy})}));
  return {version:1,catalogueRevision:cat.revision,vehicle,journey,style,ferryPolicy,legs,executable:false,navigable:false};
 }
-const api={createCatalogue,candidates,plan};root.BNaviFerryCatalogue=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+function extend(base,extra){
+ // Keep the original catalogue revision available for old Setouchi records.
+ if(base?.schema!==1||extra?.schema!==1||!idOk(extra.revision))fail('全国資料形式');
+ createCatalogue(base);createCatalogue(extra);
+ return createCatalogue({schema:1,revision:extra.revision,ports:[...base.ports,...extra.ports],routes:[...base.routes,...extra.routes],excluded:[...base.excluded,...extra.excluded]});
+}
+const api={createCatalogue,extend,candidates,plan};root.BNaviFerryCatalogue=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
