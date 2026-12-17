@@ -492,10 +492,10 @@ function km(a,b){const rad=Math.PI/180,dLat=(b[0]-a[0])*rad,dLon=(b[1]-a[1])*rad
 function distance(pts){let sum=0;for(let i=1;i<pts.length;i++)sum+=km(pts[i-1],pts[i]);return sum;}
 function sampled(pts,max=6500){if(pts.length<=max)return pts;const step=Math.ceil(pts.length/max);const a=pts.filter((_,i)=>i%step===0);if(a.at(-1)!==pts.at(-1))a.push(pts.at(-1));return a;}
 function routeView(type,sections,mainGpx,msg,options={}){state.biwakoBridgeActive=false;state.manualDetour=null;state.islandLegs=[];state.islandIndex=0;state.awaitingBridge=false;state.routeType=type;state.currentGpx=mainGpx||null;state.routes=sections.filter(x=>x.points?.length>=2).map(x=>({...x,points:sampled(x.points)}));state.gpsPoints=['normal','imported'].includes(type)?sections[0]?.points||[]:[];state.turnCues=['normal','imported'].includes(type)&&mainGpx?gpxTurnCues(mainGpx):[];state.saidCues=new Set();state.cumKm=[];for(let i=0;i<state.gpsPoints.length;i++)state.cumKm[i]=(state.cumKm[i-1]||0)+(i?km(state.gpsPoints[i-1],state.gpsPoints[i]):0);$('demo-on').disabled=!['normal','imported'].includes(type);$('demo-off').disabled=true;$('save-gpx').disabled=!mainGpx;
- const road=sections.filter(x=>x.type!=='bridge'&&x.type!=='walk'),len=road.reduce((a,b)=>a+distance(b.points),0);const bad=sections.filter(x=>x.type==='bridge'||x.type==='walk').length;
+ const road=sections.filter(x=>x.type!=='bridge'&&x.type!=='walk'&&x.type!=='ferry'),len=road.reduce((a,b)=>a+distance(b.points),0);const bad=sections.filter(x=>x.type==='bridge'||x.type==='walk'||x.type==='ferry').length;
  $('route-label').textContent=type==='normal'?'通常道路':type==='shimanami'?'しまなみ島内':type==='kanmon50'?'関門・人道':'ルート';
  $('metrics').innerHTML='';const metric=document.createElement('div');const bold=document.createElement('strong');bold.textContent=`${len.toFixed(1)} km`;metric.append(bold);const sub=document.createElement('div');sub.textContent=`道路区間 ${road.length} 本　/　参考区間 ${bad} 本`;metric.append(sub);$('metrics').append(metric);
- const list=$('route-segments');list.replaceChildren();sections.forEach((sec,i)=>{const row=document.createElement('div');row.className='segment';const text=document.createElement('div');text.textContent=sec.label||`区間${i+1}`;if(sec.type==='bridge'||sec.type==='walk'){const s=document.createElement('span');s.className='sub';s.textContent=sec.type==='walk'?(type==='regional-preview'?'押し歩き参考線（計画GPXに別区間で収録）':'押し歩き（走行GPX対象外）'):'橋の参考線（走行GPX対象外）';text.append(s);}const btn=document.createElement('button');btn.type='button';btn.textContent=sec.gpx?'GPX':'表示';btn.addEventListener('click',()=>{map.fit(sec.points);if(sec.gpx)downloadGpx(sec.gpx,`B_Navi_${i+1}_${sanitizeName(sec.label||'route')}.gpx`);});row.append(text,btn);list.append(row);});
+ const list=$('route-segments');list.replaceChildren();sections.forEach((sec,i)=>{const row=document.createElement('div');row.className='segment';const text=document.createElement('div');text.textContent=sec.label||`区間${i+1}`;if(sec.type==='bridge'||sec.type==='walk'){const s=document.createElement('span');s.className='sub';s.textContent=sec.type==='walk'?(type==='regional-preview'?'押し歩き参考線（計画GPXに別区間で収録）':'押し歩き（走行GPX対象外）'):'橋の参考線（走行GPX対象外）';text.append(s);}const btn=document.createElement('button');btn.type='button';btn.textContent=sec.type==='ferry'?'公式案内':sec.gpx?'GPX':'表示';btn.disabled=sec.type!=='ferry'&&sec.points.length<2;btn.addEventListener('click',()=>{if(sec.type==='ferry'){if(sec.source)window.open(sec.source,'_blank','noopener,noreferrer');return;}if(sec.points.length>=2)map.fit(sec.points);if(sec.gpx)downloadGpx(sec.gpx,`B_Navi_${i+1}_${sanitizeName(sec.label||'route')}.gpx`);});row.append(text,btn);list.append(row);});
  $('shimanami-desk-tools').hidden=type!=='shimanami';
  refreshMap();if(!options.keepView)fitResult();setMessage(msg);syncNavigationButtons();if(!options.keepView)window.BNaviCloseRouteSheet?.();if(!options.skipOfflineSave&&(type==='normal'||type==='imported'))queueOfflineSave();}
 // The guide result is a preview, not a normal navigable route.
@@ -506,6 +506,16 @@ function showRegionalGuidePreview(result){
  routeView('regional-preview',sections,gpx,regionalName+'経路計算完了：'+result.completed+'/'+result.total+'区間。区間別計画GPXを保存できます。',{skipOfflineSave:true});
  const road=sections.filter(x=>x.type==='road').reduce((n,x)=>n+x.meters,0),walk=sections.filter(x=>x.type==='walk').reduce((n,x)=>n+x.meters,0);
  $('route-label').textContent=regionalName+'広域・区間別経路';$('metrics').textContent='道路 '+(road/1000).toFixed(3)+' km／押し歩き参考 '+walk+' m';
+}
+async function ferryJourney(spec,selection,isCurrent,onProgress){
+ const deps=await BNaviFerryJourney.load(await BNaviRegionalPreview.recordData());deps.geometry=BNaviShimanamiGeometry;deps.refs=BNaviBridgeReferences;
+ if(!isCurrent())throw Error('計算中止');
+ return BNaviFerryJourney.calculate(spec,selection,deps,{isCurrent,onProgress:x=>onProgress('フェリー旅程：'+x.completed+'/'+x.total+'区間 '+(x.failure?.message||x.status))});
+}
+function showFerryGuide(result){
+ const item=result.item;
+ routeView('regional-preview',item.sections,BNaviFerryJourney.planningGpx(item),'フェリー区間別計画完了。乗船・下船は現地誘導。道路のみGPX保存可。音声走行採用は未対応。',{skipOfflineSave:true});
+ $('route-label').textContent='フェリー・区間別計画';$('metrics').textContent='道路 '+(item.meters/1000).toFixed(1)+' km／航海 '+(item.seaMinutes===null?'公式時刻表で確認':item.seaMinutes+'分（待ち時間別）');
 }
 function sanitizeName(text){return text.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,36);}
 function downloadGpx(xml,name){const blob=new Blob([xml],{type:'application/gpx+xml;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}
@@ -846,7 +856,7 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
   const f=await BNaviFerryChoice.request({points,vehicle:state.activeRoutingVehicle,journey:'guide',style:['beginner','general','explore','fasttravel_priority'][state.activeRoutingMode]},{isCurrent:()=>version===routePlanVersion});
   if(version!==routePlanVersion)return;
   if(!f){setMessage('フェリー選択を閉じたので検索を中止したよ。');return;}
-  if(f.kind==='ferry-pending'){setMessage('フェリー候補：'+f.choices.map(c=>'区間'+c.index+' '+c.name).join(' ／ ')+'。港接続・運航確認が未実装のため計算は保留。予約・走行案内は行いません。');return;}
+  if(f.kind==='ferry-pending'){const result=await ferryJourney({points,vehicle:state.activeRoutingVehicle,journey:'guide',style:['beginner','general','explore','fasttravel_priority'][state.activeRoutingMode],options:{custom:state.activeRouteTuning}},f,()=>version===routePlanVersion,setMessage);if(version!==routePlanVersion)return;showFerryGuide(result);return;}
  }
  // Mainland Shikoku selection precedes the legacy local-island dialog.
  const phase4=usePublicBrouter()&&window.BNaviRegionalPreview?.enabled()&&window.BNaviRegionalPreview?.phase4Potential?.(points);
@@ -1886,7 +1896,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.29';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.30';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1929,7 +1939,7 @@ $('dig-compare-fit').addEventListener('click',()=>{if(!compareIdle())return;comp
 $('dig-compare-clear').addEventListener('click',()=>{if(!compareIdle())return;comparison.reset();renderCompare();refreshMap()});
 
 const clearDigResult=()=>{window.BNaviRegionalRideSession?.stop?.();if(state.navActive)return;adopted=null;adoptedSig='';if(journeyMode==='dig')blankRoute();$('dig-adopt').disabled=true;$('dig-export').disabled=true;$('dig-save').disabled=true;$('dig-named-save').disabled=true;$('dig-adopt-status').textContent='';digToken++;digResult=null;digSelected=0;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';};
-const previewPaths=()=>adopted&&adoptedSig===signature()?state.routes:digResult?.regionalPreview&&digSignature===signature()?BNaviRegionalDig.paths(digResult,digSelected):comparison.isEnabled()?comparison.paths(comparisonKey()):digResult?.islandPreview&&digSignature===signature()?(digResult.candidates[digSelected]?.sections||[]).map(s=>s.type==='highway'?{...s,type:'road'}:s):digResult?.candidates.length&&digSignature===signature()?[{type:'road',points:digResult.candidates[digSelected].track.points,color:'#7957b5',width:5}]:[];
+const previewPaths=()=>digResult?.ferryPreview&&digSignature===signature()?(digResult.candidates[digSelected]?.sections||[]).filter(s=>s.points.length>=2):adopted&&adoptedSig===signature()?state.routes:digResult?.regionalPreview&&digSignature===signature()?BNaviRegionalDig.paths(digResult,digSelected):comparison.isEnabled()?comparison.paths(comparisonKey()):digResult?.islandPreview&&digSignature===signature()?(digResult.candidates[digSelected]?.sections||[]).map(s=>s.type==='highway'?{...s,type:'road'}:s):digResult?.candidates.length&&digSignature===signature()?[{type:'road',points:digResult.candidates[digSelected].track.points,color:'#7957b5',width:5}]:[];
 const saveDraft=()=>{try{localStorage.setItem(DIG_DRAFT_KEY,JSON.stringify({start:$('start').value,via:state.via.slice()}))}catch{}};
 const updateInputStatus=()=>{if(journeyMode!=='dig')return;renderCompare();if((digResult&&digSignature!==signature())||(adopted&&adoptedSig!==signature())){clearDigResult();syncNavigationButtons();}const node=$('dig-input-status');try{digPoints();node.textContent='周遊条件OK：拠点 → 経由地 '+state.via.length+'件 → 拠点';node.dataset.valid='true'}catch(e){node.textContent=e.message;node.dataset.valid='false'}};
 const render=()=>{const dig=journeyMode==='dig';document.body.classList.toggle('dig-mode',dig);button.textContent=dig?'案内モード':'ディグモード';button.setAttribute('aria-pressed',String(dig));button.setAttribute('aria-label',dig?'案内モードへ切り替える':'ディグモードへ切り替える');$('journey-mode-description').textContent=dig?'ディグ・ツーリング':'オンライン探索・オフライン案内';$('dig-development-note').hidden=!dig;$('dig-input-status').hidden=!dig;$('dig-candidate-panel').hidden=!dig;$('dig-vehicle-fields').hidden=!dig;$('dig-style-note').hidden=!dig;$('dig-preferences').hidden=!dig;$('start-coordinate-label').textContent=dig?'拠点の座標を確認・編集':'出発地の座標を確認・編集';$('via-title').textContent=dig?'経由地（1地点以上必須）':'経由地';const startAction=document.querySelector('[data-apply="start"]');startAction.textContent=dig?'● 拠点にする':'● 出発地にする';document.querySelector('[data-apply="goal"]').hidden=dig;for(const id of ['guide-result-panel','clear-route'])$(id).inert=dig;updatePointSummaries();};
@@ -2026,7 +2036,19 @@ const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy
  const f=await BNaviFerryChoice.request({points,...profile,journey:'dig'},{isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig'});
  if(token!==digToken||sig!==signature())return;
  if(!f){$('dig-candidate-status').textContent='フェリー選択を閉じたので検索を中止したよ。';return;}
- if(f.kind==='ferry-pending'){$('dig-candidate-status').textContent='フェリー候補：'+f.choices.map(c=>'区間'+c.index+' '+c.name).join(' ／ ')+'。港接続・運航確認が未実装のため計算は保留。予約・走行案内は行いません。';return;}
+ if(f.kind==='ferry-pending'){
+ const result=await ferryJourney({points,...profile,journey:'dig',options:{custom:{preferences:options}}},f,()=>token===digToken&&sig===signature()&&journeyMode==='dig',msg=>{$('dig-candidate-status').textContent=msg});
+ if(token!==digToken||sig!==signature())return;
+ comparison.reset();digResult={...result,ferryPreview:true};digSignature=sig;digSelected=0;
+ const list=$('dig-candidate-list');list.replaceChildren();
+ for(const [i,item] of result.candidates.entries()){
+  const row=document.createElement('div');row.textContent='候補 '+(i+1)+'：道路 '+(item.meters/1000).toFixed(1)+' km／重複推定 '+(item.overlap.ratio*100).toFixed(1)+'%';
+  const btn=document.createElement('button');btn.type='button';btn.textContent='道路計画GPX';btn.onclick=()=>{if(sig===signature())downloadGpx(BNaviFerryJourney.planningGpx(item),'B_Navi_ferry_dig_'+(i+1)+'.gpx')};row.append(btn);list.append(row);
+  for(const e of item.events.filter(e=>e.kind==='ferry')){const a=document.createElement('a');a.href=e.source;a.target='_blank';a.rel='noopener noreferrer';a.textContent='⛴ '+e.fromName+' → '+e.toName+'（公式案内）';list.append(a,document.createElement('br'));}
+ }
+ $('dig-candidate-status').textContent='フェリー周遊計画：一般道基準 '+(result.baseline.meters/1000).toFixed(1)+' km／候補 '+result.candidates.length+'件。船・原付橋参考区間は距離・重複評価外。音声走行採用は未対応。';
+ $('dig-adopt').disabled=true;refreshMap();if(result.candidates.length)map.fit(sampled(result.candidates[0].sections.flatMap(s=>s.points),4000));return;
+ }
  }if(window.BNaviRegionalPreview?.enabled()&&usePublicBrouter()){
  const result=await BNaviRegionalPreview.preview({points,...profile,journey:'dig',custom:{preferences:options}},{isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig',onProgress:msg=>{$('dig-candidate-status').textContent=msg}});
  if(token!==digToken||sig!==signature())return;
