@@ -52,7 +52,7 @@ function makeLandHints(data,{uncertaintyMeters=2000}={}){
   if(!valid(p))throw Error('座標が不正です');
   const found=ISLANDS.filter(land=>inside(p,rings[land]));
   const distance=Math.min(...ISLANDS.map(land=>distanceToRing(p,rings[land])));
-  return {region:found.length===1&&distance>=uncertaintyMeters?found[0]:null,source:'Natural Earth 1:50m / coarse hint only',uncertain:found.length!==1||distance<uncertaintyMeters,coastDistanceMeters:Math.round(distance)};
+  return {region:found.length===1&&distance>=uncertaintyMeters?found[0]:null,coarseRegion:found.length===1?found[0]:null,source:'Natural Earth 1:50m / coarse hint only',uncertain:found.length!==1||distance<uncertaintyMeters,coastDistanceMeters:Math.round(distance)};
  };
 }
 function candidates(from,to,vehicle,{ferryPolicy='alternative',highwayPolicy='ask',excluded=[]}={}){
@@ -89,6 +89,16 @@ function plan({points,regions,vehicle,journey,style,options={},ferryPolicy='alte
  });
  return {version:1,vehicle,journey,style,profile,options:JSON.parse(JSON.stringify(options)),ferryPolicy,highwayPolicy,legs,navigable:false,needsVerification:true};
 }
-const api={POLICY_DATE,CROSSINGS,profileFor,makeLandHints,candidates,plan};
+// A coarse interior match near the coast may be used only as a Kanmon
+// planning hint, never as a road or a permission. Every road remains audited.
+function kanmonLandHint(hint,point){
+ const h=hint(point);
+ if(h.region||!h.coarseRegion)return h;
+ const [lat,lon]=point;
+ const honshu=h.coarseRegion==='honshu'&&lat>=34.05&&lat<=37.5&&lon>=130.85&&lon<=137.5;
+ const kyushu=h.coarseRegion==='kyushu'&&((lat>=30.9&&lat<=33.90&&lon>=129.5&&lon<=131.9)||(lat>33.90&&lat<=33.950&&lon>=130.94&&lon<=131.08));
+ return honshu||kyushu?{...h,region:h.coarseRegion,uncertain:true,referenceOnly:true}:h;
+}
+const api={POLICY_DATE,CROSSINGS,profileFor,makeLandHints,kanmonLandHint,candidates,plan};
 root.BNaviRegionalRoutePlan=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
