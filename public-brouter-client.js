@@ -590,6 +590,20 @@ async function querySetoCrossing(data,direction,netFetch=fetch){
  const audited=seto.audit(data,raw,track,direction);
  return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E30)',audited};
 }
+async function queryE76Crossing(data,direction,netFetch=fetch){
+ const e76=root.BNaviRegionalE76||(typeof require==='function'?require('./regional-e76.js'):null);
+ if(!e76)throw Error('しまなみ高速資料未読込');
+ const ref=e76.reference(data,direction),key='bn_big_general:e76-connector-v1:'+data.sourceSha256+':'+direction;
+ const id=await ensureProfile('bn_big_general',key,netFetch,null,2,1,false,false,false,true);
+ const url=new URL(SERVER);
+ url.searchParams.set('lonlats',[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));
+ url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');
+ const response=await publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw errorFromResponse(response,await response.text(),'しまなみ高速経路計算');
+ const raw=await response.json(),track=trackFromGeoJSON(raw);
+ const audited=e76.audit(data,raw,track,direction);
+ return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E76)',audited};
+}
 async function queryAkashiNarutoCrossing(data,direction,netFetch=fetch){
  const akashi=root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null);
  if(!akashi)throw Error('明石・鳴門資料未読込');
@@ -604,6 +618,6 @@ async function queryAkashiNarutoCrossing(data,direction,netFetch=fetch){
  const audited=akashi.audit(data,raw,track,direction);
  return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E28)',audited};
 }
-const api={queryAkashiNarutoCrossing,querySetoCrossing,SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
+const api={queryE76Crossing,queryAkashiNarutoCrossing,querySetoCrossing,SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
