@@ -6,6 +6,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: bnavi-public-brouter-national-audit
+  cancel-in-progress: false
 jobs:
   live:
     runs-on: ubuntu-latest
