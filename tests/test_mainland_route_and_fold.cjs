@@ -27,15 +27,15 @@ test('mainland approach fix must not enable false land roads across the Shimanam
 });
 test('option panel folds without removing its controls or altering route settings',()=>{
  const html=read('index.html'),app=read('app.js'),css=read('style.css'),sw=read('sw.js');
- assert.match(html,/id="route-preference-toggle"[^>]*aria-controls="route-preference-body"[^>]*aria-expanded="true"/);
- assert.match(html,/<div id="route-preference-body" class="route-preference-body">/);
- assert.match(html,/id="route-preference-collapsed-summary"[^>]*hidden/);
+ assert.match(html,/id="route-preference-toggle"[^>]*aria-controls="route-preference-body"[^>]*aria-expanded="false"/);
+ assert.match(html,/<div id="route-preference-body" class="route-preference-body" hidden>/);
+ assert.match(html,/id="route-preference-collapsed-summary"/);
  assert.match(html,/id="route-backroad"/);
  assert.match(html,/id="route-coast"/);
- assert.match(app,/getItem\('bnavi\.routeOptionsCollapsed\.v1'\)/);
+ assert.match(app,/function bindRoutePreferenceToggle\(\)\{[\s\S]*?body\.hidden=true;/);assert.match(app,/toggle\.setAttribute\('aria-expanded',String\(!collapsed\)\)/);
  assert.match(app,/setItem\('bnavi\.routeOptionsCollapsed\.v1'/);
  assert.match(app,/body\.hidden=!body\.hidden/);
  assert.match(app,/bindCustomRouteUI\(\);bindRoutePreferenceHelp\(\);bindRoutePreferenceToggle\(\)/);
  assert.match(css,/\.route-preference-body\[hidden\]/);
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
 });

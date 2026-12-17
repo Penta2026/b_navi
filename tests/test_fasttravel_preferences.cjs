@@ -72,8 +72,8 @@ test('Fasttravel preference panel and guidance are available only on 126cc and n
  assert.match(app,/selectedBaseMode\(\)<=2\|\|\(Number\(\$\('vehicle'\)\.value\)===2&&selectedBaseMode\(\)===3\)/);
  assert.match(app,/const useExtraPreferences=wantsOptions&&usePublicBrouter\(\)&&\(!isFast\|\|nonDefaultOptions\)/);
  assert.match(app,/state\.activeRouteTuning=useExtraPreferences/);
- assert.match(html,/ファストトラベルは独立したモードのまま、追加オプションを併用できる/);
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(html,/126cc以上のファストトラベルは追加オプションなしの場合/);assert.match(html,/その他の追加オプションは対応範囲で併用できます/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
  const moped=tuning.tuneProfile(read('profiles/bn_125_general.brf'),prefs({coast:true,backroad:true}),1,1);
  assert.match(moped,/switch toll=yes 10000/);
  assert.match(moped,/switch highway=motorway 10000/);

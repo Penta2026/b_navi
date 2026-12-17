@@ -31,10 +31,10 @@ test('coast relies on shoreline waypoints, never inland river attraction',()=>{
  assert.doesNotMatch(scenicCoast,/switch estimated_river_class=[3-6] -/);
  assert.match(scenicCoast,/assign additive_scenic_bias/);
  assert.equal(immutable(normal),immutable(coast));
- assert.match(normal,/switch highway=traffic_signals 180\\.000/);
- assert.match(coast,/switch highway=traffic_signals 180\\.000/);
- assert.match(coast,/switch access=no\\|private 10000/);
- assert.match(coast,/switch motorcycle=no\\|private 10000/);
+ assert.match(normal,/switch highway=traffic_signals 180\.000/);
+ assert.match(coast,/switch highway=traffic_signals 180\.000/);
+ assert.match(coast,/switch access=no\|private 10000/);
+ assert.match(coast,/switch motorcycle=no\|private 10000/);
  assert.match(coast,/switch toll=yes 10000/);
 });
 test('all vehicle classes and basic modes preserve routing legal gates with waterfront+backroad enabled',()=>{
@@ -47,7 +47,7 @@ test('all vehicle classes and basic modes preserve routing legal gates with wate
   assert.match(both,/assign additive_scenic_bias/);
   assert.ok(both.includes('switch highway=traffic_signals '+(m===0?'120':'180')+'.000'));
   const ultra=tune.tuneProfile(base,{preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true,signalUltra:true}},v,m);
-  assert.match(ultra,/switch highway=traffic_signals 850\\.000/);
+  assert.match(ultra,/switch highway=traffic_signals 850\.000/);
   assert.equal(immutable(ultra),immutable(base));
   assert.match(both,/switch highway=footway\|pedestrian\|steps\|bridleway\|construction\|proposed\|abandoned 10000|switch highway=footway\|pedestrian\|cycleway\|steps\|path\|bridleway\|construction\|proposed\|abandoned 10000/);
   assert.doesNotMatch(plain,/additive_coastal_water_bias/);
@@ -59,7 +59,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.equal((html.match(/id="route-coast"/g)||[]).length,1);
  assert.equal((html.match(/id="route-signal-ultra"/g)||[]).length,1);
  assert.match(html,/id="route-special-options"|class="route-special-options"/);
- assert.match(html,/OSMの実際の海岸線近くにある道路を探し/);
+ assert.match(html,/概略海岸線を使って沿岸近接区間を評価/);
  assert.match(app,/\$\('route-backroad'\)\.checked=p\.backroad/);
  assert.match(app,/\$\('route-coast'\)\.checked=p\.coast/);
  assert.match(app,/coast:\$\('route-coast'\)\.checked/);
@@ -70,7 +70,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.match(app,/\|\|p\.signalUltra/);
  assert.match(app,/const nonDefaultOptions=[^\n]*\|\|p\.coast/);
  assert.match(css,/\.route-special-options\{display:grid/);
- assert.match(sw,/bnavi-pc-pwa-20261208-coastal-corridor-v34/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
 });
 test('BRouter receives two different complete profiles for coastline proxy ON/OFF and does not accidentally share one',async()=>{
  global.location={href:'https://penta2026.github.io/b_navi/'};

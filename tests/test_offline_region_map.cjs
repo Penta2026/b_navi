@@ -9,7 +9,7 @@ test('eight-region offline map settings, not a link to a separate application',(
  assert.ok(chunk.includes('id="offline-map-region"'));
  for(const r of ['hokkaido','tohoku','kanto','chubu','kansai','chugoku','shikoku','kyushu'])assert.ok(chunk.includes('value="'+r+'"'),r);
  for(const id of ['offline-map-download','offline-map-cancel','offline-map-progress','offline-map-status','offline-map-display-status'])assert.ok(chunk.includes('id="'+id+'"'),id);
- for(const module of ['offline-map-bridge.mjs','offline-map-download.mjs'])assert.ok(html.includes('src="./'+module+'"'));
+ for(const module of ['offline-map-bridge.mjs','offline-map-download.mjs']){const src=html.match(new RegExp('src="(\\./'+module.replace('.','\\.')+'(?:\\?[^"]+)?)"'));assert.ok(src,module);assert.ok(read('sw.js').includes(src[1]),module);}
 });
 
 test('download follows old BikeNavigator regional PMTiles Cloudflare and OPFS design',()=>{

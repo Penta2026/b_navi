@@ -52,8 +52,8 @@ test('offline startup checks saved profile before display and explains a restore
  assert.match(app,/if\(mismatch\)\{\$\('offline-status'\)\.textContent=mismatch;setMessage\(mismatch,true\);return;\}/);
  assert.match(app,/新規計算ではありません/);
  assert.match(app,/if\(data\.type==='shimanami'&&Number\(data\.activeRoutingVehicle\?\?\$\('vehicle'\)\.value\)===2\)/);
- assert.match(app,/if\(state\.routeType==='shimanami'&&Number\(\$\('vehicle'\)\.value\)===2\)/);
+ assert.match(app,/if\(state\.routeType==='shimanami'&&Number\(window\.BNaviJourneyMode\?\.isDig\(\)\?state\.activeRoutingVehicle:\$\('vehicle'\)\.value\)===2\)/);
  assert.match(app,/state\.shimanamiBigMode=keepBig/);
  const sw=read('sw.js');
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
 });

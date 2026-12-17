@@ -89,7 +89,7 @@ test('B_Navi dialog requires explicit confirmation; offline restore remembers th
  assert.ok(html.indexOf('./public-brouter-client.js')<html.indexOf('./shimanami-big-router.js'));
  assert.ok(html.indexOf('./shimanami-big-router.js')<html.indexOf('./app.js'));
  assert.match(app,/const choice=await askBigDecision\(\)/);
- assert.match(app,/if\(choice==='cross'\)\{await calculateBigShimanami/);
+ assert.match(app,/if\(choice==='cross'\)\{if\(p\.coast\)throw Error\([^\n]+;await calculateBigShimanami/);
  assert.match(app,/state\.shimanamiBigMode=data\.shimanamiBigMode===true/);
  assert.match(app,/bindShimanamiBigDialog\(\);bindPresetUI/);
  assert.match(sw,/'\.\/shimanami-big-router\.js(?:\?[^']+)?'/);

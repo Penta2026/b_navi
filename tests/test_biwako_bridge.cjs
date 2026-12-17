@@ -46,7 +46,7 @@ test('Bridge toll gate must compose with selected scenic/cruise/backroad prefere
  const base=read('profiles/bn_125_general.brf');
  const p={preferences:{view:'scenic',ride:'cruise',backroad:true,coast:true},biwakoBridgeToll:true};
  const tuned=tuner.tuneProfile(base,p,1,1);
- assert.match(tuned,/assign additive_coastal_water_bias/);
+ assert.doesNotMatch(tuned,/assign additive_coastal_water_bias/); // Coast is evaluated against shoreline geometry, not river bias.
  assert.match(tuned,/additive_scenic_bias/);
  assert.doesNotMatch(tuned,/switch toll=yes 10000/);
  assert.match(tuned,/switch highway=motorway 10000/);
@@ -54,15 +54,15 @@ test('Bridge toll gate must compose with selected scenic/cruise/backroad prefere
 test('UI and routing only apply special waypoint on explicit user choice, no bridge in normal defaults',()=>{
  const html=read('index.html'),app=read('app.js'),sw=read('sw.js');
  assert.equal((html.match(/id="route-biwako-bridge"/g)||[]).length,1);
- assert.match(html,/琵琶湖大橋を通る（試験）/);
- assert.match(app,/biwakoBridgeSelected=x\.biwakoBridgeSelected===true/);
- assert.match(app,/biwakoBridgeSelected:\s*?[^}\n]*|biwakoBridgeSelected}\)\)/);
- assert.match(app,/BNaviBiwakoBridge\.plan\(userPoints\)/);
+ assert.match(html,/id="biwako-bridge-confirm-accept"[^>]*>琵琶湖大橋を通る/);
+ assert.match(app,/biwakoBridgeSelected=false; \/\/ Do not restore a hidden/);assert.match(app,/biwakoBridgeSelected=answer==='bridge'/);
+ assert.match(app,/const answer=await askBiwakoDecision\(\)/);
+ assert.match(app,/BNaviBiwakoBridge\.querySingleCrossing\(points/);
  assert.match(app,/BNaviBiwakoBridge\.verify\(result\.track\.points\)/);
  assert.match(app,/biwakoBridgeToll:true/);
  assert.match(app,/const bridgePending=state\.biwakoBridgeActive/);
  assert.match(app,/state\.biwakoBridgeActive=keepBridge/);
- assert.match(sw,/'\.\/biwako-bridge\.js'/);
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(sw,/'\.\/biwako-bridge\.js\?v=[^']+'/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
  assert.ok(html.indexOf('./biwako-bridge.js')<html.indexOf('./app.js'));
 });

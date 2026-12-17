@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.join(__dirname,'..');const read=name=>fs.readFileSync(path.join(root,name),'utf8');
 test('displacement and normal modes share top row; independent custom section follows',()=>{
  const html=read('index.html');
- const row=html.indexOf('<div class="fieldrow">'),panel=html.indexOf('<details id="route-tuning-panel"');
+ const row=html.indexOf('<div id="guide-vehicle-fields" class="fieldrow">'),panel=html.indexOf('<details id="route-tuning-panel"');
  assert.ok(row>0&&panel>row);
  const rowHtml=html.slice(row,panel);
  assert.match(rowHtml,/<select id="vehicle"/);
