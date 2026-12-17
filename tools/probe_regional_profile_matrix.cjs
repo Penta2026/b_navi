@@ -9,6 +9,15 @@ for(const [v,stem] of ['50','125','big'].entries()){
  for(const style of ['smart','adventure','luxury'])specs.push({v,mode:1,style,j:'dig',name:'bn_'+stem+'_dig_'+style});
 }
 const gates=['switch access=no|private 10000','switch motorcycle=no|private 10000','switch toll=yes 10000','switch motorroad=yes 10000','switch route=ferry 10000','assign considerTurnRestrictions = true','switch oneway=-1 10000 0'];
+function checkFast(derived,base,tunnel){
+ const required=['---model:btools.router.KinematicModel','assign pass1coefficient    = 1.3','assign considerTurnRestrictions = true','if highway=motorway|motorway_link then 10000','else if motorroad=yes then 10000','else if motorcycle=no|private then 10000','else if route=ferry then 10000','switch motorcycle=no|private 1000000',tunnel?'else if ( and toll=yes not highway=trunk ) then 10000':'else if toll=yes then 10000'];
+ for(const a of required)if(!derived.includes(a))throw Error('missing fasttravel gate '+a);
+ if((derived.match(/assign pass1coefficient\s*=/g)||[]).length!==1)throw Error('duplicate heuristic');
+ const start=base.indexOf('assign fasttravel_road_penalty ='),end=base.indexOf('assign costfactor =',start);
+ if(start<0||end<0||!derived.includes(base.slice(start,end)))throw Error('fasttravel soft costs changed');
+ if(!tunnel&&!derived.includes('switch barrier=toll_booth 1000000'))throw Error('missing road toll booth gate');
+ if(tunnel&&derived.includes('else if toll=yes then 10000'))throw Error('tunnel toll gate too broad');
+}
 const results=[];
 for(const x of specs){
  const base=fs.readFileSync(path.join(__dirname,'../profiles',x.name+'.brf'),'utf8');
@@ -28,8 +37,8 @@ for(const x of specs){
    tune++;
    if(x.mode!==3)for(const gate of gates)if(!b.includes(gate))throw Error('missing '+gate);
    let pass=true;
-   try{c.longGeneralProfile(b);road++}catch(e){error('road: ',e);pass=false}
-   if(x.v>0)try{c.longGeneralProfile(c.kanmon125Profile(b));tunnel++}catch(e){error('tunnel: ',e);pass=false}
+   try{const derived=c.regionalConnectionProfile(b,false);if(x.mode===3)checkFast(derived,b,false);road++}catch(e){error('road: ',e);pass=false}
+   if(x.v>0)try{const derived=c.regionalConnectionProfile(b,true);if(x.mode===3)checkFast(derived,b,true);tunnel++}catch(e){error('tunnel: ',e);pass=false}
    if(pass)ok++;
   }catch(e){error('',e)}
  }
