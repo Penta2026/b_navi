@@ -1,0 +1,24 @@
+name: Shikoku phase 4.5 full-trip live
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/shikoku-full-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/probe_shikoku_full_live.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shikoku-full-evidence
+          path: shikoku-full-evidence/
+          retention-days: 14
