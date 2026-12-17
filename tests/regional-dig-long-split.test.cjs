@@ -118,7 +118,7 @@ test('merge does not allow another immediate reversal, excessive distance, or re
 });
 
 test('125 return reuses verified outbound general vertices, but requests new directional Dig roads',async()=>{
- const back={...stage,id:'s6',leg:2,from:G,to:H,gateRole:'departure'},p={...plan,version:1,executable:true,navigable:false,unresolved:[],stages:[stage,back]};
+ const back={...stage,id:'s6',leg:2,from:G,to:H,gateRole:'departure'},p={...plan,context:{...plan.context,profileRevision:'return-seed-isolated-test'},version:1,executable:true,navigable:false,unresolved:[],stages:[stage,back]};
  const calls=[];
  const session=A.create(p,{splitLongRoad:true,query:async(q,v,m,net,progress,custom,opts)=>{
   calls.push({q,opts});if(!opts.digStyle)return result(seed,'bn_125_general');
