@@ -1,0 +1,30 @@
+name: National ferry terminal topology batch
+on:
+  push:
+    branches: [regional-phase5-ferry]
+    paths: ['.github/workflows/ferry-national-pbf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        region: [hokkaido, tohoku, chubu, kanto, kansai, shikoku, kyushu]
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+      - run: |
+          curl --fail --location --retry 1 --max-time 240 -o region.osm.pbf https://download.openstreetmap.fr/extracts/asia/japan/${{ matrix.region }}-latest.osm.pbf
+          sha256sum region.osm.pbf
+          python3 tools/collect_national_ferry_pbf.py ${{ matrix.region }} region.osm.pbf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: national-port-${{ matrix.region }}
+          path: national-port-evidence/*.json
+          retention-days: 14
