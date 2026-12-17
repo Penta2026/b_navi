@@ -32,3 +32,14 @@ test('browser entry stops unimplemented ferry and mixed crossings before any ada
  assert.equal(await h.preview({points:[H,M],vehicle:0,journey:'guide',mode:1}),null);
  assert.equal(h.calls.length,0);
 });
+
+test('Awaji is a separate island and 125cc ferry boundary does not fall through to road routing',async()=>{
+ const h=harness(),a=[34.35,134.85],b=[34.40,134.88];
+ for(const vehicle of [0,1]){
+  await assert.rejects(h.preview({points:[E,a],vehicle,journey:'guide',mode:1}),/明石～岩屋/);
+  await assert.rejects(h.preview({points:[a,N],vehicle,journey:'guide',mode:1}),/大鳴門橋/);
+  await assert.rejects(h.preview({points:[E,a,E],vehicle,journey:'dig',style:'luxury'}),/明石～岩屋/);
+  assert.equal(await h.preview({points:[a,b],vehicle,journey:'guide',mode:1}),null);
+ }
+ assert.equal(h.calls.length,0);
+});
