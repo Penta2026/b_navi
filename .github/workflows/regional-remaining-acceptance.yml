@@ -1,0 +1,47 @@
+name: Regional remaining live acceptance
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-remaining-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-public-trip-live
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49943389629
+          name: regional-representatives-evidence
+          path: prior-guide
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49947719961
+          name: regional-record-evidence
+          path: records
+      - run: node tools/probe_regional_full_trip_live.cjs --acceptance prior-guide
+      - run: |
+          sleep 5
+          node tools/probe_regional_dig_baseline_live.cjs records dig-big-smart-road-fixture-alt0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-remaining-acceptance
+          path: |
+            regional-trip-evidence/
+            regional-baseline-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

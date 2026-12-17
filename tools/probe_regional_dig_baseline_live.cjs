@@ -1,9 +1,9 @@
-/* Bounded real general BRF baseline, one 50cc loop only. */
+/* Bounded real general BRF baseline, one selected recorded loop only. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),crypto=require('node:crypto');
 const policy=require('../regional-route-plan.js'),g=require('../regional-gateways.js'),records=require('../regional-dig-record.js'),baseline=require('../regional-dig-baseline.js'),dig=require('../regional-dig.js'),adapter=require('../regional-kanmon.js');
 global.location={href:'https://penta2026.github.io/b_navi/'};
 const deps={hint:policy.makeLandHints(require('../data/japan_coast_reference.json')),catalogue:g.createCatalogue(require('../data/regional_gateways.json'))};
-const record=JSON.parse(fs.readFileSync(process.argv[2]+'/dig-50-adventure-resume-alt0.json','utf8')),v=records.validate(record,deps),compiled=baseline.plan(v.candidate,deps);
+const record=JSON.parse(fs.readFileSync(process.argv[2]+'/'+(process.argv[3]||'dig-50-adventure-resume-alt0')+'.json','utf8')),v=records.validate(record,deps),compiled=baseline.plan(v.candidate,deps);
 const report={profile:compiled.context.profile,status:'not-run',requests:[],navigable:false};
 fs.mkdirSync('regional-baseline-evidence',{recursive:true});
 let last=0,stopped=false,stageId=null;
@@ -12,7 +12,7 @@ async function net(url,o={}){
  const u=new URL(url);
  if(u.origin==='https://penta2026.github.io'&&u.pathname.endsWith('/profiles/'+report.profile+'.brf'))return new Response(fs.readFileSync('profiles/'+report.profile+'.brf','utf8'));
  assert.equal(u.origin,'https://brouter.de');assert.ok(['/brouter','/brouter/profile'].includes(u.pathname));
- if(stopped||report.requests.length>=5)throw Object.assign(Error('Public service limit'),{code:'BROUTER_BACKOFF'});
+ if(stopped||report.requests.length>=(compiled.context.vehicle===2?8:5))throw Object.assign(Error('Public service limit'),{code:'BROUTER_BACKOFF'});
  const delay=Math.max(0,5000-(Date.now()-last));if(delay)await new Promise(r=>setTimeout(r,delay));
  const item={stageId,phase:o.method==='POST'?'profile':'route'};report.requests.push(item);
  if(o.method==='POST')item.sha256=crypto.createHash('sha256').update(o.body).digest('hex');

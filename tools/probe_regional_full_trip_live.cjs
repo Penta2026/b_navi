@@ -40,6 +40,28 @@ else if(process.argv[2]==='--resume-50'){
  if(!process.argv[3])throw Error('previous evidence directory required');
  selected=[{...representatives[3],id:'dig-125-luxury-resume',limit:8,resume125Dir:process.argv[3]}];
 }else if(process.argv[2]==='--fast-tunnel-only')selected=[representatives[4]];
+else if(process.argv[2]==='--acceptance'){
+ const dir=process.argv[3];if(!dir)throw Error('verified 125 guide evidence required');
+ const old=JSON.parse(fs.readFileSync(path.join(dir,'guide-125-explore-snapshot.json'),'utf8'));
+ if(old.status!=='complete'||old.completed!==3)throw Error('125 guide evidence incomplete');
+ const hint=policy.makeLandHints(require('../data/japan_coast_reference.json'));
+ function pick(x,region,atEnd){
+  const t=client.trackFromGeoJSON(x.result.evidence);
+  client.auditRegionalRoad(x.result.evidence,t,1);
+  const pts=atEnd?[...t.points].reverse():t.points;let meters=0;
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];meters+=Math.hypot((b[0]-a[0])*111195,(b[1]-a[1])*111195*Math.cos(a[0]*Math.PI/180));if(meters>=3000&&hint(b).region===region)return b;if(meters>8000)break}
+  throw Error('No audited compact fixture on '+region);
+ }
+ const h=pick(old.results[0],'honshu',true),k=pick(old.results[2],'kyushu',false);
+ const preferences={...custom.preferences,terrain:'auto',mountain:false,river:false};
+ const fixture={sourceRun:49943389629,source:'audited 125 guide road points',original:[roadD,K],revised:[h,k],compact:true};
+ selected=[
+  {...representatives[3],id:'dig-125-luxury-compact',points:[h,k,h],custom:{preferences},limit:8,fixture},
+  {...representatives[4],id:'guide-big-fast-tunnel-compact',points:[k,h],limit:5,fixture},
+  {id:'general-125-compact',vehicle:1,journey:'guide',style:'general',points:[h,k,h],regions:['honshu','kyushu','honshu'],custom:null,crossing:'kanmon-road',limit:8,fixture}
+ ];
+ console.log('ACCEPTANCE_FIXTURE='+JSON.stringify(fixture));
+}
 else if(process.argv[2]==='--remaining-representatives')selected=representatives.slice(3);
 else if(process.argv[2])throw Error('unknown option');
 const folder='regional-trip-evidence';fs.mkdirSync(folder,{recursive:true});
@@ -56,7 +78,7 @@ async function run(test){
  report.profile=compiled.context.profile;report.stages=compiled.stages;save(test.id+'-report',report);
  if(!compiled.executable)throw Error('compile unresolved: '+JSON.stringify(compiled.unresolved));
  const kind=crossing==='kanmon-walk'?'push-walk':crossing==='kanmon-road'?'road-tunnel':'highway';
- if(compiled.stages.filter(s=>s.kind===kind).length!==(test.journey==='dig'?2:1)||compiled.stages.some(s=>s.kind!=='road'&&s.kind!==kind))throw Error('wrong crossing stages');
+ if(compiled.stages.filter(s=>s.kind===kind).length!==test.regions.slice(1).filter((x,i)=>x!==test.regions[i]).length||compiled.stages.some(s=>s.kind!=='road'&&s.kind!==kind))throw Error('wrong crossing stages');
  const net=async(url,o={})=>{
   const u=new URL(url);
   if(u.origin==='https://penta2026.github.io'&&u.pathname.startsWith('/b_navi/profiles/')&&u.pathname.endsWith('.brf')){
@@ -121,6 +143,7 @@ async function run(test){
  if(test.resumeDir&&report.requests.some(r=>r.stageId!=='s6'))throw Error('unexpected request for restored stage');
  if(test.resume125Dir&&report.requests.some(r=>r.stageId==='s1'))throw Error('unexpected request for restored stage');
  save(test.id+'-checkpoint',session.checkpoint());
+ if(result.status==='complete')save(test.id+'-compiled',compiled);
  save(test.id+'-report',report);console.log('TRIP_RESULT='+JSON.stringify(report));
  return report;
 }
