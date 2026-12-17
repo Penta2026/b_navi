@@ -35,3 +35,10 @@ node tools/probe_regional_profile_matrix.cjs / node --test tests/test_regional_r
 IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_ic.cjs。再現試験 tools/probe_regional_ic_replay.cjs（Actionsの保存済み生応答が必要、artifact保持14日）。実通信試験を無条件に連打しない。
 関連: docs/REGIONAL_PHASE3_LIVE_RESULTS.md, docs/KANMON_HIGHWAY_OSM_EVIDENCE.md。
 注意：この資料は工程3途中時点。最新結果は追記・GitHub Actionsで確定、工程3完了と読み替えないこと。
+
+## 最新試験の入口（2026-12-17）
+- 全旅程実通信: https://github.com/Penta2026/b_navi/actions/runs/49942519920 （起動確認済み、終了結果未確定）。
+- 同一コミットの全体回帰: https://github.com/Penta2026/b_navi/actions/runs/49942519652 （成功確認済み）。
+- 元コミット: 714a3fe7badc0d9e7089b9fc57d2c317b7709cbf。
+- Actions artifactは期限付き。失敗時のsnapshot/raw/reportを確保し、次の開発ターンで再開に必要な資料を恒久保存する。現状、CLIのsnapshotは証拠であり、プロセスを跨いだ復元APIではない。
+- 本試験は明示した島分類と固定地点を使う。実ブラウザの島判定・UI操作は未検証。15mの接続許容は計算段階の判定で、走行用に隙間を直線で結んではならない。
