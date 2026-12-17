@@ -4,7 +4,7 @@ const fs=require('node:fs'),crypto=require('node:crypto');
 const input=require('../data/ferry_port_research.json');
 const folder='ferry-port-evidence';fs.mkdirSync(folder,{recursive:true});
 (async()=>{const results=[];
- for(const p of input.ports.filter(p=>process.argv.includes('--national-first')?['misaki','saganoseki','aomori-seikan','hakodate-seikan'].includes(p.id):!process.argv.includes('--remaining')||!['akashi','iwaya','hiroshima','matsuyama'].includes(p.id))){
+ for(const p of input.ports.filter(p=>process.argv.includes('--national-missing')?['yokosuka','izumiotsu'].includes(p.id):process.argv.includes('--national-first')?['misaki','saganoseki','aomori-seikan','hakodate-seikan'].includes(p.id):!process.argv.includes('--remaining')||!['akashi','iwaya','hiroshima','matsuyama'].includes(p.id))){
   const [lat,lon]=p.center,r=p.radius,bbox=[lon-r,lat-r,lon+r,lat+r].join(',');
   const res=await fetch('https://api.openstreetmap.org/api/0.6/map.json?bbox='+bbox,{headers:{'User-Agent':'B_Navi port connection research Penta2026/b_navi'},signal:AbortSignal.timeout(45000)});
   console.log('PORT_HTTP',p.id,res.status);
