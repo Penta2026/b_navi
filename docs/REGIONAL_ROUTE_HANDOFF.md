@@ -106,3 +106,7 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 追加キャッシュ修正 585f85806e2822651cb6e43151da3c44a67e7196、回帰 https://github.com/Penta2026/b_navi/actions/runs/49946755729 、IC再現 https://github.com/Penta2026/b_navi/actions/runs/49946755807 。
 - 最終回帰49946755729成功：重点51/51、全486件中448合格・既存38不合格・新規0。IC再現49946755807成功：2304変換・14応答・8セッション。
 - 次：候補の真の一般BRF基準距離、正式な採用レコードと区間別案内/GPXの設計・検証、人道の分離、保存・復元、全車種/地形・比較・ブラウザ。125 Luxury残s3〜s6は元checkpoint期限内のみ実復元可。大型高速優先全旅程未実行。公開側watchdogを無理に連打しない。本番変更なし。
+
+## 広域ディグ計画確定・区間別GPX（v8）
+- 新規 regional-dig-record.js v4 は試験専用計画レコード。現行海岸ヒント/カタログで計画再構成、全生応答再監査、横断/車種/方向/区間/帰着照合。GPXは道路ごと独立trk、人道・隙間・横断間の案内指示を連結しない。ローカルoffsetのcueと接続gapを保持。navigable=false、既存version1〜3やhasAdopted/音声案内に流さない。
+- 試験画面で計画確定→専用端末保存（最大400万文字）・道路区間別GPX、保存時と同一入力のみ復元。既存マイルート/走行確定は未変更。一般BRF基準距離未計算、端末実操作未検証。正式走行採用は接続・案内遷移の検証後。

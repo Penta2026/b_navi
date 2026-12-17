@@ -76,5 +76,5 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
  throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
 }
-root.BNaviRegionalPreview={preview,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')==='1'};
+root.BNaviRegionalPreview={preview,recordData:data,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')==='1'};
 })(window);
