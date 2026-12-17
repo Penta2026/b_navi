@@ -7,7 +7,7 @@ function classify(points,S){return points.map(p=>S.awaji(p)?'awaji':S.mainland(p
 function prepare(spec,cat,bridgeChoice,bridgeData,S){
  const geo=classify(spec.points,S);
  // Preserve existing local-island and Kanmon logic. Only known region pairs.
- if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i]))return null;
+ if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i-1]))return null;
  const F=root.BNaviFerryCatalogue||(typeof require==='function'?require('./regional-ferry.js'):null);
  const plan=F.plan(cat,{...spec,regions:geo});
  const legs=plan.legs.filter(l=>l.kind==='crossing').map(l=>{
@@ -65,7 +65,7 @@ let catPromise,ui;
 async function request(spec,{isCurrent=()=>true,netFetch=fetch,doc=document}={}){
  if(!root.BNaviFerryCatalogue||!root.BNaviRegionalShikoku||!root.BNaviRegionalPreview?.enabled?.())return {kind:'road'};
  const geo=classify(spec.points,root.BNaviRegionalShikoku);
- if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i]))return {kind:'road'};
+ if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i-1]))return {kind:'road'};
  if(!catPromise)catPromise=netFetch('./data/ferry_catalogue.json').then(r=>{if(!r.ok)throw Error('航路資料取得失敗 HTTP '+r.status);return r.json()}).then(root.BNaviFerryCatalogue.createCatalogue).catch(e=>{catPromise=null;throw e});
  const cat=await catPromise,bridgeData=await root.BNaviRegionalPreview.recordData();
  if(!isCurrent())return null;
