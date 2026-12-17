@@ -308,7 +308,7 @@ async function queryKanmonHighwayPreview(direction,netFetch=fetch,onProgress=nul
  const r=await query([line[0],line.at(-1)],2,1,netFetch,onProgress,null,{regionalHighway:direction});
  // Deliberately return no GPX or cues: motorway-only endpoints are not
  // suitable for actual navigation until IC and general-road joins pass.
- return {direction,points:r.track.points,meters:r.track.meters,audit:r.kanmonHighwayAudit,baseProfile:r.baseProfile,navigable:false,referenceOnly:true};
+ return {direction,points:r.track.points,meters:r.track.meters,audit:r.kanmonHighwayAudit,baseProfile:r.baseProfile,evidence:r.regionalEvidence,navigable:false,referenceOnly:true};
 }
 async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false,kanmon125=false,regionalHighway=false){
  const url=new URL('./profiles/'+name+'.brf',location.href);
@@ -528,12 +528,12 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalEvidence:regionalRoad||regionalTunnel||regionalPush?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalEvidence:regionalRoad||regionalTunnel||regionalPush||regionalHighway?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:regionalHighway?null:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview};root.BNaviPublicBrouter=api;
+const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
