@@ -25,3 +25,5 @@ jobs:
           name: national-port-live
           path: ferry-port-live/
           retention-days: 14
+
+# Final two terminal references: run only still-unverified pairs.
