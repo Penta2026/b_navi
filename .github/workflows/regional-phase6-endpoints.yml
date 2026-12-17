@@ -1,7 +1,7 @@
 name: Phase 6.1 endpoint review regression
 on:
   push:
-    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter']
+    branches: [regional-phase6-endpoints, main, 'fix/phase6-route-first-ferry-filter', 'fix/phase6-ferry-per-leg-ui']
   workflow_dispatch:
 permissions:
   contents: read

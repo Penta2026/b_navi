@@ -44,3 +44,20 @@ test('route-first app wiring and watchdog keep separate: no startup OSM, no forc
  assert.match(p,/endpointRepair:endpointRepair\|\|typeof preflight==='function'/);
  assert.match(p,/forcePreflight/);assert.doesNotMatch(a,/preflight:regionalEndpointTrial\(\)\?preflightRegionalDig/);
 });
+
+test('broader western Honshu/northern Kyushu fixtures stay road-only, both directions',()=>{
+ const west=[[34.397,132.459],[34.45,132.72],[34.24,132.23],[34.16,132.22],[34.05,131.81]];
+ const north=[[33.883,130.875],[33.962,130.96],[33.59,130.42],[33.73,130.73]];
+ let checked=0;
+ for(const v of [0,1,2])for(const h of west)for(const k of north){
+  if(U.classify([h,k],S).join(',')!=='honshu,kyushu')continue;
+  assert.equal(prepare(spec([h,k,h],v,'dig')),null,JSON.stringify([v,h,k]));checked++;
+ }
+ assert.ok(checked>=30);
+});
+test('ferry UI asset version follows runtime build in HTML and worker, not previous phase tag',()=>{
+ const a=fs.readFileSync('app.js','utf8'),h=fs.readFileSync('index.html','utf8'),w=fs.readFileSync('sw.js','utf8'),v=a.match(/BNAVI_RUNNING_VERSION='v([^']+)'/)[1];
+ const asset='regional-ferry-choice.js?v=20261217-'+v;
+ assert.ok(h.includes(asset));assert.ok(w.includes(asset));
+ assert.ok(h.includes('全区間フェリーなし'));assert.ok(h.includes('区間ごとの選択で計算'));
+});

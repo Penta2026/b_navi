@@ -36,7 +36,7 @@ test('modal accept, cancel and normal action actually resolve, no hidden road by
  let pending=u.ask(p);assert.equal(d.open,true);assert.equal(ids['ferry-confirm-normal'].hidden,true);assert.equal(ids['ferry-confirm-accept'].disabled,false);
  ids['ferry-confirm-normal'].emit('click');assert.equal(d.open,true);
  ids['ferry-confirm-accept'].emit('click');assert.equal((await pending).kind,'ferry-pending');assert.equal(d.open,false);
- pending=u.ask(prepare([H,M]));assert.equal(ids['ferry-confirm-accept'].disabled,true);ids['ferry-confirm-normal'].emit('click');assert.equal((await pending).kind,'road');
+ pending=u.ask(prepare([H,M]));assert.equal(ids['ferry-confirm-accept'].disabled,false);ids['ferry-confirm-normal'].emit('click');assert.equal((await pending).kind,'road');
  pending=u.ask(p);d.emit('cancel');assert.equal(await pending,null);assert.equal(d.open,false);
 });
 test('guide and Dig call modal before regional calculation and stop pending ferry, PWA assets present',()=>{
