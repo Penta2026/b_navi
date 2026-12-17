@@ -19,7 +19,7 @@ test('Dig reload resumes verified prefix only and clears successful checkpoint',
  await assert.rejects(harness(st,calls,true).preview(spec),/5\/6/);
  assert.deepEqual(calls,['s1','s2','s3','s4','s5','s6']);assert.equal(st.m.size,1);
  const done=await harness(st,calls,false,confirms).preview(spec);
- assert.equal(done.status,'complete');assert.equal(done.completed,6);assert.deepEqual(calls,['s1','s2','s3','s4','s5','s6','s6']);assert.equal(st.m.size,0);assert.ok(confirms.some(x=>x.includes('保存済み 5/6')));
+ assert.equal(done.status,'complete');assert.equal(done.completed,6);assert.deepEqual(calls,['s1','s2','s3','s4','s5','s6','s6']);assert.equal(st.m.size,0);assert.deepEqual(confirms,[],'auto-resume must not show modal');
 });
 test('changed options and expired checkpoint never restored',async()=>{
  for(const expired of [false,true]){
