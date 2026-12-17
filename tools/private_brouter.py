@@ -173,7 +173,8 @@ class Gateway(SimpleHTTPRequestHandler):
         if self.server.engine.poll() is not None:
             return self.fail(503, "Dedicated engine stopped; restart the local server")
         # Serial service: no competition among Java routing threads.
-        if not self.server.route_lock.acquire(blocking=False):
+        # Permit the next serial request to wait for the previous worker cleanup.
+        if not self.server.route_lock.acquire(timeout=2):
             return self.fail(503, "Dedicated engine busy; wait for the active request")
         conn = http.client.HTTPConnection(HOST, ENGINE_PORT, timeout=340)
         try:
