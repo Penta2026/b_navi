@@ -1,0 +1,30 @@
+name: Regional IC integration replay
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-ic-integration.yml','tools/probe_regional_ic_replay.cjs','regional-ic.js','regional-kanmon.js','regional-stage-runner.js','public-brouter-client.js']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49940568950
+          name: kanmon-ic-live
+          path: downbound
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49940985703
+          name: kanmon-ic-live
+          path: upbound
+      - run: node --check regional-ic.js && node tools/probe_regional_ic_replay.cjs downbound upbound
