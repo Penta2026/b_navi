@@ -3,7 +3,7 @@ const F=require('../regional-ferry.js'),P=require('../regional-ferry-port-road.j
 global.location={href:'https://penta2026.github.io/b_navi/'};
 const cat=P.catalogue(require('../data/ferry_port_road_reference.json'),F.createCatalogue(require('../data/ferry_catalogue.json')));
 const folder='ferry-port-live';fs.mkdirSync(folder,{recursive:true});let count=0,last=0,current='',stopped=false;const out=[];
-const remaining=process.argv.includes('--remaining'),ports=cat.ports().filter(p=>remaining?!['akashi','iwaya','hiroshima','matsuyama'].includes(p.id):['akashi','iwaya','hiroshima','matsuyama'].includes(p.id));
+const remaining=process.argv.includes('--remaining'),ports=cat.ports().filter(p=>process.argv.includes('--east')?p.id==='takamatsu-east':remaining?!['akashi','iwaya','hiroshima','matsuyama'].includes(p.id):['akashi','iwaya','hiroshima','matsuyama'].includes(p.id));
 if(!ports.length)throw Error('No port references');
 const net=async(url,o={})=>{
  const u=new URL(url);
