@@ -13,6 +13,8 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  const mode=ctx.journey==='dig'?1:modes.indexOf(ctx.style);
  const custom=ctx.options.custom??null;
  const request=ctx.options.request??{};
+ const alt=request.regionalDigAlternative??0,altLeg=request.regionalDigAlternativeLeg;
+ if(alt!==0&&(![1,2].includes(alt)||ctx.journey!=='dig'||altLeg!==compiled.points.length-1||request.alternativeIndex!==undefined))throw Error('ディグ代替条件不正');
  const expected=ctx.journey==='dig'?client.digProfileName(ctx.vehicle,ctx.style):client.profileName(ctx.vehicle,mode);
  if(expected!==ctx.profile)throw Error('BRF不一致');
  const execute=async(stage,context,{signal})=>{
@@ -21,6 +23,8 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   const push=context.vehicle===0&&stage.kind==='road';
   const tunnel=stage.kind==='road-tunnel';
   const opts={...request,allowCarFallback:false,reviewArrival:false,allowLongGeneral:false,allowLongDig:false,regionalPushLeg:false,regionalRoad:stage.kind==='road',regionalTunnel:tunnel};
+  delete opts.regionalDigAlternative;delete opts.regionalDigAlternativeLeg;
+  if(alt)opts.alternativeIndex=stage.kind==='road'&&stage.leg===altLeg?alt:0;
   if(context.journey==='dig')opts.digStyle=context.style;else delete opts.digStyle;
   let points=[stage.from,stage.to];
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway'){const ref=ic.reference(stage.direction);if(JSON.stringify(points)!==JSON.stringify([ref.entry,ref.exit])||stage.referenceRevision!==ic.revision)throw Error('関門IC区間不一致');points=[ref.entry,ref.mid,ref.exit];opts.regionalIC=stage.direction;}

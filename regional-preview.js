@@ -8,7 +8,7 @@ async function data(){
  })).then(([coast,gates])=>({hint:root.BNaviRegionalRoutePlan.makeLandHints(coast),catalogue:root.BNaviRegionalGateways.createCatalogue(gates)})).catch(e=>{dataPromise=null;throw e});
  return dataPromise;
 }
-async function prepare({points,vehicle,journey,mode,style,custom,request}){
+async function prepare({points,vehicle,journey,mode,style,custom,request,requiredCrossing}){
  const {hint,catalogue}=await data();
  const regions=points.map(p=>hint(p).region);
  // Existing wide-area heuristic is supplementary, not a precise land classifier.
@@ -19,8 +19,10 @@ async function prepare({points,vehicle,journey,mode,style,custom,request}){
  const policy=root.BNaviRegionalRoutePlan,runner=root.BNaviRegionalStageRunner;
  const spec={points,regions,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'};
  const plan=policy.plan(spec),selection={},approvals=[];
- const useHighway=vehicle===2&&root.confirm('関門橋・IC経由の全区間を試験計算しますか？\nOK：関門橋経由（走行案内・GPX採用なし）\nキャンセル：関門トンネル車道の候補確認へ');
+ if(requiredCrossing!==undefined&&(journey!=='dig'||!(vehicle===0?['kanmon-walk']:vehicle===1?['kanmon-road']:['kanmon-road','kanmon-highway']).includes(requiredCrossing)))throw Error('横断条件不一致');
+ const useHighway=requiredCrossing!==undefined?requiredCrossing==='kanmon-highway'&&root.confirm('関門橋経由の追加候補を試験計算しますか？'):vehicle===2&&root.confirm('関門橋・IC経由の全区間を試験計算しますか？\nOK：関門橋経由（走行案内・GPX採用なし）\nキャンセル：関門トンネル車道の候補確認へ');
  const id=vehicle===0?'kanmon-walk':useHighway?'kanmon-highway':'kanmon-road';
+ if(requiredCrossing!==undefined&&id!==requiredCrossing)throw Error('追加候補の横断計算を中止しました');
  for(const leg of plan.legs){
   if(leg.type==='road')continue;
   const index=leg.candidates.findIndex(c=>c.crossings.length===1&&c.crossings[0].id===id);
@@ -69,7 +71,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  try{session=root.BNaviRegionalKanmon.create(compiled,handlers)}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
- if(result.status==='complete'){clearCheckpoint(journey,compiled);return result}
+ if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
  throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));

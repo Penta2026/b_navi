@@ -85,6 +85,13 @@ function key(context,stage){
  // Exact ordered points (not rounded), direction, crossing role, and every
  // setting. No leg index/id so repeated identical road requests can share.
  const {id,leg,...rest}=stage;
+ // Regional Dig alternatives only change ordinary roads in the final leg.
+ // The full plan identity remains distinct for checkpoint restoration.
+ const req=context.options?.request;
+ if(req?.regionalDigAlternative&&!(stage.kind==='road'&&stage.leg===req.regionalDigAlternativeLeg)){
+  const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=req;
+  context={...context,options:{...context.options,request}};
+ }
  return canonical({context,stage:rest});
 }
 function planKey(compiled){return canonical(compiled)}
