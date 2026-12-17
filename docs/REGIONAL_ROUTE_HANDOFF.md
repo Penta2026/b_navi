@@ -85,3 +85,8 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 ## 端末途中保存・再開（開発版v5）
 - regional-preview.jsで案内/ディグ別のlocalStorageに途中checkpointを保存（各最大150万文字、開始から30分）。同一計画・再承認・再監査の後だけ復元。完了・期限切れ・不一致時に削除。容量不足は表示し、計算そのものを止めない。位置情報を外部へ追加送信しない。テストはNode VMのブラウザ入口模擬、実ブラウザ端末操作は未検証。走行採用未実装。
 - 125 Luxury残区間試験 run 49945062224。大型高速優先は125成功後のみ実行。回帰 run 49945062072。
+
+### 最新確定結果（2026-12-17）
+- 125 Luxury: run 49945062224、2/6区間20,154m。s1復元、s2トンネル成功、s3 HTTP400 watchdog。残s3〜s6。artifact https://github.com/Penta2026/b_navi/actions/runs/49945062224/artifacts/17066304809 内 dig-125-luxury-resume-checkpoint.json、snapshot、report、s2生応答。元s1は前run 49944466121。元createdAtを維持、30分期限を延長しない。大型高速優先未実行。
+- 端末保存の追加テストは初回3件不合格（49945248484）。Node VMの異なるrealmのオブジェクトを渡していた試験構成を同一realmへ修正（2e0f31f543cf6561446fdfdc38e3c07d858d6ae2）。再試験49945374951成功。実ブラウザ未検証。
+- 次回は125残区間のみ期限内に復元。期限切れの場合は保存済み資料をオフライン検証に利用し、ライブ復元に使用しない。連続watchdogを無理に再送しない。ディグ候補生成・採用、GPX/音声、PC/スマホ実動、残る他横断は未完了。
