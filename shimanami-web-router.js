@@ -3,10 +3,11 @@
  * shapes are reference overlays and must not be exported as a rideable GPX.
  */
 (function(root,factory){
- const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+ const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BNaviShimanamiWebRouter=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(root){
 'use strict';
+const mainland=root.BNaviRegionalShikoku||(typeof require==='function'?require('./regional-shikoku.js'):null);
 const ISLANDS=[[34.389,133.200],[34.320,133.170],[34.290,133.095],[34.239,133.033],[34.205,133.070],[34.157,133.060],[34.064,132.995]];
 const ISLAND_NAMES=['向島','因島','生口島','大三島','伯方島','大島','今治側'];
 // A user's point may lie off the mapped road (station forecourt / car park).
@@ -60,11 +61,12 @@ function journeyRegion(p){
  if(p[0]<=34.0)return 7; // south gateway candidate (Imabari side)
  return null; // ambiguous: no invented island classification
 }
+function mainlandGroups(a,b){return mainland?.smallGroups(a,b)||null;}
 function corridorRegion(r){return Number.isInteger(r)&&r>=0&&r<=6;}
 function needsSpecialJourney(points,vehicle){
  if(![0,1].includes(Number(vehicle))||!Array.isArray(points)||points.length<2||!points.every(validJourneyPoint))return false;
  const groups=points.map(journeyRegion);
- return groups.some((r,i)=>i>0&&r!==groups[i-1]&&(corridorRegion(r)||corridorRegion(groups[i-1])));
+ return groups.some((r,i)=>i>0&&(mainlandGroups(points[i-1],points[i])!==null||r!==groups[i-1]&&(corridorRegion(r)||corridorRegion(groups[i-1]))));
 }
 function referenceData(geometry,refs){
  if(!geometry||geometry.schema_version!==1||geometry.bridges?.length!==6||refs?.length!==6)throw Error('しまなみ海道の6橋データが揃っていません');
@@ -83,9 +85,11 @@ function plan(points,vehicle,geometry,refs,{originRegion}={}){
  referenceData(geometry,refs);
  const stages=[];
  for(let leg=0;leg<points.length-1;leg++){
-   const a=leg===0&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5?originRegion:journeyRegion(points[leg]),b=journeyRegion(points[leg+1]);
+   const explicitOrigin=leg===0&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5;
+   const pair=explicitOrigin?null:mainlandGroups(points[leg],points[leg+1]);
+   const a=explicitOrigin?originRegion:pair?pair[0]:journeyRegion(points[leg]),b=pair?pair[1]:journeyRegion(points[leg+1]);
    // Ordinary legs outside the island chain remain ordinary BRouter roads.
-   if(!corridorRegion(a)&&!corridorRegion(b)){
+   if(!pair&&!corridorRegion(a)&&!corridorRegion(b)){
      stages.push({type:'road',from:points[leg],to:points[leg+1],fromRole:'user',toRole:'user',island:null,wide:true,checkpoint:leg+1,checkpointEnd:true});
      continue;
    }
