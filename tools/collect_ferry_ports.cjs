@@ -4,7 +4,7 @@ const fs=require('node:fs'),crypto=require('node:crypto');
 const input=require('../data/ferry_port_research.json');
 const folder='ferry-port-evidence';fs.mkdirSync(folder,{recursive:true});
 (async()=>{const results=[];
- for(const p of input.ports){
+ for(const p of input.ports.filter(p=>!process.argv.includes('--remaining')||!['akashi','iwaya','hiroshima','matsuyama'].includes(p.id))){
   const [lat,lon]=p.center,r=p.radius,bbox=[lon-r,lat-r,lon+r,lat+r].join(',');
   const res=await fetch('https://api.openstreetmap.org/api/0.6/map.json?bbox='+bbox,{headers:{'User-Agent':'B_Navi port connection research Penta2026/b_navi'},signal:AbortSignal.timeout(45000)});
   console.log('PORT_HTTP',p.id,res.status);
@@ -18,7 +18,7 @@ const folder='ferry-port-evidence';fs.mkdirSync(folder,{recursive:true});
   const facilities=d.elements.filter(e=>e.id===p.terminalWay&&e.type==='way'||e.tags&&(/フェリー|ジェノバ|航送|車両|車輌|乗船|のりば|待機/.test(e.tags.name||'')||e.tags.amenity==='ferry_terminal'||e.tags.route==='ferry'));
   const compact={id:p.id,sha256:hash,facilities:facilities.map(e=>({id:e.id,type:e.type,tags:e.tags,point:e.type==='node'?coords(e.id):e.nodes?.map(coords).filter(Boolean).slice(0,20)})),roads:roads.map(w=>({id:w.id,tags:w.tags,nodes:w.nodes.map(n=>[n,coords(n),nodes.get(n)?.tags||{}])}))};
   fs.writeFileSync(folder+'/'+p.id+'-topology.json',JSON.stringify(compact,null,2));
-  console.log('PORT_TOPOLOGY='+JSON.stringify({...compact,roads:compact.roads.filter(w=>['service','unclassified','residential','tertiary','secondary','primary','trunk'].includes(w.tags.highway)).map(w=>({...w,nodes:w.nodes.filter((n,i)=>i===0||i===w.nodes.length-1||Object.keys(n[2]).length)}))}));
+  console.log('PORT_TOPOLOGY='+JSON.stringify({...compact,facilities:compact.facilities.filter(f=>f.type!=='relation'&&f.tags?.route!=='ferry'),roads:compact.roads.filter(w=>['service','unclassified','residential','tertiary','secondary','primary','trunk'].includes(w.tags.highway)).map(w=>({...w,nodes:w.nodes.filter((n,i)=>i===0||i===w.nodes.length-1||Object.keys(n[2]).length)}))}));
   results.push({id:p.id,hash,ways:roads.length,facilities:facilities.length});
   await new Promise(r=>setTimeout(r,3000));
  }
