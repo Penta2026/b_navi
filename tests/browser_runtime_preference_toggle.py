@@ -5,6 +5,7 @@ from playwright.sync_api import sync_playwright
 
 ROOT=Path(__file__).resolve().parents[1]
 markup=(ROOT/'index.html').read_text(encoding='utf-8')
+version=re.search(r"const BNAVI_RUNNING_VERSION='([^']+)'",(ROOT/'app.js').read_text(encoding='utf-8')).group(1)
 scripts=re.findall(r'<script src="\./([^"]+)" defer></script>',markup)
 markup=re.sub(r'<script\s+src="\./[^"]+"\s+defer></script>','',markup)
 markup=re.sub(r'<script\s+type="module"\s+src="\./[^"]+"\s*></script>','',markup)
@@ -34,7 +35,9 @@ with sync_playwright() as playwright:
   }""")
   for script in scripts:
    page.add_script_tag(content=(ROOT/script.split('?',1)[0]).read_text(encoding='utf-8'))
-  assert page.locator('#bnavi-runtime-build').inner_text()=='v41',('runtime version did not initialize',width,errors)
+  assert page.locator('#bnavi-runtime-build').inner_text()==version,('runtime version did not initialize',width,errors)
+  assert page.locator('#journey-mode-description').is_hidden(),('obsolete header text visible',width)
+  assert page.locator('.brand small').inner_text()==version,('header version not isolated',width)
   toggle=page.locator('#route-preference-toggle')
   panel=page.locator('#route-preference-body')
   assert toggle.get_attribute('aria-expanded')=='false',(width,errors)
@@ -91,6 +94,6 @@ with sync_playwright() as playwright:
   assert page.locator('input[name="route-ride"][value="normal"]').is_checked()
   assert page.locator('#cruise-width-select').input_value()=='standard'
   assert not errors,('JavaScript errors',width,errors)
-  print('PASS v41 preference toggle and confirmed full-clear reset:',width)
+  print('PASS',version,'preference toggle and confirmed full-clear reset:',width)
   page.close()
  browser.close()
