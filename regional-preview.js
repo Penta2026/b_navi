@@ -20,7 +20,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
  const spec={points,regions,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'};
  const plan=policy.plan(spec),selection={},approvals=[];
  if(requiredCrossing!==undefined&&(journey!=='dig'||!(vehicle===0?['kanmon-walk']:vehicle===1?['kanmon-road']:['kanmon-road','kanmon-highway']).includes(requiredCrossing)))throw Error('横断条件不一致');
- const useHighway=requiredCrossing!==undefined?requiredCrossing==='kanmon-highway'&&root.confirm('関門橋経由の追加候補を試験計算しますか？'):vehicle===2&&root.confirm('関門橋・IC経由の全区間を試験計算しますか？\nOK：関門橋経由（走行案内・GPX採用なし）\nキャンセル：関門トンネル車道の候補確認へ');
+ const useHighway=vehicle===2&&(requiredCrossing!==undefined?requiredCrossing==='kanmon-highway':journey==='guide'&&Number(mode)===3);
  const id=vehicle===0?'kanmon-walk':useHighway?'kanmon-highway':'kanmon-road';
  if(requiredCrossing!==undefined&&id!==requiredCrossing)throw Error('追加候補の横断計算を中止しました');
  for(const leg of plan.legs){
@@ -29,9 +29,9 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
   if(index<0)throw Error('関門以外の横断は工程3の対象外');
   selection[leg.index]=index;
  }
- if(!useHighway&&!root.confirm((vehicle===0?'関門人道（押し歩き）':'関門トンネル車道')+'を経由する有料横断の試験計算を行いますか？ 走行案内・GPX採用はしません。'))throw Error('横断計算を中止しました');
+ if(!root.confirm((vehicle===0?'関門人道（押し歩き）':useHighway?'関門橋・IC':'関門トンネル車道')+'を経由する有料横断の試験計算を行いますか？ 走行案内・GPX採用はしません。'))throw Error('横断計算を中止しました');
  approvals.push(id);
- const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v1'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v2'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
