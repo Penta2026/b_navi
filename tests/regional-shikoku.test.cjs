@@ -28,3 +28,10 @@ test('Dig mainland loop plans 12 directional bridge references and retains check
   assert.deepEqual(stages.at(-1).to,H);
  }
 });
+
+test('guide planning GPX preserves disjoint road tracks and excludes bridge references',()=>{
+ const a=[34.38,133.2],b=[34.37,133.19],m=[34.35,133.18],c=[34.33,133.17],d=[34.32,133.16];
+ const result={sections:[{type:'road',points:[a,b],gpx:'test evidence'},{type:'bridge',points:[b,m,c],referenceOnly:true},{type:'road',points:[c,d],gpx:'test evidence'}],guidance:[{points:[a,b],bridgeAfter:true},{points:[c,d],checkpointAfter:1}],bridges:1};
+ const xml=R.planningGpx(result,[a,d]);assert.equal((xml.match(/<trk>/g)||[]).length,2);assert.equal((xml.match(/<trkpt /g)||[]).length,4);assert.ok(!xml.includes('lat="34.35"'));
+ assert.throws(()=>R.planningGpx({...result,sections:result.sections.map(s=>s.type==='bridge'?{...s,gpx:'bad'}:s)},[a,d]));
+});
