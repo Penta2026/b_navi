@@ -450,6 +450,7 @@ function osrmTrack(data,points,reviewArrival=false){
  return {track:{points:pts,cues,hintCount:cues.length,meters:route.distance},arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:pts.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null};
 }
 async function queryCarFallback(points,netFetch=fetch,reviewArrival=false){
+ if(PRIVATE_ENGINE)throw Error('専用BRouterモードでは外部自動車経路へ切り替えません');
  if(points.length<2||points.length>25||points.some(p=>!validPoint(p)))throw Error('OSRM代替計算の地点数・座標が不正です');
  const url=new URL(CAR_SERVER+points.map(p=>p[1].toFixed(6)+','+p[0].toFixed(6)).join(';'));
  url.searchParams.set('overview','full');url.searchParams.set('geometries','geojson');url.searchParams.set('steps','true');url.searchParams.set('alternatives','false');url.searchParams.set('continue_straight','true');

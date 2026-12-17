@@ -1,15 +1,13 @@
-"""Dedicated B_Navi loopback engine. Python 3.10+, Java 17+. No public route fallback."""
+"""Dedicated B_Navi loopback engine. Python 3.11+, Java 17+. No public route fallback."""
 import argparse
 import hashlib
 import http.client
 import json
-import os
 from pathlib import Path
 import re
 import shutil
 import socket
 import subprocess
-import tempfile
 import threading
 import time
 import urllib.parse
@@ -31,15 +29,21 @@ TILE = re.compile(r"^[EW]\d{1,3}_[NS]\d{1,2}\.rd5$")
 def download(url, dest, sha=None):
     dest.parent.mkdir(parents=True, exist_ok=True)
     if dest.is_file():
-        if not sha or hashlib.file_digest(dest.open("rb"), "sha256").hexdigest() == sha:
+        if not sha:
             return
+        with dest.open("rb") as inp:
+            if hashlib.file_digest(inp, "sha256").hexdigest() == sha:
+                return
         raise RuntimeError("Existing archive checksum mismatch: " + str(dest))
     print("Download:", url, flush=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "B_Navi-private-engine/1"})
         with urllib.request.urlopen(req, timeout=90) as src, tmp.open("wb") as out:
+            expected = src.headers.get("Content-Length")
             shutil.copyfileobj(src, out)
+        if expected is not None and tmp.stat().st_size != int(expected):
+            raise RuntimeError("Incomplete download")
         if not tmp.stat().st_size:
             raise RuntimeError("Empty download")
         if sha:
@@ -99,7 +103,8 @@ class Gateway(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return (host in {f"127.0.0.1:{WEB_PORT}", f"localhost:{WEB_PORT}"}
                 and (origin is None or origin == "http://" + host)
-                and self.headers.get("Sec-Fetch-Site") != "cross-site")
+                and self.headers.get("Sec-Fetch-Site") != "cross-site"
+                and self.path.startswith("/") and not self.path.startswith("//"))
     def send_bytes(self, status, data, content_type):
         self.send_response(status)
         self.send_header("Content-Type", content_type)
@@ -118,7 +123,9 @@ class Gateway(SimpleHTTPRequestHandler):
             return self.fail(403, "Local origin only")
         u = urllib.parse.urlsplit(self.path)
         if u.path == "/engine-health":
-            ready = self.server.engine.poll() is None and tcp_ready(ENGINE_PORT)
+            # A TCP health probe creates a Java worker and can kill the
+            # active routing thread at maxthreads=1. Never probe during routing.
+            ready = self.server.engine.poll() is None
             n = len(list(self.server.segments.glob("*.rd5")))
             return self.send_bytes(200 if ready and n else 503,
                 json.dumps({"ready": bool(ready and n), "segments": n, "engine": RELEASE,
@@ -180,9 +187,13 @@ class Gateway(SimpleHTTPRequestHandler):
             self.fail(502, "Dedicated engine unavailable or timed out; see local engine log")
         finally:
             conn.close()
+            # Give the Java worker time to leave its single-thread queue.
+            time.sleep(0.15)
             self.server.route_lock.release()
 
 def main():
+    if not hasattr(hashlib, "file_digest"):
+        raise SystemExit("Python 3.11 or later is required")
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--data-dir", type=Path, default=Path.home() / ".bnavi-engine")
     ap.add_argument("--tile", action="append", help="RD5 file; repeat for extra coverage")
@@ -217,6 +228,7 @@ def main():
                 if proc.poll() is not None:
                     raise RuntimeError("Java stopped; see " + str(data / "engine.log"))
                 if tcp_ready(ENGINE_PORT):
+                    time.sleep(0.5)  # allow the startup probe worker to exit
                     break
                 time.sleep(0.5)
             else:
