@@ -101,3 +101,14 @@ test('checkpoint rejects changed settings, expired and reordered records',async(
  const bad=r.createSession(q,{...opts,execute:async()=>{requests++;return null},verify:async(st)=>st.id!=='s2'});
  const result=await bad.resume();assert.equal(result.status,'needs-verification');assert.equal(result.completed,0);assert.equal(requests,0);
 });
+
+test('re-audited checkpoint prefix enters shared cache without extending original expiry',async()=>{
+ const q=compile(),cache=r.createCache({clock:()=>time});let time=1000;
+ const first=r.createSession(q,{clock:()=>time,execute:async(s,c)=>{if(s.id==='s3')throw Error('watchdog');return fake(s,c)},verify:async()=>true});
+ await first.resume();const saved=first.checkpoint();time=2000;
+ let requests=0;
+ const second=r.createSession(q,{cache,checkpoint:saved,clock:()=>time,execute:async(s,c)=>{requests++;return fake(s,c)},verify:async()=>true});
+ assert.equal((await second.resume()).status,'complete');assert.equal(requests,1);
+ const third=r.createSession(q,{cache,execute:async(s,c)=>{requests++;return fake(s,c)},verify:async()=>true});await third.resume();assert.equal(requests,1);
+ time=1801000;assert.equal(cache.get(r.key(q.context,q.stages[0])),null);assert.ok(cache.get(r.key(q.context,q.stages[2])));
+});

@@ -78,7 +78,7 @@ function createCache({maxEntries=60,maxPoints=300000,ttlMs=30*60*1000,clock=()=>
  const map=new Map();let total=0;
  function remove(k){const old=map.get(k);if(old){total-=old.points;map.delete(k)}}
  return {get(k){const item=map.get(k);if(!item)return null;if(clock()-item.time>=ttlMs){remove(k);return null}map.delete(k);map.set(k,item);return clone(item.result)},
-  put(k,result){const n=result.points.length;if(n>maxPoints)return;remove(k);map.set(k,{result:clone(result),time:clock(),points:n});total+=n;while(map.size>maxEntries||total>maxPoints)remove(map.keys().next().value)},
+  put(k,result,time=clock()){const n=result.points.length,now=clock();if(n>maxPoints||!Number.isFinite(time)||time>now||now-time>=ttlMs||map.get(k)?.time>time)return;remove(k);map.set(k,{result:clone(result),time,points:n});total+=n;while(map.size>maxEntries||total>maxPoints)remove(map.keys().next().value)},
   clear(){map.clear();total=0},size:()=>map.size};
 }
 function key(context,stage){
@@ -134,7 +134,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
       if(i)join(pending[i-1].stage,pending[i-1].result,x.stage,x.result);
      }
      if(!current())throw issue('CANCELLED','計算を中止しました');
-     for(const x of pending)results.set(x.stage.id,clone(x.result));
+     for(const x of pending){results.set(x.stage.id,clone(x.result));cache.put(key(p.context,x.stage),x.result,createdAt)}
      pending=null;notify();
     }catch(e){if(!current())throw issue('CANCELLED','計算を中止しました');throw issue('UNVERIFIED','保存区間を復元できません：'+String(e?.message||e));}
    }
