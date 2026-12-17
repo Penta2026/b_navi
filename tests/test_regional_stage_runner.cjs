@@ -80,3 +80,24 @@ test('nonroad GPX, bad cues and mismatched endpoints rejected; no partial route 
  assert.throws(()=>r.checkResult(q.stages[0],{...fake(q.stages[0],c),points:[K,S]},c),/端点/);
  assert.throws(()=>r.createSession(compile({approvals:[]}),{execute:async()=>null,verify:async()=>true}),/未解決/);
 });
+
+test('checkpoint restores only verified prefix and sends only missing stage',async()=>{
+ const q=compile(),calls=[],clock=()=>1000;
+ const first=r.createSession(q,{clock,execute:async(s,c)=>{calls.push(s.id);if(s.id==='s3')throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return fake(s,c)},verify:async()=>true});
+ assert.equal((await first.resume()).completed,2);
+ const saved=first.checkpoint();assert.equal(saved.results.length,2);assert.equal(saved.createdAt,1000);
+ const verified=[],second=r.createSession(q,{clock,checkpoint:saved,execute:async(s,c)=>{calls.push(s.id);return fake(s,c)},verify:async(s)=>{verified.push(s.id);return true}});
+ const done=await second.resume();assert.equal(done.status,'complete');assert.equal(done.completed,3);assert.equal(done.navigable,false);
+ assert.deepEqual(calls,['s1','s2','s3','s3']);assert.deepEqual(verified,['s1','s2','s3']);
+});
+test('checkpoint rejects changed settings, expired and reordered records',async()=>{
+ const q=compile(),clock=()=>1000;
+ const s=r.createSession(q,{clock,execute:async(st,c)=>{if(st.id==='s3')throw Error('watchdog');return fake(st,c)},verify:async()=>true});await s.resume();
+ const saved=s.checkpoint(),opts={execute:async()=>{throw Error('unexpected network')},verify:async()=>true,checkpoint:saved,clock};
+ assert.throws(()=>r.createSession({...q,context:{...q.context,options:{custom:{backroad:false}}}},opts),/条件/);
+ assert.throws(()=>r.createSession(q,{...opts,clock:()=>1801000}),/期限/);
+ assert.throws(()=>r.createSession(q,{...opts,checkpoint:{...saved,results:[...saved.results].reverse()}}),/順序/);
+ let requests=0;
+ const bad=r.createSession(q,{...opts,execute:async()=>{requests++;return null},verify:async(st)=>st.id!=='s2'});
+ const result=await bad.resume();assert.equal(result.status,'needs-verification');assert.equal(result.completed,0);assert.equal(requests,0);
+});

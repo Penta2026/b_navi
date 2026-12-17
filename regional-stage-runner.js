@@ -87,9 +87,26 @@ function key(context,stage){
  const {id,leg,...rest}=stage;
  return canonical({context,stage:rest});
 }
-function createSession(compiled,{execute,verify,cache=createCache(),onProgress=()=>{}}={}){
+function planKey(compiled){return canonical(compiled)}
+const CHECKPOINT_TTL=30*60*1000;
+function createSession(compiled,{execute,verify,cache=createCache(),onProgress=()=>{},checkpoint=null,clock=()=>Date.now()}={}){
  if(!compiled?.executable||compiled.unresolved?.length||!compiled.stages?.length||typeof execute!=='function'||typeof verify!=='function')throw Error('未解決の旅程・未検証アダプターでは実行できません');
  const p=clone(compiled),results=new Map();let status='ready',failure=null,busy=false,epoch=0,controller=null;
+ const identity=planKey(p),createdAt=checkpoint?.createdAt??clock();
+ let pending=null;
+ if(checkpoint!==null){
+  if(checkpoint.version!==1||checkpoint.planKey!==identity||!Number.isFinite(createdAt)||clock()<createdAt||clock()-createdAt>=CHECKPOINT_TTL||!Array.isArray(checkpoint.results)||checkpoint.results.length>=p.stages.length)throw Error('再開資料の条件・期限が一致しません');
+  let count=0;
+  for(const [i,x] of checkpoint.results.entries()){
+   if(!x||canonical(x.stage)!==canonical(p.stages[i]))throw Error('再開資料の区間順序が不正です');
+   checkResult(p.stages[i],x.result,p.context);count+=x.result.points.length;
+   if(count>300000)throw Error('再開資料が大きすぎます');
+  }
+  pending=clone(checkpoint.results);
+ }
+ function join(previous,prev,stage,result){
+  if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+ }
  const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false,diagnosticOnly:p.context.diagnosticOnly===true});
  const notify=()=>{try{onProgress(snapshot())}catch{/* display errors must not restart routing */}};
  function cancel(){epoch++;if(controller)controller.abort();status='cancelled';notify()}
@@ -100,6 +117,20 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
   const signal=controller.signal;
   const current=()=>token===epoch&&!signal.aborted;
   try{
+   if(pending!==null){
+    try{
+     if(clock()-createdAt>=CHECKPOINT_TTL)throw Error('再開資料の期限切れ');
+     for(const [i,x] of pending.entries()){
+      if(!current())throw issue('CANCELLED','計算を中止しました');
+      checkResult(x.stage,x.result,p.context);
+      if(await verify(clone(x.stage),clone(x.result),clone(p.context),{signal,cached:true})!==true)throw Error('保存区間の再監査不合格');
+      if(i)join(pending[i-1].stage,pending[i-1].result,x.stage,x.result);
+     }
+     if(!current())throw issue('CANCELLED','計算を中止しました');
+     for(const x of pending)results.set(x.stage.id,clone(x.result));
+     pending=null;notify();
+    }catch(e){if(!current())throw issue('CANCELLED','計算を中止しました');throw issue('UNVERIFIED','保存区間を復元できません：'+String(e?.message||e));}
+   }
    for(const stage of p.stages){
     if(!current())throw issue('CANCELLED','計算を中止しました');
     if(results.has(stage.id))continue;
@@ -114,7 +145,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
      if(await verify(clone(stage),clone(result),clone(p.context),{signal,cached})!==true)throw issue('UNVERIFIED','区間監査に合格していません');
      if(!current())throw issue('CANCELLED','計算を中止しました');
      const previous=p.stages[p.stages.indexOf(stage)-1],prev=previous&&results.get(previous.id);
-     if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+     join(previous,prev,stage,result);
      // Never cache invalid or cancelled output.
      if(!cached)cache.put(k,result);
      results.set(stage.id,clone(result));notify();
@@ -128,7 +159,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
   }catch(e){status=errorKind(e);failure={kind:status,message:String(e?.message||e)};notify();return snapshot()}
   finally{busy=false;controller=null}
  }
- return Object.freeze({resume,cancel,snapshot});
+ return Object.freeze({resume,cancel,snapshot,checkpoint:()=>({version:1,planKey:identity,createdAt,results:snapshot().results})});
 }
-const api={compile,createCache,createSession,key,errorKind,checkResult};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+const api={compile,createCache,createSession,key,errorKind,checkResult,planKey};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

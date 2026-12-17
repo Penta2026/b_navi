@@ -4,7 +4,7 @@ const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
 const cache=runner.createCache();
-function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query}={}){
+function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now()}={}){
  const ctx=compiled.context;
  if(!compiled.executable||compiled.stages.some(s=>s.crossingId&&!['kanmon-walk','kanmon-road','kanmon-highway'].includes(s.crossingId)))throw Error('関門以外の未監査横断は対象外');
  if(ctx.vehicle===0&&compiled.stages.some(s=>s.kind==='road-tunnel')||ctx.vehicle!==0&&compiled.stages.some(s=>s.kind==='push-walk'))throw Error('車種と横断条件が不一致');
@@ -33,14 +33,14 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  // Keep this session non-navigable; road messages and gate connections require
  // independent verification before UI adoption.
  const verify=(stage,result)=>{
-  if(stage.kind==='push-walk')return result.referenceOnly===true&&result.gpx===null;
+  if(stage.kind==='push-walk')return result.referenceOnly===true&&result.gpx===null&&result.meters===780&&JSON.stringify(result.points)===JSON.stringify([stage.from,stage.to]);
   const track=client.trackFromGeoJSON(result.evidence);
   if(JSON.stringify(track.points)!==JSON.stringify(result.points)||track.meters!==result.meters||JSON.stringify(track.cues)!==JSON.stringify(result.cues))return false;
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway')return ic.audit(result.evidence,track,stage.direction).revision===ctx.icRevision;
   if(stage.kind==='road-tunnel')return client.auditKanmon125(result.evidence,track,[stage.from,stage.to]).tunnelRows===1;
   return client.auditRegionalRoad(result.evidence,track,ctx.vehicle).roadOnly===true;
  };
- return runner.createSession(compiled,{execute,verify,cache,onProgress});
+ return runner.createSession(compiled,{execute,verify,cache,onProgress,checkpoint,clock});
 }
 // A diagnostic is a separate session, never a partial ride itinerary.
 // Only an explicitly selected, approved Kanmon highway candidate can create it.

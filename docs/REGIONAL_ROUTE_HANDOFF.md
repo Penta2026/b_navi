@@ -64,3 +64,8 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 回帰: https://github.com/Penta2026/b_navi/actions/runs/49943389473
 - 試験追加コミット: e7b67d0295a003ff903ec97aa2a916457776df29
 - 2026-12-17 起動確認。最終結果は各ログの TRIP_RESULT を参照し、未完了区間を確認してから再試験すること。大型の成功済み案内・Smartは再送しない。
+
+## 代表モード初回確定結果（run 49943389629）
+- 50初心者案内 3/3、33808m（人道参考780m）、HTTP200×3。125探索案内 3/3、32306m、HTTP200×5。
+- 50 Adventure周遊 5/6、50807m（人道参考1560m）。s6のHTTP400 watchdogで中断。125 Luxuryと大型高速優先は負荷抑制のため未実行。artifact 17066218124。
+- 共通runnerに明示checkpoint入出力追加。30分以内、全計画一致、連続した完了prefix、全区間再監査、失敗時通信なし。ブラウザ永続保存は未実装。試験CLIでは元資料の照合後のみ復元する。
