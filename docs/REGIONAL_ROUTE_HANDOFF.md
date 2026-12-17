@@ -204,3 +204,11 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 航路候補：神戸〜高松（ジャンボフェリー、125cc以下受付確認、公式 https://ferry.co.jp/news/news-74557/ ）、明石〜岩屋（淡路ジェノバライン、125cc以下は指定船のみ、https://www.jenova-line.co.jp/jikoku.php ）。後者は淡路島までであり、大鳴門橋を125cc以下で渡れることを意味しない。四国行きは直接航路を候補とし、淡路島行きと区別。港の道路接続、便・料金・受付・運航・予約・海上GPX分離は工程5で検証。現時点で航路選択UIや自動案内は未実装。
 - 瀬戸大橋：公式IC https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/kojima.html と https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/sakaide.html 。OSM取得run 49963938744成功、source SHA256 c93a7dc78eeeb87b936933e7ebc1a0768d96d3786348d8851fe5ec4a8a3b5f5a、data/seto_ic_reference.json、方向別参照303/266座標。POIは検索窓のみ。元OSM応答はartifactに保持。
 - regional-seto.js と public-brouter-client.js に独立E30計算、双方向の一般道ランプ接続・タグ・形状・距離監査、共通runnerの案内/ディグ用計画を追加。車種126cc以上限定、固定区間のみ一般大型BRF派生、高速区間以外の既存BRFは維持。Seto live run 49964383019成功：児島→坂出19,884m/266座標、坂出→児島19,663m/237座標、独立監査合格、HTTP200×4、GPX artifact。Seto回帰49964473221は31/31、失敗0、skip0。接続道路を含む全旅程、実ブラウザ案内/ディグへの統合、自動選択は未完了。mainは無変更、既存19 BRF不変更、参照はresearch-only、navigable=false。
+
+
+## 工程4.3 明石海峡・大鳴門（2026-12-17）
+- 公式E28資料 https://www.jb-honshi.co.jp/customer_index/guide/jct-ic/jct_ic_a.html と https://www.driveplaza.com/dp/SearchQuick?arrivePlaceKana=%E9%B3%B4%E9%96%80&startPlaceKana=%E5%9E%82%E6%B0%B4 で垂水ICは鳴門方面入口・鳴門方面からの出口のみ、垂水〜鳴門80.2kmを確認。IC検索窓（経路点ではない）出典 https://www.navitime.co.jp/poi?spot=02061-IC0000601 と https://www.navitime.co.jp/poi?spot=02061-IC8000461 。
+- regional-akashi-reference.js / tools/collect_akashi_reference.cjs に実OSM道路・方向別ランプ抽出、regional-akashi.js にE28独立監査と共通runner計画・実行アダプター、public-brouter-client.js に大型固定接続専用計算を追加。両海峡通過順序・道路形状・距離・タグを監査。端点15m/接続30m。125cc以下拒否。未確認データでは計算を開始しない。
+- regional-shikoku.js の easternCrossing は東側選択後の方針関数。50/125は神戸高松フェリー候補（要確認）、フェリー回避なら未解決で止める、126以上はE28。しまなみ自動迂回なし。公式 https://ferry.co.jp/news/news-74557/ 。現行アプリの自動選択入口とは未接続（工程4.4）、港接続・運航・予約は工程5。
+- OSM取得はrun 49967776310 HTTP502、取得範囲を絞った別エンドポイントのrun 49967876502 HTTP504。方向別実資料未取得、data/akashi_ic_reference.json は未作成、実通信未実施。推測座標や模擬道路で置き換えない。tools/probe_akashi_live.cjs と akashi-live.yml は実資料が登録された場合の限定試験用。連続再試行しない。
+- 回帰run 49968008382 34/34合格、失敗0・skip0。E28は未確認資料拒否・車種制限・接続監査の単体試験であり、実経路成功ではない。mainと既存19 BRFは変更なし。残: OSM取得と実資料検証、双方向BRouter、全旅程、工程4.4〜4.5、フェリー実装。
