@@ -58,3 +58,9 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 大型Smart往復: 6/6区間、70,718m、HTTP200×9、出発帰着座標一致。道路上の試験用地点 [34.074044,130.945816]。run 49942814231 成功、artifact 17065751794。実走行採用なし。
 - 代表モード試験: 50案内初心者/ディグAdventure（人道参考区間、道路のみ実通信）、125案内探索/ディグLuxury（車道）、大型高速優先案内（逆方向車道）。既に成功の大型一般案内・Smartディグは再送しない。全19種類の実通信網羅ではない。
 - 共通ツール --representatives、workflow regional-representatives-live.yml。5秒間隔、最大26 HTTP要求、HTTP/通信異常後は全体停止。失敗時は生応答とsnapshotを保存。人道は780m参考線でありBRouterが人道を計算したものではない。周遊帰着誤差30m以下を追加確認。結果はActionsで確定。
+
+### 代表モード試験の実行先
+- 実通信: https://github.com/Penta2026/b_navi/actions/runs/49943389629
+- 回帰: https://github.com/Penta2026/b_navi/actions/runs/49943389473
+- 試験追加コミット: e7b67d0295a003ff903ec97aa2a916457776df29
+- 2026-12-17 起動確認。最終結果は各ログの TRIP_RESULT を参照し、未完了区間を確認してから再試験すること。大型の成功済み案内・Smartは再送しない。
