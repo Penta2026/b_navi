@@ -1,8 +1,8 @@
 name: Stable 125cc baseline-first real service smoke
 on:
   push:
-    branches: ['fix/phase6-stable-baseline-first']
-    paths: ['tools/probe_stable_125_live.cjs','regional-kanmon.js','regional-endpoint-repair.js']
+    branches: ['fix/phase6-stable-baseline-first', 'fix/public-routing-stability']
+    paths: ['tools/probe_stable_125_live.cjs','regional-kanmon.js','regional-endpoint-repair.js','public-brouter-client.js']
   workflow_dispatch:
 permissions:
   contents: read
