@@ -34,8 +34,12 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(repairEnabled)opts.captureEndpointEvidence=true;
   if(stableBaseline&&repair?.corridorPlan(compiled,stage))return repair.baseCorridor(compiled,stage,{query,netFetch,onRequest,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   const base=baseRows.get(stage.id);
-  if(context.journey==='dig'&&stage.kind==='road'&&base?.evidence?.kind===repair?.BASE_SPLIT)return repair.refineCorridor(compiled,stage,base,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
-  if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  // Local 125cc engine can afford one continuous Dig search. Keep the
+  // independently audited short basic loop, but avoid forced Dig seams.
+  const wholePrivateRoad=client.PRIVATE_ENGINE===true&&context.vehicle===1&&context.journey==='dig'&&stage.kind==='road'&&!!base;
+  if(wholePrivateRoad)onRepairProgress(stage.id+' 専用BRouter：ディグ一般道路を一括探索（基本経路確保済み）');
+  if(!wholePrivateRoad&&context.journey==='dig'&&stage.kind==='road'&&base?.evidence?.kind===repair?.BASE_SPLIT)return repair.refineCorridor(compiled,stage,base,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  if(!wholePrivateRoad&&splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   let r;
   try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
   catch(e){

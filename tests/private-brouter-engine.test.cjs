@@ -34,3 +34,10 @@ test('private mode requires exact loopback origin; live paths excluded from serv
  for(const url of ['http://127.0.0.1:9999/','https://localhost:8765/','http://192.168.1.10:8765/','https://penta2026.github.io/b_navi/?private=1'])assert.equal(create(url).PRIVATE_ENGINE,false);
  const sw=fs.readFileSync('sw.js','utf8');assert.match(sw,/brouter\(\?:\\\/profile\)\?\|engine-health/);
 });
+
+test('private continuous 125cc Dig bypasses artificial seams only after base secured',()=>{
+ const a=fs.readFileSync('regional-kanmon.js','utf8');
+ assert.match(a,/wholePrivateRoad=client\.PRIVATE_ENGINE===true&&context\.vehicle===1&&context\.journey==='dig'&&stage\.kind==='road'&&!!base/);
+ assert.match(a,/if\(!wholePrivateRoad&&splitLongRoad&&repair\?\.shouldSplit/);
+ assert.match(a,/if\(!wholePrivateRoad&&context\.journey==='dig'/);
+});
