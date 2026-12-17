@@ -19,8 +19,8 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
  const policy=root.BNaviRegionalRoutePlan,runner=root.BNaviRegionalStageRunner;
  const spec={points,regions,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'};
  const plan=policy.plan(spec),selection={},approvals=[];
- if(requiredCrossing!==undefined&&(journey!=='dig'||!(vehicle===0?['kanmon-walk']:vehicle===1?['kanmon-road']:['kanmon-road','kanmon-highway']).includes(requiredCrossing)))throw Error('横断条件不一致');
- const useHighway=vehicle===2&&(requiredCrossing!==undefined?requiredCrossing==='kanmon-highway':journey==='guide'&&Number(mode)===3);
+ if(requiredCrossing!==undefined&&(journey!=='dig'||requiredCrossing!==(vehicle===0?'kanmon-walk':'kanmon-road')))throw Error('横断条件不一致');
+ const useHighway=vehicle===2&&journey==='guide'&&Number(mode)===3;
  const id=vehicle===0?'kanmon-walk':useHighway?'kanmon-highway':'kanmon-road';
  if(requiredCrossing!==undefined&&id!==requiredCrossing)throw Error('追加候補の横断計算を中止しました');
  for(const leg of plan.legs){
