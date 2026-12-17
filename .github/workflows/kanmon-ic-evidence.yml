@@ -1,0 +1,30 @@
+name: Kanmon IC ordinary road evidence
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/kanmon-ic-evidence.yml','tools/probe_kanmon_ic_connections.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kanmon-ic-evidence
+  cancel-in-progress: false
+jobs:
+  evidence:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/probe_kanmon_ic_connections.cjs
+      - run: node tools/probe_kanmon_ic_connections.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kanmon-ic-evidence
+          path: kanmon-ic-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
