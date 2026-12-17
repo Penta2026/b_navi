@@ -1,0 +1,1017 @@
+{
+  "schema": 1,
+  "revision": "phase5-national-20261217-1",
+  "scope": "全国主要航路の追加候補。港公道接続は未検証。",
+  "ports": [
+    {
+      "id": "aomori-seikan",
+      "name": "青森港（青函フェリー）",
+      "region": "honshu",
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "hakodate-seikan",
+      "name": "函館港（青函フェリー）",
+      "region": "hokkaido",
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "aomori-tsugaru",
+      "name": "青森港（津軽海峡フェリー）",
+      "region": "honshu",
+      "source": "https://www.tsugarukaikyo.co.jp/guide/terminal/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "hakodate-tsugaru",
+      "name": "函館港（津軽海峡フェリー）",
+      "region": "hokkaido",
+      "source": "https://www.tsugarukaikyo.co.jp/guide/terminal/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "oma",
+      "name": "大間港",
+      "region": "honshu",
+      "source": "https://www.tsugarukaikyo.co.jp/guide/terminal/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "muroran",
+      "name": "室蘭港",
+      "region": "hokkaido",
+      "source": "https://www.tsugarukaikyo.co.jp/guide/terminal/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "hachinohe",
+      "name": "八戸港（シルバーフェリー）",
+      "region": "honshu",
+      "source": "https://www.silverferry.jp/route_guide/index.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "tomakomai-west-silver",
+      "name": "苫小牧西港（シルバーフェリー）",
+      "region": "hokkaido",
+      "source": "https://www.silverferry.jp/route_guide/index.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "otaru-snf",
+      "name": "小樽港（新日本海フェリー）",
+      "region": "hokkaido",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "tomakomai-east-snf",
+      "name": "苫小牧東港（新日本海フェリー）",
+      "region": "hokkaido",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "niigata-snf",
+      "name": "新潟港（新日本海フェリー）",
+      "region": "honshu",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "tsuruga-snf",
+      "name": "敦賀港（新日本海フェリー）",
+      "region": "honshu",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "maizuru",
+      "name": "舞鶴港",
+      "region": "honshu",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "akita-snf",
+      "name": "秋田港（新日本海フェリー）",
+      "region": "honshu",
+      "source": "https://www.snf.jp/guide/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "tomakomai-west-taiheiyo",
+      "name": "苫小牧西港（太平洋フェリー）",
+      "region": "hokkaido",
+      "source": "https://www.taiheiyo-ferry.co.jp/koro/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "sendai-ferry",
+      "name": "仙台港（太平洋フェリー）",
+      "region": "honshu",
+      "source": "https://www.taiheiyo-ferry.co.jp/koro/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "nagoya-ferry",
+      "name": "名古屋港（太平洋フェリー）",
+      "region": "honshu",
+      "source": "https://www.taiheiyo-ferry.co.jp/koro/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "oarai",
+      "name": "大洗港",
+      "region": "honshu",
+      "source": "https://www.sunflower.co.jp/route/line/port/oarai/index.html",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "tomakomai-west-sunflower",
+      "name": "苫小牧西港（さんふらわあ）",
+      "region": "hokkaido",
+      "source": "https://www.sunflower.co.jp/route/facilities/timetable/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "misaki",
+      "name": "三崎港（国道九四フェリー）",
+      "region": "shikoku",
+      "source": "https://www.koku94.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "saganoseki",
+      "name": "佐賀関港",
+      "region": "kyushu",
+      "source": "https://www.koku94.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "yawatahama-uw",
+      "name": "八幡浜港（宇和島運輸）",
+      "region": "shikoku",
+      "source": "https://www.uwajimaunyu.co.jp/timetable/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "beppu-uw",
+      "name": "別府港（宇和島運輸）",
+      "region": "kyushu",
+      "source": "https://www.uwajimaunyu.co.jp/timetable/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "usuki-uw",
+      "name": "臼杵港（宇和島運輸）",
+      "region": "kyushu",
+      "source": "https://www.uwajimaunyu.co.jp/timetable/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "yawatahama-orange",
+      "name": "八幡浜港（九四オレンジ）",
+      "region": "shikoku",
+      "source": "https://www.orange-ferry.co.jp/platform-guidance-shuttle-bus/kyuushi/yawatahama-usuki/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "usuki-orange",
+      "name": "臼杵港（九四オレンジ）",
+      "region": "kyushu",
+      "source": "https://www.orange-ferry.co.jp/platform-guidance-shuttle-bus/kyuushi/yawatahama-usuki/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "osaka-sunflower-1",
+      "name": "大阪南港（さんふらわあ第1）",
+      "region": "honshu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "beppu-sunflower",
+      "name": "別府港（さんふらわあ）",
+      "region": "kyushu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "kobe-sunflower",
+      "name": "神戸六甲（さんふらわあ）",
+      "region": "honshu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "oita-sunflower",
+      "name": "西大分港（さんふらわあ）",
+      "region": "kyushu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "osaka-sunflower-2",
+      "name": "大阪南港（さんふらわあ第2）",
+      "region": "honshu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "shibushi",
+      "name": "志布志港",
+      "region": "kyushu",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "osaka-cityline",
+      "name": "大阪南港（名門大洋）",
+      "region": "honshu",
+      "source": "https://www.cityline.co.jp/terminal/osaka",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "shinmoji-cityline",
+      "name": "新門司港（名門大洋）",
+      "region": "kyushu",
+      "source": "https://www.cityline.co.jp/route",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "kobe-han9",
+      "name": "神戸六甲（阪九）",
+      "region": "honshu",
+      "source": "https://www.han9f.co.jp/kobe/access/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "shinmoji-han9-1",
+      "name": "新門司港（阪九第1）",
+      "region": "kyushu",
+      "source": "https://www.han9f.co.jp/kobe/access/shinmoji/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "izumiotsu",
+      "name": "泉大津港（阪九）",
+      "region": "honshu",
+      "source": "https://www.han9f.co.jp/access/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "shinmoji-han9-2",
+      "name": "新門司港（阪九第2）",
+      "region": "kyushu",
+      "source": "https://www.han9f.co.jp/izumiotsu/access/shinmoji/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "yokosuka",
+      "name": "横須賀港（東京九州）",
+      "region": "honshu",
+      "source": "https://tqf.co.jp/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "shinmoji-tqf",
+      "name": "新門司港（東京九州）",
+      "region": "kyushu",
+      "source": "https://tqf.co.jp/embark/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "niigata-sado",
+      "name": "新潟港（佐渡汽船）",
+      "region": "honshu",
+      "source": "https://www.sadokisen.co.jp/faretables/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "ryotsu",
+      "name": "両津港",
+      "region": "sado",
+      "source": "https://www.sadokisen.co.jp/faretables/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "kagoshima-shinko",
+      "name": "鹿児島新港（マリックスライン）",
+      "region": "kyushu",
+      "source": "https://marixline.com/price_schedule/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "naha-marix",
+      "name": "那覇港（マリックスライン）",
+      "region": "okinawa",
+      "source": "https://marixline.com/price_schedule/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    },
+    {
+      "id": "naze",
+      "name": "名瀬港（マリックスライン）",
+      "region": "amami",
+      "source": "https://marixline.com/price_schedule/",
+      "status": "facility-confirmed",
+      "roadGate": null
+    }
+  ],
+  "routes": [
+    {
+      "id": "aomori-hakodate-seikan",
+      "ports": [
+        "aomori-seikan",
+        "hakodate-seikan"
+      ],
+      "operator": "青函フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.seikan-ferry.co.jp/fare/",
+      "notes": "津軽海峡フェリーとは別ターミナル。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "aomori-hakodate-tsugaru",
+      "ports": [
+        "aomori-tsugaru",
+        "hakodate-tsugaru"
+      ],
+      "operator": "津軽海峡フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.tsugarukaikyo.co.jp/service/fare/hakodate-aomori/",
+      "notes": "青函フェリーとは別ターミナル。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "oma-hakodate",
+      "ports": [
+        "oma",
+        "hakodate-tsugaru"
+      ],
+      "operator": "津軽海峡フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.tsugarukaikyo.co.jp/service/fare/hakodate-oma/",
+      "notes": "便・車両受付確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "aomori-muroran",
+      "ports": [
+        "aomori-tsugaru",
+        "muroran"
+      ],
+      "operator": "津軽海峡フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.tsugarukaikyo.co.jp/service/fare/muroran-aomori/",
+      "notes": "便・車両受付確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "hachinohe-tomakomai",
+      "ports": [
+        "hachinohe",
+        "tomakomai-west-silver"
+      ],
+      "operator": "シルバーフェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": [
+        480,
+        480
+      ],
+      "boarding": "operator-check",
+      "source": "https://www.silverferry.jp/fare/index.html",
+      "notes": "苫小牧東港とは別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "maizuru-otaru",
+      "ports": [
+        "maizuru",
+        "otaru-snf"
+      ],
+      "operator": "新日本海フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.snf.jp/guide/fare/",
+      "notes": "直行航路。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "niigata-otaru",
+      "ports": [
+        "niigata-snf",
+        "otaru-snf"
+      ],
+      "operator": "新日本海フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.snf.jp/guide/fare/",
+      "notes": "直行航路。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "tsuruga-tomakomai",
+      "ports": [
+        "tsuruga-snf",
+        "tomakomai-east-snf"
+      ],
+      "operator": "新日本海フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.snf.jp/guide/fare/",
+      "notes": "直行便・寄港便の違いを確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "niigata-tomakomai",
+      "ports": [
+        "niigata-snf",
+        "tomakomai-east-snf"
+      ],
+      "operator": "新日本海フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.snf.jp/guide/fare/",
+      "notes": "秋田経由便。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "akita-tomakomai",
+      "ports": [
+        "akita-snf",
+        "tomakomai-east-snf"
+      ],
+      "operator": "新日本海フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.snf.jp/guide/fare/",
+      "notes": "寄港便。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "sendai-tomakomai",
+      "ports": [
+        "sendai-ferry",
+        "tomakomai-west-taiheiyo"
+      ],
+      "operator": "太平洋フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.taiheiyo-ferry.co.jp/koro/",
+      "notes": "便・二輪運賃確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "nagoya-tomakomai",
+      "ports": [
+        "nagoya-ferry",
+        "tomakomai-west-taiheiyo"
+      ],
+      "operator": "太平洋フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.taiheiyo-ferry.co.jp/koro/",
+      "notes": "仙台経由・通し乗船。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "oarai-tomakomai",
+      "ports": [
+        "oarai",
+        "tomakomai-west-sunflower"
+      ],
+      "operator": "商船三井さんふらわあ",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.sunflower.co.jp/route/fare/twilight/",
+      "notes": "夕方便・深夜便、船室運賃を確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "misaki-saganoseki",
+      "ports": [
+        "misaki",
+        "saganoseki"
+      ],
+      "operator": "国道九四フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.koku94.jp/price",
+      "notes": "二輪の固定・気象による制限あり。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "yawatahama-beppu",
+      "ports": [
+        "yawatahama-uw",
+        "beppu-uw"
+      ],
+      "operator": "宇和島運輸フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.uwajimaunyu.co.jp/fare/",
+      "notes": "大阪航路の乗船口とは区別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "yawatahama-usuki",
+      "ports": [
+        "yawatahama-uw",
+        "usuki-uw"
+      ],
+      "operator": "宇和島運輸フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.uwajimaunyu.co.jp/fare/",
+      "notes": "運航会社ごとの受付を確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "yawatahama-usuki-orange",
+      "ports": [
+        "yawatahama-orange",
+        "usuki-orange"
+      ],
+      "operator": "九四オレンジフェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.orange-ferry.co.jp/fare-price/kyuushi/yawatahama-usuki/",
+      "notes": "宇和島運輸とは別の受付を確認。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "osaka-beppu",
+      "ports": [
+        "osaka-sunflower-1",
+        "beppu-sunflower"
+      ],
+      "operator": "商船三井さんふらわあ",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.ferry-sunflower.co.jp/route/osaka-beppu/time/",
+      "notes": "宇和島運輸の乗船口とは区別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kobe-oita",
+      "ports": [
+        "kobe-sunflower",
+        "oita-sunflower"
+      ],
+      "operator": "商船三井さんふらわあ",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.ferry-sunflower.co.jp/",
+      "notes": "三宮・阪九のりばとは別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "osaka-shibushi",
+      "ports": [
+        "osaka-sunflower-2",
+        "shibushi"
+      ],
+      "operator": "商船三井さんふらわあ",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.ferry-sunflower.co.jp/route/osaka-shibushi/boarding/",
+      "notes": "別府行第1ターミナルとは区別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "osaka-shinmoji-cityline",
+      "ports": [
+        "osaka-cityline",
+        "shinmoji-cityline"
+      ],
+      "operator": "名門大洋フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.cityline.co.jp/fare",
+      "notes": "他社新門司のりばと区別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kobe-shinmoji-han9",
+      "ports": [
+        "kobe-han9",
+        "shinmoji-han9-1"
+      ],
+      "operator": "阪九フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.han9f.co.jp/kobe/fare-downline/",
+      "notes": "第1は神戸行。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "izumiotsu-shinmoji",
+      "ports": [
+        "izumiotsu",
+        "shinmoji-han9-2"
+      ],
+      "operator": "阪九フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.han9f.co.jp/izumiotsu/fare-downline/",
+      "notes": "第2は泉大津行。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "yokosuka-shinmoji",
+      "ports": [
+        "yokosuka",
+        "shinmoji-tqf"
+      ],
+      "operator": "東京九州フェリー",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://tqf.co.jp/fare/",
+      "notes": "他社新門司のりばと区別。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "niigata-ryotsu",
+      "ports": [
+        "niigata-sado",
+        "ryotsu"
+      ],
+      "operator": "佐渡汽船",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://www.sadokisen.co.jp/faretables/",
+      "notes": "カーフェリーのみ。ジェットフォイルは対象外。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kagoshima-naha",
+      "ports": [
+        "kagoshima-shinko",
+        "naha-marix"
+      ],
+      "operator": "マリックスライン",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://marixline.com/price_schedule/checked_and_special_baggage_fare_table_and_pet_cabin_fee_table/",
+      "notes": "奄美群島経由、特殊手荷物予約必須。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "kagoshima-naze",
+      "ports": [
+        "kagoshima-shinko",
+        "naze"
+      ],
+      "operator": "マリックスライン",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://marixline.com/price_schedule/checked_and_special_baggage_fare_table_and_pet_cabin_fee_table/",
+      "notes": "特殊手荷物予約必須。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    },
+    {
+      "id": "naze-naha",
+      "ports": [
+        "naze",
+        "naha-marix"
+      ],
+      "operator": "マリックスライン",
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "service": "vehicle-ferry",
+      "minutes": null,
+      "boarding": "operator-check",
+      "source": "https://marixline.com/price_schedule/checked_and_special_baggage_fare_table_and_pet_cabin_fee_table/",
+      "notes": "途中寄港、特殊手荷物予約必須。 予約・受付時間・車両条件は公式確認。",
+      "bidirectional": true,
+      "reviewed": "2026-12-17",
+      "fare": null,
+      "sailingStatus": "unknown",
+      "seaGeometry": null
+    }
+  ],
+  "excluded": []
+}
