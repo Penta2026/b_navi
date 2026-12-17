@@ -23,3 +23,5 @@ jobs:
           name: akashi-osm-reference-evidence
           path: akashi-evidence/
           retention-days: 14
+
+# Second bounded collection after primary endpoint HTTP 502.
