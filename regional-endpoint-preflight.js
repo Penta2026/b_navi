@@ -34,6 +34,7 @@ function stops(plan){
  // Only user pins. If a pin coincides with any fixed seam, leave it to the existing audit.
  const fixed=[];
  for(const s of plan.stages){
+  fixed.push(...(s.mopedStage?.via??[]));
   if(s.kind!=='road'){fixed.push(s.from,s.to);continue}
   if(s.portFrom||s.bridgeFrom||s.gateRole==='departure')fixed.push(s.from);
   if(s.portTo||s.bridgeTo||s.gateRole==='approach')fixed.push(s.to);

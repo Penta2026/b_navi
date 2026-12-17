@@ -33,8 +33,7 @@ function validate(record,deps){
  const plan=policy.plan(spec),selection=Object.fromEntries(plan.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id===crossing)]));
  let rebuilt=phase4?connector.compile({...spec,data:connectorData}):runner.compile({...spec,selection,approvals:[crossing]});
  if(p.endpointBindings){
-  if(phase4)throw Error('橋梁共通道路接続は未対応');
-  const region=q=>hint(q).region;
+  const region=q=>phase4?(root.BNaviRegionalShikoku||(typeof require==='function'?require('./regional-shikoku.js'):null)).mainland(q)||hint(q).region:hint(q).region;
   rebuilt=runner.bindEndpoints(rebuilt,p.endpointBindings,(a,b)=>!!region(a)&&region(a)===region(b));
  }
  if(!rebuilt.executable||!same(p,rebuilt))throw Error('保存計画と現行横断条件が一致しません');

@@ -115,7 +115,7 @@ function fixedEnd(s,side){return s.kind!=='road'||(side==='from'?s.portFrom||s.b
 function bindEndpoints(plan,bindings,sameRegion){
  if(!Array.isArray(bindings)||!bindings.length)return plan;
  if(!plan?.executable||!['dig','guide'].includes(plan.context?.journey)||!Array.isArray(plan.points)||plan.points.length<3||!eq(plan.points[0],plan.points.at(-1))||plan.endpointBindings||typeof sameRegion!=='function'||bindings.length>plan.points.length-1)throw Error('共通道路接続の計画条件不正');
- const p=clone(plan),map=new Map(),fixed=p.stages.flatMap(s=>['from','to'].filter(side=>fixedEnd(s,side)).map(side=>s[side]));
+ const p=clone(plan),map=new Map(),fixed=p.stages.flatMap(s=>[...['from','to'].filter(side=>fixedEnd(s,side)).map(side=>s[side]),...(s.mopedStage?.via??[])]);
  for(const b of bindings){
   if(!b||!Number.isInteger(b.index)||b.index<0||b.index>=p.points.length-1||map.has(b.index)||!valid(b.requested)||!valid(b.road)||!eq(b.requested,p.points[b.index])||!Number.isSafeInteger(b.wayId)||b.wayId<=0||!sameRegion(b.requested,b.road)||meters(b.requested,b.road)>BIND_LIMIT||Math.round(meters(b.requested,b.road))!==b.meters)throw Error('共通道路接続の座標・距離不正');
   if(fixed.some(q=>eq(q,b.requested)||eq(q,b.road))||p.points.some((q,i)=>i!==b.index&&!(b.index===0&&i===p.points.length-1)&& (eq(q,b.requested)||meters(q,b.road)<1)))throw Error('固定接続・重複地点は共通化できません');
@@ -127,6 +127,10 @@ function bindEndpoints(plan,bindings,sameRegion){
   if(fixedEnd(s,side))continue;
   const index=p.points.findIndex(q=>eq(q,s[side])),b=map.get(index);
   if(!b)continue;
+  if(s.mopedStage){
+   if(s.mopedStage[side+'Role']!=='user'||!eq(s.mopedStage[side],s[side]))throw Error('原付橋接続の固定点は変更できません');
+   s.mopedStage[side]=b.road.slice();
+  }
   s[side]=b.road.slice();s[side==='from'?'sharedFrom':'sharedTo']=index;
   const n=counts.get(index)||{from:0,to:0};n[side]++;counts.set(index,n);
  }
