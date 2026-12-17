@@ -56,3 +56,13 @@ test('same island routes stay unchanged; closed DIG required; ferry port names a
  assert.throws(()=>p.plan({points:[H,S],regions:['honshu','shikoku'],vehicle:0,journey:'dig',style:'smart'}));
  for(const edge of p.CROSSINGS){assert.equal(edge.operatingStatus,'unverified');assert.equal(edge.confirmationRequired,true);assert.equal(typeof edge.ports[0],'string');}
 });
+
+test('Kanmon coastal interior hint does not classify water or other islands',()=>{
+ const h=p.makeLandHints(JSON.parse(fs.readFileSync('data/japan_coast_reference.json')));
+ const hint=x=>p.kanmonLandHint(h,x);
+ for(const [x,region] of [[[34.397,132.459],'honshu'],[[34.38,132.46],'honshu'],[[33.883,130.875],'kyushu']])assert.equal(hint(x).region,region);
+ assert.equal(hint([34,133.5]).region,null);
+ const q=[34.38,132.46],k=[33.883,130.875],points=[q,k,q];
+ const plan=p.plan({points,regions:points.map(x=>hint(x).region),vehicle:2,journey:'dig',style:'luxury',ferryPolicy:'avoid',highwayPolicy:'avoid'});
+ assert.equal(plan.legs.length,2);assert.ok(plan.legs.every(l=>l.candidates.some(c=>c.crossings.length===1&&c.crossings[0].id==='kanmon-road')));
+});
