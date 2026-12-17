@@ -68,7 +68,13 @@ function checkResult(stage,result,context){
  if(stage.kind==='highway-diagnostic'&&(context.diagnosticOnly!==true||context.vehicle!==2||stage.referenceOnly!==true||result.profile!==context.profile))throw Error('高速道路試験条件不一致');
  const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
  const limit=stage.kind==='highway'&&stage.crossingId==='kanmon-highway'?12:stage.kind==='highway'&&['seto-highway','akashi-naruto'].includes(stage.crossingId)?15:['seto-highway','akashi-naruto'].includes(stage.crossingId)?30:stage.referenceOnly?120:300;
- if(meters(result.points[0],stage.from)>limit||meters(result.points.at(-1),stage.to)>limit)throw Error('指定区間の端点と経路が一致しません');
+ // IC seams remain 30m, but original user pins use the ordinary road
+ // tolerance. Never connect the gap with synthetic geometry; loop closure
+ // and stage joins retain their existing 30m limit.
+ const icRoad=stage.kind==='road'&&['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId);
+ const startLimit=icRoad&&stage.gateRole==='approach'?300:limit,endLimit=icRoad&&stage.gateRole==='departure'?300:limit;
+ const startGap=meters(result.points[0],stage.from),endGap=meters(result.points.at(-1),stage.to);
+ if(startGap>startLimit||endGap>endLimit)throw Error('指定区間の端点と経路が一致しません（始点 '+Math.round(startGap)+'m／'+startLimit+'m、終点 '+Math.round(endGap)+'m／'+endLimit+'m）');
  if(road){
   if(result.profile!==context.profile||typeof result.gpx!=='string'||!result.gpx||!Array.isArray(result.cues)||result.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=result.points.length||!eq(c.point,result.points[c.offset])))throw Error('道路BRF・GPX・案内指示の整合性が不正です');
  }else if(result.gpx!=null||!Array.isArray(result.cues)||result.cues.length||result.referenceOnly!==true)throw Error('非走行区間を走行GPX・案内指示に混入できません');
