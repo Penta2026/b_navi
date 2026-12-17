@@ -300,3 +300,10 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - regional-ferry-national-region.js は既存Natural Earth 1:50mの北海道・九州・佐渡・奄美大島・沖縄本島の輪郭。粗い島ヒントのみ。regional-shikoku.jsの判定を改変しない。直島等の小島の直接分類、同じ島内の長距離船、海岸付近の曖昧な地点は未対応。既知の全国地域間で候補なしの場合は海を道路にしない。関門のみ道路選択は従来処理へ、関門と船の混合は計算拒否（未統合）。
 - ポップアップに全国航路・公式情報と「港接続未検証」を表示し、未監査候補の経路計算ボタンを無効化。既存の瀬戸内12港は変更なし。コンパイルも実道路資料・両方向監査のない港を拒否。回帰49989582442 82/82合格（失敗0・skip0）。実ブラウザの受入と全国の実通信は未確認。
 - 次の港道路監査対象の初回4施設（三崎・佐賀関・青函フェリー青森/函館）の公式アクセス情報と検索窓を data/ferry_port_research.json に登録、収集run 49989809221。まだ全国追加分の走行計算を開放しない。mainはヘッダ表示修正のみ、19BRF維持。
+
+
+## Phase 5.5: national ferry port coverage (2026-12-17)
+- Scope: 35 registered major ferry legs, 57 operator/terminal identities; smaller island ferry expansion deferred. Ordinary BRouter routing remains the island-local path. No live sailing/space lookup. No BRF changes or main deployment.
+- All 57 public-road handoff references and 114 approach/departure 125cc checks passed. National references/audits are separately versioned; shared physical handoffs reuse evidence only with matching source and exact gate/probe nodes/ways. Road handoffs are not boarding ramps; follow terminal staff instructions. Runs 49990698355, 49992167135, 49993357326 plus prior 12 Setouchi terminal audits. Completeness gate in regional-ferry CI.
+- Representative real-road full journeys, run 49992563783: Seikan 50cc 8,977m, 3 stages; Koku94 125cc Dig round trip 161,651m, 6 stages, closure 0m, baseline 162,481m. 13 HTTP 200; GPX and save/restore checks passed. These are road routing checks, not actual ferry voyages or GPS field trials.
+- Chromium popup run 49993236693: 390 and 1200px passed, including island-local Sado bypass. Full app field/GPS acceptance, mixed Kanmon/ferry itinerary and per-route live full-trip verification remain separate. Development branch v56-dev15.7.2.
