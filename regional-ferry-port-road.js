@@ -6,15 +6,15 @@ const dist=(a,b)=>Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos((a[0
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=20&&p[0]<=46&&p[1]>=122&&p[1]<=154;
 const fail=m=>{throw Error('港道路接続：'+m)};
 const bad=t=>['access','vehicle','motor_vehicle','motorcycle','moped','mofa'].some(k=>['no','private','customers','destination'].includes(t[k]))||t.motorroad==='yes'||t.toll==='yes'||t.route==='ferry'||t.bridge==='yes'||Object.keys(t).some(k=>/^(access|vehicle|motor_vehicle|motorcycle|moped|mofa|oneway):conditional$/.test(k));
-function point(n){
- if(!n||!Number.isSafeInteger(n.node)||n.node<=0||!Number.isSafeInteger(n.way)||n.way<=0||!valid(n.point)||!n.tags||!/^(trunk|primary|secondary|tertiary|unclassified|residential)(_link)?$/.test(n.tags.highway||'')||bad(n.tags))fail('公道参照点不正');
+function point(n,allowService=false){
+ if(!n||!Number.isSafeInteger(n.node)||n.node<=0||!Number.isSafeInteger(n.way)||n.way<=0||!valid(n.point)||!n.tags||(!/^(trunk|primary|secondary|tertiary|unclassified|residential)(_link)?$/.test(n.tags.highway||'')&&!(allowService&&n.tags.highway==='service'&&!n.tags.service&&!n.tags.area))||bad(n.tags))fail('公道参照点不正');
 }
 function catalogue(raw,ferry){
  if(raw?.schema!==1||typeof raw.revision!=='string'||!Array.isArray(raw.ports))fail('資料形式');
  const refs=new Map();
  for(const p of raw.ports){
   if(refs.has(p.id)||!ferry.port(p.id)||p.status!=='research-only'||p.kind!=='land-road-handoff'||!/^[a-f0-9]{64}$/.test(p.sourceSha256)||!p.note||!Array.isArray(p.vehicleClasses)||!p.vehicleClasses.length||p.vehicleClasses.some(v=>![0,1,2].includes(v)||!ferry.routes().some(r=>r.ports.includes(p.id)&&r.vehicleClasses.includes(v))))fail('港資料不正');
-  point(p.gate);point(p.probe);const d=dist(p.gate.point,p.probe.point);if(d<50||d>2000)fail('試験点距離不正');
+  point(p.gate,['kobe','uno'].includes(p.id));point(p.probe);const d=dist(p.gate.point,p.probe.point);if(d<50||d>2000)fail('試験点距離不正');
   refs.set(p.id,clone(p));
  }
  return {revision:raw.revision,port:id=>refs.has(id)?clone(refs.get(id)):null,ports:()=>[...refs.values()].map(clone)};
