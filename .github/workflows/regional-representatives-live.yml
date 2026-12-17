@@ -1,0 +1,30 @@
+name: Regional all vehicles representative live
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-representatives-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regional-public-trip-live
+  cancel-in-progress: false
+jobs:
+  trip:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/probe_regional_full_trip_live.cjs
+      - run: node tools/probe_regional_full_trip_live.cjs --representatives
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-representatives-evidence
+          path: regional-trip-evidence/
+          if-no-files-found: ignore
+          retention-days: 14

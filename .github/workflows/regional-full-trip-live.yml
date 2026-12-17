@@ -1,8 +1,5 @@
 name: Regional full trip live smoke
 on:
-  push:
-    branches: [feature/regional-route-planner-phase3]
-    paths: ['.github/workflows/regional-full-trip-live.yml','tools/probe_regional_full_trip_live.cjs']
   workflow_dispatch:
 permissions:
   contents: read

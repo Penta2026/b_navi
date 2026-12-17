@@ -14,6 +14,15 @@ const cases=[
 // Retry only the failed Dig test with an explicitly revised test fixture.
 // This is NOT automatic snapping or modification of a real user's waypoint.
 let selected=cases;
+const roadD=[34.074044,130.945816]; // actual successful Dig start/end, run 49942814231
+const sampleOptions={...custom.preferences,view:'scenic',ride:'cruise',cruiseWidth:'onehalf',backroad:true};
+const representatives=[
+ {id:'guide-50-beginner',vehicle:0,journey:'guide',style:'beginner',points:[roadD,K],regions:['honshu','kyushu'],custom,crossing:'kanmon-walk',limit:3},
+ {id:'guide-125-explore',vehicle:1,journey:'guide',style:'explore',points:[roadD,K],regions:['honshu','kyushu'],custom:{preferences:sampleOptions},crossing:'kanmon-road',limit:5},
+ {id:'dig-50-adventure',vehicle:0,journey:'dig',style:'adventure',points:[roadD,K,roadD],regions:['honshu','kyushu','honshu'],custom:{preferences:{...sampleOptions,terrain:'auto'}},crossing:'kanmon-walk',limit:5},
+ {id:'dig-125-luxury',vehicle:1,journey:'dig',style:'luxury',points:[roadD,K,roadD],regions:['honshu','kyushu','honshu'],custom:{preferences:{...custom.preferences,terrain:'auto'}},crossing:'kanmon-road',limit:8},
+ {id:'guide-big-fast-tunnel',vehicle:2,journey:'guide',style:'fasttravel_priority',points:[K,roadD],regions:['kyushu','honshu'],custom:{preferences:sampleOptions},crossing:'kanmon-road',limit:5}
+];
 if(process.argv[2]==='--dig-road-fixture'){
  const dir=process.argv[3];if(!dir)throw Error('previous evidence directory required');
  const prior=JSON.parse(fs.readFileSync(path.join(dir,'dig-big-smart-report.json'),'utf8'));
@@ -23,18 +32,23 @@ if(process.argv[2]==='--dig-road-fixture'){
  if(!Number.isFinite(distance)||distance<650||distance>750)throw Error('unexpected prior road point');
  selected=[{...cases[1],id:'dig-big-smart-road-fixture',points:[snapped,K,snapped],fixture:{original:D,revised:snapped,sourceRun:49942519920,sourceStage:'s1',offsetMeters:distance}}];
  console.log('REVISED_TEST_FIXTURE='+JSON.stringify(selected[0].fixture));
-}else if(process.argv[2])throw Error('unknown option');
+}else if(process.argv[2]==='--representatives')selected=representatives;
+else if(process.argv[2])throw Error('unknown option');
 const folder='regional-trip-evidence';fs.mkdirSync(folder,{recursive:true});
 const save=(name,v)=>fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify(v,null,2)+'\n');
-let lastEnd=0,serviceStopped=false;
+let lastEnd=0,serviceStopped=false,externalCalls=0;
+const globalLimit=selected.reduce((n,t)=>n+t.limit,0);
 async function run(test){
  const report={id:test.id,points:test.points,regions:test.regions,journey:test.journey,style:test.style,vehicle:test.vehicle,custom:test.custom,fixture:test.fixture??null,requests:[],status:'not-run',navigable:false,startedAt:new Date().toISOString()};
+ const crossing=test.crossing??'kanmon-highway';report.crossing=crossing;
  let stageId=null;
- const spec={...test,options:{custom:test.custom,request:{}},ferryPolicy:'avoid',highwayPolicy:'ask',catalogue:g.createCatalogue(require('../data/regional_gateways.json')),profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v1',enableKanmonIC:true};
- const plan=policy.plan(spec),selection=Object.fromEntries(plan.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(c=>c.crossings.length===1&&c.crossings[0].id==='kanmon-highway')]));
- const compiled=runner.compile({...spec,selection,approvals:['kanmon-highway']});
+ const spec={...test,options:{custom:test.custom,request:{}},ferryPolicy:'avoid',highwayPolicy:crossing==='kanmon-highway'?'ask':'avoid',catalogue:g.createCatalogue(require('../data/regional_gateways.json')),profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v1',enableKanmonIC:crossing==='kanmon-highway'};
+ const plan=policy.plan(spec),selection=Object.fromEntries(plan.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(c=>c.crossings.length===1&&c.crossings[0].id===crossing)]));
+ const compiled=runner.compile({...spec,selection,approvals:[crossing]});
  report.profile=compiled.context.profile;report.stages=compiled.stages;save(test.id+'-report',report);
  if(!compiled.executable)throw Error('compile unresolved: '+JSON.stringify(compiled.unresolved));
+ const kind=crossing==='kanmon-walk'?'push-walk':crossing==='kanmon-road'?'road-tunnel':'highway';
+ if(compiled.stages.filter(s=>s.kind===kind).length!==(test.journey==='dig'?2:1)||compiled.stages.some(s=>s.kind!=='road'&&s.kind!==kind))throw Error('wrong crossing stages');
  const net=async(url,o={})=>{
   const u=new URL(url);
   if(u.origin==='https://penta2026.github.io'&&u.pathname.startsWith('/b_navi/profiles/')&&u.pathname.endsWith('.brf')){
@@ -42,10 +56,10 @@ async function run(test){
    return new Response(fs.readFileSync(path.join('profiles',report.profile+'.brf'),'utf8'));
   }
   if(u.origin!=='https://brouter.de'||!['/brouter','/brouter/profile'].includes(u.pathname))throw Error('unexpected endpoint');
-  if(serviceStopped||report.requests.length>=test.limit){serviceStopped=true;throw Object.assign(Error('Public service test stopped; no retry'),{code:'BROUTER_BACKOFF'})}
+  if(serviceStopped||report.requests.length>=test.limit||externalCalls>=globalLimit){serviceStopped=true;throw Object.assign(Error('Public service test stopped; no retry'),{code:'BROUTER_BACKOFF'})}
   const delay=Math.max(0,5000-(Date.now()-lastEnd));if(delay)await new Promise(r=>setTimeout(r,delay));
   const item={stageId,phase:o.method==='POST'?'profile':'route',startedAt:new Date().toISOString()};
-  report.requests.push(item);
+  report.requests.push(item);externalCalls++;
   if(o.method==='POST')item.brfSha256=crypto.createHash('sha256').update(o.body).digest('hex');
   else item.lonlats=u.searchParams.get('lonlats');
   try{
@@ -64,6 +78,11 @@ async function run(test){
  }});
  const result=await session.resume();
  report.status=result.status;report.finishedAt=new Date().toISOString();report.meters=result.results.reduce((n,x)=>n+x.result.meters,0);
+ report.roadMeters=result.results.filter(x=>x.stage.kind!=='push-walk').reduce((n,x)=>n+x.result.meters,0);
+ report.referenceWalkMeters=result.meters-report.roadMeters;
+ report.liveRoadStages=result.results.filter(x=>x.stage.kind!=='push-walk').length;
+ for(const {stage,result:r} of result.results)if(stage.kind==='push-walk'&&(r.gpx!==null||r.cues.length||r.referenceOnly!==true))throw Error('walking reference mixed with riding guidance');
+ if(result.status==='complete'&&test.journey==='dig'){const a=result.results[0].result.points[0],b=result.results.at(-1).result.points.at(-1);report.loopClosureMeters=Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos(a[0]*Math.PI/180));if(report.loopClosureMeters>30){report.status='failed';report.closureFailure='loop endpoint gap exceeds 30m';}}
  if(result.status==='complete'&&(result.completed!==compiled.stages.length||result.navigable!==false))throw Error('invalid completion');
  save(test.id+'-report',report);console.log('TRIP_RESULT='+JSON.stringify(report));
  return report;
