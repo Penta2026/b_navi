@@ -1,0 +1,18 @@
+name: Shikoku phase 4 planning regression
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  planning:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-shikoku.js && node --check shimanami-web-router.js && node --check sw.js
+      - run: node --test tests/regional-shikoku.test.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
