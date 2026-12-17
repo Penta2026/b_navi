@@ -8,5 +8,13 @@ function inside(p,ring){let hit=false;for(let i=0,j=ring.length-1;i<ring.length;
 function mainland(p){if(!valid(p))return null;const m=Object.keys(rings).filter(k=>inside(p,rings[k]));return m.length===1?m[0]:null}
 function pair(a,b){const x=mainland(a),y=mainland(b);return x&&y&&x!==y?{from:x,to:y}:null}
 function smallGroups(a,b){const q=pair(a,b);return q?[q.from==='honshu'?-1:7,q.to==='honshu'?-1:7]:null}
-const api=Object.freeze({mainland,pair,smallGroups});root.BNaviRegionalShikoku=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+// Called only after the eastern corridor has been selected (phase 4.4).
+// A ferry candidate is not a verified sailing or an automatic road route.
+function easternCrossing(vehicle,{ferryPolicy='prefer'}={}){
+ if(![0,1,2].includes(vehicle)||!['prefer','alternative','avoid'].includes(ferryPolicy))throw Error('車種・航路条件不正');
+ if(vehicle===2)return {id:'akashi-naruto',kind:'highway',requiresVerification:true};
+ if(ferryPolicy==='avoid')return {id:null,kind:'unresolved',reason:'125cc以下は明石・大鳴門橋を通行できません。フェリー回避中。しまなみへの自動迂回はしません。'};
+ return {id:'kobe-takamatsu',kind:'ferry',requiresVerification:true,requiresApproval:true,navigable:false,alternatives:[]};
+}
+const api=Object.freeze({mainland,pair,smallGroups,easternCrossing});root.BNaviRegionalShikoku=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
