@@ -8,7 +8,7 @@ test('single row: plus minus GPS crosshair radar heading', () => {
  const top = html.match(/<div class="map-control-row map-control-row-top">([\s\S]*?)<\/div>/);
  assert.ok(top, 'control row present');
  const ids = [...top[1].matchAll(/id="([^"]+)"/g)].map(x=>x[1]);
- assert.deepEqual(ids,['zoom-in','zoom-out','map-location','center-hiroshima','nav-radar-toggle','orientation-toggle','compass-reset']);
+ assert.deepEqual(ids,['zoom-in','zoom-out','map-location','center-hiroshima','nav-radar-toggle','map-weather-radar-toggle','orientation-toggle','compass-reset']);
  assert.match(top[1],/id="nav-radar-toggle"[^>]*>📡<\/button>/);
  assert.doesNotMatch(top[1],/📡 レーダー/);
 });

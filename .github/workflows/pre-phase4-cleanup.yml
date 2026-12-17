@@ -1,0 +1,25 @@
+name: Pre phase 4 regression cleanup
+on:
+  push:
+    branches: [fix/pre-phase4-regression]
+permissions:
+  contents: read
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/test_*.cjs tests/*.test.cjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install --disable-pip-version-check playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - run: python tests/browser_manual_detour.py

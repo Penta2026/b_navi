@@ -6,8 +6,11 @@ const path=require('node:path');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 test('free ride hides rendered guidance geometry without clearing planned routes or S/G',()=>{
  const a=read('app.js');
- assert.match(a,/const paths=document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:state\.routes/);
- assert.match(a,/map\.setData\(paths,getMarkers\(\),state\.location\)/);
+ const vm=require('node:vm'),body=a.slice(a.indexOf('function refreshMap(){'),a.indexOf('function persist(){'));
+ const routes=[{type:'road',points:[[1,2],[3,4]]}],markers=[{symbol:'S'},{symbol:'G'}];let free=true,shown;
+ const ctx={window:{BNaviJourneyMode:{isDig:()=>false}},document:{body:{classList:{contains:()=>free}}},state:{routes,location:null},routeComparisonMapPaths:()=>routes,getMarkers:()=>markers,map:{setData:(...args)=>shown=args}};
+ vm.runInNewContext(body+';refreshMap()',ctx);assert.equal(shown[0].length,0);assert.equal(shown[1],markers);assert.equal(ctx.state.routes,routes);
+ free=false;vm.runInNewContext('refreshMap()',ctx);assert.equal(shown[0],routes);
  assert.match(a,/symbol:'S'/);
  assert.match(a,/symbol:'G'/);
 });

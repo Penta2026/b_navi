@@ -5,7 +5,7 @@ const part=src.slice(src.indexOf('function loadIslandGuidance('),src.indexOf('fu
 const loc=[34.0,133.0],end=[34.001,133.0],next=[34.005,133.0];
 const state={islandLegs:[{name:'first',points:[loc,end],turnCues:[],bridgeAfter:true},{name:'second',points:[next,[34.006,133]],turnCues:[]}],islandIndex:0,awaitingBridge:false,navActive:true,location:null,gpsAccuracy:5,cumKm:[],saidCues:new Set()};
 const nodes={'nav-status':{textContent:''}};
-const sandbox={state,km:(a,b)=>{const r=Math.PI/180,d=(b[0]-a[0])*r;return Math.abs(d)*6371;},$:id=>nodes[id],speak:t=>sandbox.spoken.push(t),spoken:[],window:{speechSynthesis:{cancel:()=>{}}},cueText:x=>x};
+const sandbox={state,km:(a,b)=>{const r=Math.PI/180,d=(b[0]-a[0])*r;return Math.abs(d)*6371;},$:id=>nodes[id],speak:t=>sandbox.spoken.push(t),spoken:[],weatherProgress(){},window:{speechSynthesis:{cancel:()=>{}}},cueText:x=>x};
 vm.createContext(sandbox);vm.runInContext(part,sandbox);
 sandbox.loadIslandGuidance(0);
 state.location=[34.0009,133];sandbox.updateShimanamiGuidance();assert.equal(state.awaitingBridge,true,'must pause at island end');

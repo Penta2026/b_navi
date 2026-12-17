@@ -13,7 +13,7 @@ function harness({freeRide=false,active=false,hasPlan=true,clearError=null}={}){
   start:{value:hasPlan?'34.41,133.2':''},goal:{value:hasPlan?'34.07,133.0':''},
   calculate:{disabled:false},'offline-status':{textContent:''},
   vehicle:{value:'1'},mode:{value:'2'},
-  'route-clear-confirm-description':{textContent:''}
+  'route-clear-confirm-description':{textContent:''},'route-preference-body':{hidden:false}
  };
  const dialog={open:false,
   showModal(){this.open=true;events.push(['dialog.showModal'])},
@@ -26,7 +26,7 @@ function harness({freeRide=false,active=false,hasPlan=true,clearError=null}={}){
   routeType:hasPlan?'shimanami':null,navActive:active,activeTargets:[[1,2]],
   targetIndex:1,lastInputHash:'old-value',activeRouteTuning:'something',customRouting:true};
  const ctx={
-  state,$:id=>fields[id],
+  state,$:id=>fields[id],currentPreferences:()=>({view:'normal',ride:'normal',cruiseWidth:'standard',backroad:false,coast:false,signalUltra:false}),BNaviRouteTuning:require('../route-tuning.js'),customEnabled:false,biwakoBridgeSelected:false,tuningByVehicle:[null,null,null],routePreferences:null,routeComparisonActiveId:null,routeComparisonRecordedVersion:0,routeComparisonVersion:0,routeComparisonPathCache:null,renderRouteComparison(){},storeTuning(){},updateTuningUI(){},updateCustomRouteUI(){},updatePolicy(){},localStorage:{setItem(){}},
   window:{BNaviRideMode:{getMode:()=>freeRide?'free':'off'},
    confirm(){throw Error('Browser confirm must not be called inside installed PWA')}},
   document:{body:{classList:{contains:key=>key==='free-ride-active'&&freeRide}}},
@@ -59,7 +59,7 @@ test('route-clear button remains beside search, opens explicit accessible app mo
  assert.match(html,/<dialog id="route-clear-confirm-dialog"[^>]*aria-labelledby="route-clear-confirm-title"[^>]*aria-describedby="route-clear-confirm-description"/);
  assert.match(html,/id="route-clear-dialog-cancel" class="secondary">キャンセル/);
  assert.match(html,/id="route-clear-dialog-confirm" class="route-clear-confirm-accept">クリアする/);
- assert.match(html,/保存済みのマイルート、走行記録、地図データは消えません/);
+ assert.match(html,/保存済みマイルート・名前付き設定・走行記録・地図データは消えません/);
  assert.match(css,/\.route-quick\{display:grid;grid-template-columns:minmax\(0,1fr\) auto/);
  assert.match(css,/\.route-clear-confirm-dialog\{box-sizing:border-box/);
  assert.match(js,/bindFullRouteClear\(\);/);
@@ -70,7 +70,7 @@ test('real button click -> dialog -> confirm clears input, routes and autosaved 
  h.clickClear();
  assert.equal(h.dialog.open,true,'clear button should open a visible app dialog');
  assert.equal(h.fields.start.value,'34.41,133.2','dialog itself must not remove points');
- assert.match(h.fields['route-clear-confirm-description'].textContent,/出発地・目的地・経由地/);
+ assert.match(h.fields['route-clear-confirm-description'].textContent,/地点・経由地・現在のルートと追加オプション/);
  h.clickConfirm();
  await h.tick();
  assert.equal(h.dialog.open,false);
@@ -118,7 +118,7 @@ test('error while deleting autosave still clears screen and reports error',async
  assert.ok(h.events.some(x=>x[0]==='message'&&x[2]===true));
 });
 test('stale route calculation and startup restore are guarded after clearing',()=>{
- assert.match(js,/async function calculate\(\)\{const version=\+\+routePlanVersion;/);
+ assert.match(js,/async function calculate\(\)\{[^\n]*const version=\+\+routePlanVersion;/);
  assert.match(js,/if\(version!==routePlanVersion\)return;\s*routeView\('shimanami'/);
  assert.match(js,/if\(version!==routePlanVersion\)return;\s*const mime=response/);
  assert.match(js,/if\(version===routePlanVersion\)btn.disabled=false/);
@@ -133,6 +133,6 @@ test('clear deletes only temporary last-route and serializes earlier autosave wr
  assert.match(store,/let writeChain=Promise.resolve\(\)/);
  assert.match(store,/clear:\(\)=>enqueueWrite\(remove\)/);
  const sw=read('sw.js');
- assert.match(sw,/bnavi-pc-pwa-20261124-biwako-bridge-v1/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
  assert.match(sw,/'\.\/offline-route-store.js'/);
 });

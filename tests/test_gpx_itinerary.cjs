@@ -9,13 +9,15 @@ test('GPX routepoint itinerary is interpreted as ordered S/V/G, not straight roa
  assert.match(core,/via:points\.slice\(1,-1\)/);
  assert.match(transfer,/const itinerary=BNaviGpxItinerary\.parse\(doc\)/);
  assert.match(transfer,/state\.via=itinerary\.via\.map\(coords\)/);
- assert.match(transfer,/await calculateImportedItinerary\(\)/);
+ assert.match(transfer,/itineraryCalcButton\.addEventListener\('click',calculateImportedItinerary\)/);
+ assert.match(transfer,/if\(itinerary\)\{applyItinerary\(itinerary,file\.name\|\|'GPX'\);return;\}/);
+ const apply=transfer.slice(transfer.indexOf('function applyItinerary('),transfer.indexOf('async function ingestFile('));assert.doesNotMatch(apply,/\bcalculate(?:ImportedItinerary)?\(/);
 });
 test('GPX named stops render and keep retry option; true tracks remain separate',()=>{
  const ui=read('index.html'),sw=read('sw.js');
  assert.match(ui,/id="gpx-itinerary-list"/);
  assert.match(ui,/id="gpx-itinerary-calculate"/);
- assert.ok(ui.indexOf('src="./gpx-itinerary-core.js"')<ui.indexOf('src="./gpx-transfer.js"'));
+ assert.ok(ui.indexOf('src="./gpx-itinerary-core.js"')<ui.indexOf('src="./gpx-transfer.js?v='));
  assert.match(sw,/'.\/gpx-itinerary-core\.js'/);
  assert.match(read('gpx-transfer.js'),/if\(trks\.length\)/);
 });

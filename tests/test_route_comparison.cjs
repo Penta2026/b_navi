@@ -65,14 +65,14 @@ test('app records only successful calculated normal routes, not reroutes or impo
  assert.match(app,/function clearRouteComparison\(\)/);
  assert.match(app,/routeComparisonActiveId=null;routeComparisonRecordedVersion=-1;/);
  assert.match(app,/Keep comparison history across full route clears/);
- assert.match(app,/document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:routeComparisonMapPaths\(\)/);
+ assert.match(app,/document\.body\.classList\.contains\('free-ride-active'\)\?\[\]:window\.BNaviJourneyMode\?\.isDig\(\)\?[^\n]+:routeComparisonMapPaths\(\)/);
 });
 test('PWA loads comparison module before application and caches same build',()=>{
- const ver='20261209-purpose-note-v41';
- assert.match(app,/BNAVI_RUNNING_VERSION='v41'/);
- assert.ok(html.indexOf('route-comparison.js?v='+ver)<html.indexOf('app.js?v='+ver));
+ const ver=html.match(/src="\.\/route-comparison\.js\?v=([^"]+)"/)[1],appVer=html.match(/src="\.\/app\.js\?v=([^"]+)"/)[1];
+ assert.match(app,/BNAVI_RUNNING_VERSION='v\d+(?:-dev\d+(?:\.\d+)*)?'/);
+ assert.ok(html.indexOf('route-comparison.js?v='+ver)<html.indexOf('app.js?v='+appVer));
  assert.match(sw,new RegExp('route-comparison\\.js\\?v='+ver));
- assert.match(sw,new RegExp('bnavi-pc-pwa-'+ver));
+ assert.ok(sw.includes('bnavi-pc-pwa-'+appVer));assert.ok(sw.includes('app.js?v='+appVer));
  assert.match(html,/id="route-compare-list"/);
  assert.match(html,/id="route-compare-overlay"/);
  assert.match(html,/id="route-compare-clear"/);

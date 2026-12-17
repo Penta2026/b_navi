@@ -2,6 +2,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const coast=require('../coast-route.js');
+// Isolate production endpoint cooldown and cached candidate state between independent mocked trips.
+function freshCoast(){delete require.cache[require.resolve('../coast-route.js')];return require('../coast-route.js')}
 function fixture(){
  const start=[35.395,135.45],goal=[35.49,136.51],elements=[];
  for(const [i,t] of [.25,.5,.75].entries()){
@@ -17,13 +19,13 @@ test('the forced coast planner inserts mandatory real shoreline road waypoints',
  const {start,goal,elements}=fixture();let queries=0;
  const mock=async(url,options)=>{
   queries++;
-  assert.match(url,/overpass.*interpreter/);
-  const query=options.body.toString();
+  assert.match(url,/^https:\/\/[^/]+\/api\/interpreter$/);
+  const query=options.body.get('data');
   if(query.includes('natural'))return {ok:true,json:async()=>({elements:elements.filter(x=>x.tags.natural==='coastline')})};
   assert.match(query,/around:1900/);
   return {ok:true,json:async()=>({elements:elements.filter(x=>x.tags.highway)})};
  };
- const plan=await coast.plan([start,goal],mock);
+ const plan=await freshCoast().plan([start,goal],mock);
  assert.equal(queries,2);
  assert.equal(plan.anchors.length,3);
  assert.deepEqual(plan.points,[start,...plan.anchors,goal]);
@@ -72,9 +74,9 @@ test('PWA loads the offline coast corridor before app and caches static referenc
  const root=path.join(__dirname,'..'),html=fs.readFileSync(path.join(root,'index.html'),'utf8');
  const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
  const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
- assert.ok(html.indexOf('coast-corridor.js?v=20261208-coastal-corridor-v34')<html.indexOf('app.js?v=20261208-coastal-corridor-v34'));
+ const coastScript=html.match(/src="(\.\/coast-corridor\.js\?v=[^"]+)"/)[1],appScript=html.match(/src="(\.\/app\.js\?v=[^"]+)"/)[1];assert.ok(html.indexOf(coastScript)<html.indexOf(appScript));assert.ok(sw.includes(coastScript)&&sw.includes(appScript));
  assert.match(sw,/data\/japan_coast_reference\.json/);
- assert.match(sw,/bnavi-pc-pwa-20261208-coastal-corridor-v34/);
+ assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
  assert.match(app,/BNaviCoastCorridor\.scoreTrack\(baseline\.track\.points,coastData\)/);
 });
 test('coast mode never asks permission for distance detour or calls public Overpass',()=>{
@@ -133,12 +135,12 @@ test('public Overpass HTTP 502 switches to another host and preserves coastline 
  const fake=async(url,options)=>{
   requests++;hosts.push(new URL(url).hostname);
   if(url.includes('private.coffee')&&requests===1){failures++;return {ok:false,status:502};}
-  const query=options.body.toString();
+  const query=options.body.get('data');
   return {ok:true,json:async()=>({elements:query.includes('natural')?
    elements.filter(e=>e.tags.natural==='coastline'):
    elements.filter(e=>e.tags.highway)})};
  };
- const plan=await coast.plan([start,goal],fake);
+ const plan=await freshCoast().plan([start,goal],fake);
  assert.equal(failures,1);
  assert.equal(plan.anchors.length,3);
  assert.ok(hosts.some(host=>host!=='overpass.private.coffee'));
@@ -165,12 +167,12 @@ test('HTML/XML 200 responses fail over without leaking JSON SyntaxError to users
  const fake=async(url,options)=>{
   calls++;
   if(calls===1)return {ok:true,json:async()=>{throw new SyntaxError('Unexpected token <')}};
-  const q=options.body.toString();
+  const q=options.body.get('data');
   return {ok:true,json:async()=>({elements:q.includes('natural')?
    elements.filter(x=>x.tags.natural==='coastline'):
    elements.filter(x=>x.tags.highway)})};
  };
- const plan=await coast.plan([start,goal],fake);
+ const plan=await freshCoast().plan([start,goal],fake);
  assert.equal(plan.anchors.length,3);
  assert.ok(calls>=3);
 });
@@ -181,7 +183,7 @@ test('previously successful coastal candidates can be reused without Overpass',a
  try{
   const a=[start[0]+.001,start[1]+.001],b=[goal[0]+.001,goal[1]+.001];
   const first=await coast.plan([a,b],async(url,options)=>{
-   const q=options.body.toString();
+   const q=options.body.get('data');
    return {ok:true,json:async()=>({elements:q.includes('natural')?
     elements.filter(x=>x.tags.natural==='coastline'):
     elements.filter(x=>x.tags.highway)})};
