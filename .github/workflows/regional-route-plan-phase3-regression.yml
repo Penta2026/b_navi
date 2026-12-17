@@ -20,7 +20,7 @@ jobs:
       - name: Syntax and targeted regression
         run: |
           for f in app.js sw.js public-brouter-client.js regional-route-plan.js regional-gateways.js regional-stage-runner.js regional-kanmon.js regional-preview.js kanmon-highway-evidence.js; do node --check "$f" || exit 1; done
-          node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs tests/test_kanmon_highway_preview.cjs tests/test_public_brouter.cjs tests/test_kanmon_125_long.cjs tests/test_brouter_watchdog.cjs tests/test_route_coordinator.cjs tests/dig-access.test.cjs
+          node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs tests/test_regional_preview_resume.cjs tests/test_kanmon_highway_preview.cjs tests/test_public_brouter.cjs tests/test_kanmon_125_long.cjs tests/test_brouter_watchdog.cjs tests/test_route_coordinator.cjs tests/dig-access.test.cjs
       - name: Compare full suite against pinned phase 2
         if: always()
         run: |

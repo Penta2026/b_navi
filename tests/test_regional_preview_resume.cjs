@@ -3,11 +3,15 @@ const policy=require('../regional-route-plan.js'),gate=require('../regional-gate
 const code=fs.readFileSync(require.resolve('../regional-preview.js'),'utf8');
 const spec={points:[[34.074044,130.945816],[33.883,130.875],[34.074044,130.945816]],vehicle:0,journey:'dig',style:'adventure',custom:{preferences:{backroad:true}}};
 function harness(store,calls,fail,confirms=[]){
- const win={BNaviRegionalRoutePlan:policy,BNaviRegionalGateways:gate,BNaviRegionalStageRunner:runner,BNaviPublicBrouter:{kanmon125Potential:()=>true},confirm:msg=>{confirms.push(msg);return true},localStorage:store,location:{search:'?regionalPhase3=1'}};
- win.BNaviRegionalKanmon={create:(p,opts)=>runner.createSession(p,{...opts,execute:async(s,c)=>{calls.push(s.id);if(s.id==='s6'&&fail)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return {kind:s.kind,points:[s.from,s.to],meters:s.kind==='push-walk'?780:100,cues:[],gpx:s.kind==='push-walk'?null:'gpx',profile:c.profile,referenceOnly:true}},verify:async()=>true})};
+ const win={BNaviPublicBrouter:{kanmon125Potential:()=>true},confirm:msg=>{confirms.push(msg);return true},localStorage:store,location:{search:'?regionalPhase3=1'}};
  const fetch=async u=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(require.resolve('../'+u.slice(2)),'utf8'))});
- vm.runInNewContext(code,{window:win,fetch,URLSearchParams,Date,JSON,Error,Number,Array,Promise});
- return win.BNaviRegionalPreview;
+ // Load all production UMD modules in the same VM realm, as in a browser.
+ // Cross-realm prototypes are correctly rejected by the canonical JSON guard.
+ const context=vm.createContext({window:win,fetch,URLSearchParams,AbortController,calls,fail});
+ for(const file of ['regional-route-plan.js','regional-gateways.js','regional-stage-runner.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+file),'utf8'),context);
+ vm.runInContext(`window.BNaviRegionalKanmon={create:(p,opts)=>window.BNaviRegionalStageRunner.createSession(p,{...opts,execute:async(s,c)=>{calls.push(s.id);if(s.id==='s6'&&fail)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return {kind:s.kind,points:[s.from,s.to],meters:s.kind==='push-walk'?780:100,cues:[],gpx:s.kind==='push-walk'?null:'gpx',profile:c.profile,referenceOnly:true}},verify:async()=>true})}`,context);
+ vm.runInContext(code,context);
+ return {preview:spec=>vm.runInContext('window.BNaviRegionalPreview.preview(JSON.parse('+JSON.stringify(JSON.stringify(spec))+'))',context)};
 }
 function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m}}
 test('Dig reload resumes verified prefix only and clears successful checkpoint',async()=>{
