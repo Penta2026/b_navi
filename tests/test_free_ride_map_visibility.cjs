@@ -11,8 +11,10 @@ test('free ride hides rendered guidance geometry without clearing planned routes
  const ctx={window:{BNaviJourneyMode:{isDig:()=>false}},document:{body:{classList:{contains:()=>free}}},state:{routes,location:null},routeComparisonMapPaths:()=>routes,getMarkers:()=>markers,map:{setData:(...args)=>shown=args}};
  vm.runInNewContext(body+';refreshMap()',ctx);assert.equal(shown[0].length,0);assert.equal(shown[1],markers);assert.equal(ctx.state.routes,routes);
  free=false;vm.runInNewContext('refreshMap()',ctx);assert.equal(shown[0],routes);
- assert.match(a,/symbol:'S'/);
- assert.match(a,/symbol:'G'/);
+ const markerBody=a.slice(a.indexOf('function getMarkers(){'),a.indexOf('window.BNaviCanBrowseExploration='));
+ const markerCtx={window:{BNaviJourneyMode:{isDig:()=>false}},state:{via:[]},inputPoint:id=>id==='start'?[34,132]:[35,133]};
+ const actual=vm.runInNewContext(markerBody+';getMarkers()',markerCtx);
+ assert.equal(actual.map(x=>x.symbol).join(','),'S,G');
 });
 test('free ride hides the line immediately and restores it on end, not on each GPS fix',()=>{
  const r=read('ride-radar.js');

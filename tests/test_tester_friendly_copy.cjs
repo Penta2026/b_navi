@@ -38,5 +38,7 @@ test('PWA shell changes version without removing existing application modules',(
  const sw=read('sw.js'),html=read('index.html');
  assert.match(sw,/const CACHE='bnavi-pc-pwa-[^'\s]+'/);
  for(const file of ['offline-map-download.mjs','offline-map-layer.mjs','michinotochu-spot-search.js','public-brouter-client.js'])
-  {const script=html.match(new RegExp('src="(\\./'+file.replace('.','\\.')+'(?:\\?[^"]+)?)"'));assert.ok(script,file);assert.ok(sw.includes(script[1]),file);}
+  {const escaped=file.replace('.','\\.');
+  const script=file==='offline-map-layer.mjs'?read('offline-map-bridge.mjs').match(new RegExp("import\\('([^']*"+escaped+"(?:\\?[^']+)?)'\\)")):html.match(new RegExp('src="(\\./'+escaped+'(?:\\?[^"]+)?)"'));
+  assert.ok(script,file);assert.ok(sw.includes(script[1]),file);}
 });

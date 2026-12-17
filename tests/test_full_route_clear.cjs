@@ -121,9 +121,9 @@ test('stale route calculation and startup restore are guarded after clearing',()
  assert.match(js,/async function calculate\(\)\{[^\n]*const version=\+\+routePlanVersion;/);
  assert.match(js,/if\(version!==routePlanVersion\)return;\s*routeView\('shimanami'/);
  assert.match(js,/if\(version!==routePlanVersion\)return;\s*const mime=response/);
- assert.match(js,/if\(version===routePlanVersion\)btn.disabled=false/);
- assert.match(js,/async function restoreOfflineRoute\(\)\{const version=routePlanVersion;/);
- assert.match(js,/const data=await BNaviOfflineRouteStore.load\(\);if\(version!==routePlanVersion\)return/);
+ assert.match(js,/if\(version===routePlanVersion\)\{\s*btn\.disabled=false/);
+ assert.match(js,/async function restoreOfflineRoute\(\)\{if\(window\.BNaviJourneyMode\?\.isDig\(\)\)return;const version=routePlanVersion;/);
+ assert.match(js,/const data=await BNaviOfflineRouteStore.load\(\);if\(version!==routePlanVersion\|\|window\.BNaviJourneyMode\?\.isDig\(\)\)return/);
  assert.match(js,/if\(offlineSaveTimer!==null\)\{clearTimeout\(offlineSaveTimer\);offlineSaveTimer=null;\}/);
 });
 test('clear deletes only temporary last-route and serializes earlier autosave writes',()=>{
