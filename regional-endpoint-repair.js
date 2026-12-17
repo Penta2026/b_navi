@@ -122,9 +122,9 @@ async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequ
  const guard=()=>{if(!isCurrent())throw Object.assign(Error('計算条件が変更されました'),{code:'CANCELLED'})};
  const live=query===client.query&&netFetch===fetch,store=checkpointStore===undefined?(live?browserPartStore():null):checkpointStore;
  const key=runner.planKey({context:c,stage,opts,reference:CORRIDOR.sourceSha256});
- const valid=r=>r?.version===1&&r.key===key&&Number.isFinite(r.createdAt)&&clock()>=r.createdAt&&clock()-r.createdAt<PART_TTL;
+ const valid=r=>r?.version===1&&r.key===key&&Array.isArray(r.evidence?.parts)&&Number.isFinite(r.createdAt)&&clock()>=r.createdAt&&clock()-r.createdAt<PART_TTL;
  const disk=await readPartStore(store);guard();
- const candidates=[...(live&&valid(partMemory)?[partMemory]:[]),...(valid(disk)?[disk]:[])].sort((a,b)=>b.evidence.parts.length-a.evidence.parts.length);
+ const candidates=[...(valid(disk)?[disk]:[]),...(live&&valid(partMemory)?[partMemory]:[])].sort((a,b)=>b.evidence.parts.length-a.evidence.parts.length);
  for(const r of candidates){
   try{
    const saved=JSON.parse(JSON.stringify(r.evidence)),verified=replayPrefix(plan,stage,saved);
@@ -172,7 +172,7 @@ async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequ
  const result=corridorResult(plan,stage,e);
  if(live&&partMemory?.key===key)partMemory=null;
  // Remove only the matching record; avoid deleting a different tab's plan.
- try{const current=await readPartStore(store);if(current?.key===key&&isCurrent())store.removeItem(PART_STORE)}catch{}
+ try{const before=store?.getItem(PART_STORE),current=await readPartStore(store);if(current?.key===key&&isCurrent()&&before===store.getItem(PART_STORE))store.removeItem(PART_STORE)}catch{}
  guard();return result;
  }catch(err){
   if(err?.code==='CANCELLED'||!isCurrent()||!e.parts.length)throw err;

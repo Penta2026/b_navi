@@ -120,7 +120,7 @@ test('watchdog at 8/9: save each audited baseline subsegment, reload and request
  assert.deepEqual(R.track(bp,s,done).points,done.points);
 });
 test('expired, altered, illegal or different-vehicle subsegment checkpoint is not reused',async()=>{
- for(const bad of ['expired','illegal','key','index']){
+ for(const bad of ['expired','illegal','key','index','malformed']){
   const {bp,s}=prefixFixture(),st=prefixStore();let n=0,now=10000;
   const mock=async(q,v,m,net,progress,custom,opts)=>{if(++n===3)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return reply(q,v,opts,24000)};
   await assert.rejects(R.baseCorridor(bp,s,{query:mock,checkpointStore:st,clock:()=>now}),/watchdog/);
@@ -129,6 +129,7 @@ test('expired, altered, illegal or different-vehicle subsegment checkpoint is no
   if(bad==='illegal')x.evidence.parts[0].raw.features[0].properties.messages[1][2]='highway=motorway';
   if(bad==='key')x.key+='different-vehicle';
   if(bad==='index')x.evidence.indexes[5]++;
+  if(bad==='malformed')delete x.evidence;
   st.m.set(k,JSON.stringify(x));const calls=[];
   await R.baseCorridor(bp,s,{checkpointStore:st,clock:()=>now,query:async(q,v,m,net,progress,custom,opts)=>{calls.push(q);return reply(q,v,opts,24000)}});
   assert.equal(calls.length,9);assert.deepEqual(calls[0][0],s.from);
@@ -138,4 +139,16 @@ test('subsegment storage quota failure never claims durable save',async()=>{
  const {bp,s}=prefixFixture(),st=prefixStore();st.setItem=()=>{throw Error('quota')};let n=0;
  await assert.rejects(R.baseCorridor(bp,s,{checkpointStore:st,query:async(q,v,m,net,progress,custom,opts)=>{if(++n===2)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return reply(q,v,opts,24000)}}),e=>e.code==='BROUTER_WATCHDOG'&&!/端末保存/.test(e.message));
  assert.equal(n,2);assert.equal(st.m.size,0);
+});
+
+test('large subsegment evidence uses lossless gzip and restores before continuing',async()=>{
+ const {bp,s}=prefixFixture(),st=prefixStore();let n=0;
+ const mock=async(q,v,m,net,progress,custom,opts)=>{
+  if(++n===8)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});
+  const r=reply(q,v,opts,24000);r.regionalEvidence.padding='abc'.repeat(120000);return r;
+ };
+ await assert.rejects(R.baseCorridor(bp,s,{query:mock,checkpointStore:st}),/7\/9 を端末保存/);
+ assert.ok([...st.m.values()][0].startsWith('gzip:'));
+ const done=await R.baseCorridor(bp,s,{query:mock,checkpointStore:st});
+ assert.equal(n,10);assert.equal(done.evidence.parts[0].raw.padding.length,360000);assert.equal(st.m.size,0);
 });
