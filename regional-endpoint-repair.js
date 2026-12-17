@@ -31,17 +31,39 @@ function splitAnchors(plan,stage,seed){
  out.push(stage.to.slice());
  return out;
 }
+// A seed vertex is a search target, not necessarily the coordinate returned
+// by the Dig profile. Bind the next request to the preceding audited endpoint.
+// The 30m limit applies only to its offset from the seed, NEVER to a gap
+// between two actual tracks. Do not insert straight-line geometry.
+const SPLIT_ANCHOR_LIMIT=30;
+function checkSplitPart(plan,stage,anchors,i,t,previous){
+ const n=anchors.length-1,label='長距離分割の接続監査 '+stage.id+' '+(i+1)+'/'+n+'：';
+ const start=t.points[0],end=t.points.at(-1);
+ const fail=msg=>{throw Error(label+msg)};
+ if(i){
+  const seam=previous.points.at(-1);
+  if(!eq(start,seam))fail('前区間と次区間の実道路端点不一致（'+dist(start,seam).toFixed(2)+'m、直線補完なし）');
+  if(eq(previous.points.at(-2),t.points[1]))fail('中継点で即時折返し');
+ }
+ if(i<n-1){
+  const offset=dist(end,anchors[i+1]);
+  if(offset>SPLIT_ANCHOR_LIMIT)fail('道路中継候補からの終点誤差 '+offset.toFixed(1)+'m（上限30m）');
+ }
+ if(!i&&dist(start,stage.from)>120)fail('外側始点誤差 '+dist(start,stage.from).toFixed(1)+'m（上限120m）');
+ if(i===n-1&&dist(end,stage.to)>120)fail('外側終点誤差 '+dist(end,stage.to).toFixed(1)+'m（上限120m）');
+ const cap=splitLimits(plan.context.vehicle).target*3;
+ if(t.meters>cap)fail('小区間の迂回距離 '+Math.round(t.meters/1000)+'km（上限'+cap/1000+'km）');
+}
 function splitTrack(plan,stage,e){
  const c=plan.context,anchors=splitAnchors(plan,stage,e.seed);
  if(e.seedProfile!==client.profileName(c.vehicle,1)||!eq(anchors,e.anchors)||!Array.isArray(e.parts)||e.parts.length!==anchors.length-1)throw Error('長距離分割の原典不一致');
  const tracks=e.parts.map((p,i)=>{
   if(p.profile!==c.profile)throw Error('分割BRF不一致');
   const t=rawTrack(p.raw,c.vehicle);
-  if(i&&!eq(t.points[0],anchors[i])||i<e.parts.length-1&&!eq(t.points.at(-1),anchors[i+1]))throw Error('長距離分割の道路中継点不一致');
-  if(t.meters>splitLimits(c.vehicle).target*3)throw Error('長距離分割の過大な迂回');
+  // Check the sequential real-road joins below, including on restore.
   return t;
  });
- if(dist(tracks[0].points[0],stage.from)>120||dist(tracks.at(-1).points.at(-1),stage.to)>120)throw Error('長距離分割の外側端点不一致');
+ for(const [i,t] of tracks.entries())checkSplitPart(plan,stage,anchors,i,t,tracks[i-1]);
  const points=[],cues=[];let meters=0;
  for(const [i,t] of tracks.entries()){
   if(i&&(!eq(points.at(-1),t.points[0])||eq(points.at(-2),t.points[1])))throw Error('長距離分割の接続・折返し不一致');
@@ -60,13 +82,15 @@ async function split(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=
  const seed=await query([stage.from,stage.to],c.vehicle,1,netFetch,onRequest,null,{regionalRoad:true,allowCarFallback:false,reviewArrival:false,alternativeIndex:0});
  guard();if(seed?.baseProfile!==general||!seed.regionalEvidence)throw Error('分割用一般BRFの原典なし');
  const anchors=splitAnchors(plan,stage,seed.regionalEvidence),parts=[];
+ let previous=null;
  for(let i=0;i<anchors.length-1;i++){
   guard();onProgress('長距離分割：'+stage.id+' '+(i+1)+'/'+(anchors.length-1)+' 小区間（'+c.style+'）');guard();
-  const r=await query([anchors[i],anchors[i+1]],c.vehicle,1,netFetch,onRequest,custom,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,digStyle:c.style});
+  const from=previous?previous.points.at(-1).slice():anchors[i];
+  const r=await query([from,anchors[i+1]],c.vehicle,1,netFetch,onRequest,custom,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,digStyle:c.style});
   guard();if(r?.baseProfile!==c.profile||!r.regionalEvidence)throw Error('長距離分割BRFの原典なし');
   const raw=r.regionalEvidence,t=rawTrack(raw,c.vehicle);
-  if(i&&!eq(t.points[0],anchors[i])||i<anchors.length-2&&!eq(t.points.at(-1),anchors[i+1])||i&&eq(rawTrack(parts.at(-1).raw,c.vehicle).points.at(-2),t.points[1])||t.meters>splitLimits(c.vehicle).target*3)throw Error('長距離分割の接続監査に失敗しました');
-  parts.push({profile:c.profile,raw});
+  checkSplitPart(plan,stage,anchors,i,t,previous);
+  parts.push({profile:c.profile,raw});previous=t;
  }
  const evidence={kind:SPLIT,seedProfile:general,seed:seed.regionalEvidence,anchors,parts},t=splitTrack(plan,stage,evidence);
  return {kind:stage.kind,profile:c.profile,...t,gpx:client.gpxFromTrack(t,'regional road split (planning only)'),evidence};

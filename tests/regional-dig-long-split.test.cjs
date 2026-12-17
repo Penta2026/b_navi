@@ -41,7 +41,7 @@ test('fixed crossing stages and short road legs not split; all vehicle threshold
 });
 test('seed watchdog stops all requests; broken seam and subrequest watchdog stop immediately',async()=>{
  let n=0;await assert.rejects(R.split(plan,stage,{query:async()=>{n++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),/watchdog/);assert.equal(n,1);
- n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw([p[0],[p[1][0]+.00001,p[1][1]]]),'bn_125_dig_luxury')}}),/接続監査/);assert.equal(n,2);
+ n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw([p[0],[p[1][0]+.001,p[1][1]]]),'bn_125_dig_luxury')}}),/接続監査/);assert.equal(n,2);
  n=0;await assert.rejects(R.split(plan,stage,{query:async()=>{n++;if(n===1)return result(seed,'bn_125_general');throw Error('watchdog')}}),/watchdog/);assert.equal(n,2);
 });
 test('Kanmon adapter opts in only for long road, validates composite results and never retries',async()=>{
@@ -56,4 +56,31 @@ test('runtime and worker asset version, record replay, planning-only adoption pr
  assert.match(read('regional-preview.js'),/splitLongRoad:journey==='dig'/);
  assert.match(read('regional-dig-record.js'),/repair\.track\(rebuilt,stage,result\)/);assert.match(read('regional-dig-adoption.js'),/candidate\.endpointRepaired/);
  assert.match(read('public-brouter-client.js'),/dig-tune-v3/);
+});
+
+test('small seed snap offset uses real endpoint as next request, without a fabricated connector',async()=>{
+ const calls=[],anchors=R.splitAnchors(plan,stage,seed),snap=[Number((anchors[1][0]+.00001).toFixed(6)),anchors[1][1]];
+ const v=await R.split(plan,stage,{query:async(p)=>{
+  calls.push(p);if(calls.length===1)return result(seed,'bn_125_general');
+  const end=calls.length===2?snap:p[1];
+  return result(raw([p[0],end],40000),'bn_125_dig_luxury');
+ }});
+ assert.deepEqual(calls[2][0],snap);assert.ok(v.points.some(p=>JSON.stringify(p)===JSON.stringify(snap)));
+ assert.ok(!v.points.some(p=>JSON.stringify(p)===JSON.stringify(anchors[1])));
+ assert.deepEqual(R.track(plan,stage,v).points,v.points);
+ const bad=structuredClone(v);bad.evidence.parts[1].raw.features[0].geometry.coordinates[0][1]+=.000001;
+ assert.throws(()=>R.track(plan,stage,bad),/実道路端点不一致/);
+});
+test('even tiny actual track gap is rejected with stage, substage and distance, no auto retry',async()=>{
+ let n=0;
+ await assert.rejects(R.split(plan,stage,{query:async(p)=>{
+  n++;if(n===1)return result(seed,'bn_125_general');
+  const from=n===3?[p[0][0]+.000001,p[0][1]]:p[0];
+  return result(raw([from,p[1]],40000),'bn_125_dig_luxury');
+ }}),/s1 2\/\d+：前区間と次区間の実道路端点不一致/);
+ assert.equal(n,3);
+});
+test('split distinguishes excessive detour and immediate reversal from snap offset',async()=>{
+ let n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw(p,140000),'bn_125_dig_luxury')}}),/小区間の迂回距離/);
+ n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw(n===3?[p[0],H,p[1]]:p,40000),'bn_125_dig_luxury')}}),/即時折返し/);
 });
