@@ -102,7 +102,7 @@ function saveCheckpoint(journey,c){
 async function clearCheckpoint(journey,compiled){
  try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&(await unpack(raw)).planKey===root.BNaviRegionalStageRunner.planKey(compiled)&&root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key)}catch{}
 }
-async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null,endpointRepair=false,forcePreflight=false}={}){
+async function preview(spec,{onProgress=()=>{},onBaseReady=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null,endpointRepair=false,forcePreflight=false}={}){
  let compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
@@ -140,12 +140,15 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  if(journey==='dig'&&!phase4&&typeof adapter.stableBaselinePlan==='function'){
   basePlan=adapter.stableBaselinePlan(compiled);
   const baseKey='dig-stable-base',baseCheckpoint=await readCheckpoint(baseKey,basePlan);
-  let baseSession,baseSaved=!!baseCheckpoint,baseLast=baseCheckpoint?.results.length??0;
-  baseSession=adapter.create(basePlan,{stableBaseline:true,checkpoint:baseCheckpoint,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else baseSession.cancel()},onProgress:s=>{
-   if(!isCurrent()){baseSession.cancel();return}
+  let baseSession,baseSaved=!!baseCheckpoint,baseLast=baseCheckpoint?.results.length??0,baseCancelled=false;
+  const cancelBase=()=>{if(!baseCancelled){baseCancelled=true;baseSession?.cancel()}};
+  const baseHandlers={stableBaseline:true,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else cancelBase()},onProgress:s=>{
+   if(!isCurrent()){cancelBase();return}
    if(s.completed>baseLast&&s.completed<s.total){baseSaved=saveCheckpoint(baseKey,baseSession.checkpoint());baseLast=s.completed;}
    onProgress('基本経路を確保 '+s.completed+'/'+s.total+' 区間'+(baseSaved?'（途中保存）':''));
-  }});
+  }};
+  try{baseSession=adapter.create(basePlan,{...baseHandlers,checkpoint:baseCheckpoint})}
+  catch(e){if(!baseCheckpoint)throw e;await clearCheckpoint(baseKey,basePlan);baseSaved=false;baseLast=0;if(!isCurrent())throw Error('計算条件が変更されました');baseSession=adapter.create(basePlan,baseHandlers)}
   stableBase=await baseSession.resume();
   if(!isCurrent())throw Error('計算条件が変更されました');
   if(stableBase.status!=='complete'){
@@ -154,8 +157,10 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
    throw Error('基本経路 '+stableBase.completed+'/'+stableBase.total+' 区間：'+(stableBase.failure?.stageId??'')+' '+(stableBase.failure?.message||stableBase.status)+(baseSaved?'／30分以内に同じ条件で再開できます':''));
   }
   // Verify complete return closure before any optional exploration.
-  adapter.composeStable(compiled,stableBase,{status:'ready',results:[]});
+  const basic=adapter.composeStable(compiled,stableBase,{status:'ready',results:[]});
   await clearCheckpoint(baseKey,basePlan);
+  if(!isCurrent())throw Error('計算条件が変更されました');
+  await onBaseReady({...basic,regionalPlan:compiled});
   if(!isCurrent())throw Error('計算条件が変更されました');
   onProgress('基本周遊を確保済み／ディグ経路を探索（失敗時は一般道路を保持）');
  }
@@ -168,7 +173,11 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   }
   onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',stableBase,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)await clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',stableBase,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){
+  if(checkpoint)await clearCheckpoint(journey,compiled);
+  if(stableBase&&isCurrent())return {...adapter.composeStable(compiled,stableBase,{status:'failed',results:[]}),regionalPlan:compiled};
+  throw e
+ }
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(stableBase){
