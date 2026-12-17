@@ -67,7 +67,7 @@ function checkResult(stage,result,context){
  if(!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length<2||result.points.length>100000||!result.points.every(valid)||!Number.isFinite(result.meters)||result.meters<=0)throw Error('区間結果の形状・距離が不正です');
  if(stage.kind==='highway-diagnostic'&&(context.diagnosticOnly!==true||context.vehicle!==2||stage.referenceOnly!==true||result.profile!==context.profile))throw Error('高速道路試験条件不一致');
  const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
- const limit=stage.kind==='highway'&&stage.crossingId==='kanmon-highway'?12:stage.kind==='highway'&&['seto-highway','akashi-naruto'].includes(stage.crossingId)?15:['seto-highway','akashi-naruto'].includes(stage.crossingId)?30:stage.referenceOnly?120:300;
+ const limit=stage.kind==='highway'&&stage.crossingId==='kanmon-highway'?12:stage.kind==='highway'&&['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId)?15:['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId)?30:stage.referenceOnly?120:300;
  // IC seams remain 30m, but original user pins use the ordinary road
  // tolerance. Never connect the gap with synthetic geometry; loop closure
  // and stage joins retain their existing 30m limit.
@@ -118,7 +118,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
   pending=clone(checkpoint.results);
  }
  function join(previous,prev,stage,result){
-  if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto'].includes(stage.crossingId)||['seto-highway','akashi-naruto'].includes(previous.crossingId)?30:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+  if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId)||['seto-highway','akashi-naruto','shimanami-highway'].includes(previous.crossingId)?30:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
  }
  const snapshot=()=>({status,total:p.stages.length,completed:results.size,nextStage:p.stages.find(s=>!results.has(s.id))?.id||null,failure:failure&&clone(failure),results:p.stages.filter(s=>results.has(s.id)).map(s=>({stage:clone(s),result:clone(results.get(s.id))})),navigable:false,diagnosticOnly:p.context.diagnosticOnly===true});
  const notify=()=>{try{onProgress(snapshot())}catch{/* display errors must not restart routing */}};
