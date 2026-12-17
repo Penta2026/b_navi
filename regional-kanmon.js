@@ -30,6 +30,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  if(alt!==0&&(![1,2].includes(alt)||ctx.journey!=='dig'||altLeg!==compiled.points.length-1||request.alternativeIndex!==undefined))throw Error('ディグ代替条件不正');
  const expected=ctx.journey==='dig'?client.digProfileName(ctx.vehicle,ctx.style):client.profileName(ctx.vehicle,mode);
  if(expected!==ctx.profile)throw Error('BRF不一致');
+ const fastRoad=stage=>ctx.vehicle===2&&ctx.journey==='guide'&&ctx.style==='fasttravel_priority'&&stage.kind==='road'&&stage.crossingId==='kanmon-highway'&&['approach','departure'].includes(stage.gateRole)?stage.gateRole:null;
  const verifiedSeeds=new Map(),seedKey=(a,b)=>JSON.stringify([a,b]),baseRows=new Map((stableBase?.results??[]).map(x=>[x.stage.id,x.result]));
  const execute=async(stage,context,{signal})=>{
   if(signal.aborted)throw Error('CANCELLED');
@@ -37,7 +38,8 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   const push=context.vehicle===0&&stage.kind==='road';
   const tunnel=stage.kind==='road-tunnel';
   const opts={...request,allowCarFallback:false,reviewArrival:false,allowLongGeneral:false,allowLongDig:false,regionalPushLeg:false,regionalRoad:stage.kind==='road',regionalTunnel:tunnel};
-  delete opts.regionalDigAlternative;delete opts.regionalDigAlternativeLeg;
+  delete opts.regionalDigAlternative;delete opts.regionalDigAlternativeLeg;delete opts.regionalFastRoad;
+  if(fastRoad(stage))opts.regionalFastRoad=fastRoad(stage);
   if(alt)opts.alternativeIndex=stage.kind==='road'&&stage.leg===altLeg?alt:0;
   if(context.journey==='dig')opts.digStyle=context.style;else delete opts.digStyle;
   let points=[stage.from,stage.to];
@@ -86,7 +88,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(JSON.stringify(track.points)!==JSON.stringify(result.points)||track.meters!==result.meters||JSON.stringify(track.cues)!==JSON.stringify(result.cues))return false;
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway')return ic.audit(result.evidence,track,stage.direction).revision===ctx.icRevision;
   if(stage.kind==='road-tunnel')return client.auditKanmon125(result.evidence,track,[stage.from,stage.to]).tunnelRows===1;
-  return client.auditRegionalRoad(result.evidence,track,ctx.vehicle).roadOnly===true;
+  return client.auditRegionalRoad(result.evidence,track,ctx.vehicle,Boolean(fastRoad(stage))).roadOnly===true;
  };
  return runner.createSession(compiled,{execute,verify,cache:stableBaseline?stableBaseCache:stableBase?stableDigCache:cache,onProgress,checkpoint,clock});
 }

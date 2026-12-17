@@ -59,7 +59,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
   selection[leg.index]=index;
  }
  approvals.push(id);
- const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:journey==='dig'?'phase6-20261217-v1':'phase3-20261217',adapterRevision:useHighway?'phase3-ic-preview-v4':'phase3-ic-preview-v3'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:journey==='dig'?'phase6-20261217-v1':'phase3-20261217',adapterRevision:useHighway?'phase3-ic-preview-v5':'phase3-ic-preview-v3'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
@@ -206,7 +206,7 @@ function planningGpx(snapshot){
   if(root.BNaviRegionalEndpointRepair?.isComposite(r.evidence))root.BNaviRegionalEndpointRepair.track(p,stage,r);
   const walk=stage.kind==='push-walk';
   if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
-  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':r.evidence?.kind==='regional-general-fallback-v1'&&stage.kind==='road'?'一般BRF補完・ディグ条件未反映':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
+  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':stage.kind==='highway'&&stage.crossingId==='shimanami-highway'?'しまなみ高速・IC':stage.kind==='road'&&p.context.vehicle===2&&p.context.style==='fasttravel_priority'&&stage.crossingId==='kanmon-highway'?'高速優先道路':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':r.evidence?.kind==='regional-general-fallback-v1'&&stage.kind==='road'?'一般BRF補完・ディグ条件未反映':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
  }).join('')+'</gpx>';
 }
 root.BNaviRegionalPreview={preview,planningGpx,recordData,phase4Potential,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};

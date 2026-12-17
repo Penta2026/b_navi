@@ -501,7 +501,7 @@ function routeView(type,sections,mainGpx,msg,options={}){state.biwakoBridgeActiv
 // The guide result is a preview, not a normal navigable route.
 function showRegionalGuidePreview(result){
  const regionalName=result.regionalPlan?.context?.adapterRevision==='phase4-seto-dev1'?'瀬戸大橋':result.regionalPlan?.context?.adapterRevision==='phase4-akashi-dev1'?'明石・鳴門':result.regionalPlan?.context?.adapterRevision==='phase4-e76-dev1'?'しまなみ高速':'関門';
- const sections=result.results.map(({stage,result:r})=>({type:stage.kind==='push-walk'?'walk':'road',points:r.points,meters:r.meters,gpx:null,referenceOnly:true,color:stage.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(stage.kind==='push-walk'?{dash:'6 6'}:{}),label:stage.id+' '+(stage.kind==='push-walk'?'関門人道・押し歩き参考':stage.kind==='road-tunnel'?'関門トンネル車道':stage.kind==='highway'?regionalName+'・IC':'一般道')+' '+(r.meters/1000).toFixed(3)+'km'}));
+ const sections=result.results.map(({stage,result:r})=>({type:stage.kind==='push-walk'?'walk':'road',points:r.points,meters:r.meters,gpx:null,referenceOnly:true,color:stage.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(stage.kind==='push-walk'?{dash:'6 6'}:{}),label:stage.id+' '+(stage.kind==='push-walk'?'関門人道・押し歩き参考':stage.kind==='road-tunnel'?'関門トンネル車道':stage.kind==='highway'?regionalName+'・IC':stage.crossingId==='kanmon-highway'&&result.regionalPlan?.context?.style==='fasttravel_priority'?'高速優先道路':'一般道')+' '+(r.meters/1000).toFixed(3)+'km'}));
  const gpx=result.diagnosticOnly?null:BNaviRegionalPreview.planningGpx(result);
  routeView('regional-preview',sections,gpx,regionalName+'経路計算完了：'+result.completed+'/'+result.total+'区間。区間別計画GPXを保存できます。',{skipOfflineSave:true});
  const road=sections.filter(x=>x.type==='road').reduce((n,x)=>n+x.meters,0),walk=sections.filter(x=>x.type==='walk').reduce((n,x)=>n+x.meters,0);
@@ -1920,7 +1920,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.18';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.19';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
