@@ -1,9 +1,10 @@
 {
   "schema": 1,
-  "revision": "phase5-national-port-audit-20261217-2",
+  "revision": "phase5-national-port-audit-20261217-3",
   "sourceRuns": [
     49990698355,
-    49992167135
+    49992167135,
+    49993357326
   ],
   "checks": [
     {
@@ -1381,6 +1382,70 @@
       "probeNode": 1378158323,
       "gateWay": 175699287,
       "probeWay": 123669762
+    },
+    {
+      "port": "yokosuka",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 218,
+      "points": 10,
+      "firstGap": 0.03457143149616146,
+      "lastGap": 0.049306166376428734,
+      "sourceSha256": "c317389fd14db8c48eeb7d8f9e230f370a1e97bdc3223f981ffb35214fd57c64",
+      "roadOnly": true,
+      "navigable": false,
+      "gateNode": 1675719478,
+      "probeNode": 3283352573,
+      "gateWay": 155144940,
+      "probeWay": 53856790
+    },
+    {
+      "port": "yokosuka",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 218,
+      "points": 10,
+      "firstGap": 0.049306166376428734,
+      "lastGap": 0.03457143149616146,
+      "sourceSha256": "c317389fd14db8c48eeb7d8f9e230f370a1e97bdc3223f981ffb35214fd57c64",
+      "roadOnly": true,
+      "navigable": false,
+      "gateNode": 1675719478,
+      "probeNode": 3283352573,
+      "gateWay": 155144940,
+      "probeWay": 53856790
+    },
+    {
+      "port": "izumiotsu",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 3014,
+      "points": 40,
+      "firstGap": 0.05091935259383509,
+      "lastGap": 0.021433084503498716,
+      "sourceSha256": "c9b5d9a84bcb872f882aa485be8fee1a99752ed1e32c766d41141670f172b4cd",
+      "roadOnly": true,
+      "navigable": false,
+      "gateNode": 1604516014,
+      "probeNode": 1790030213,
+      "gateWay": 167623697,
+      "probeWay": 167624192
+    },
+    {
+      "port": "izumiotsu",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 372,
+      "points": 3,
+      "firstGap": 0.021433084503498716,
+      "lastGap": 0.05091935259383509,
+      "sourceSha256": "c9b5d9a84bcb872f882aa485be8fee1a99752ed1e32c766d41141670f172b4cd",
+      "roadOnly": true,
+      "navigable": false,
+      "gateNode": 1604516014,
+      "probeNode": 1790030213,
+      "gateWay": 167623697,
+      "probeWay": 167624192
     }
   ]
 }
