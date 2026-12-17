@@ -36,7 +36,11 @@ if(process.argv[2]==='--dig-road-fixture'){
 else if(process.argv[2]==='--resume-50'){
  if(!process.argv[3])throw Error('previous evidence directory required');
  selected=[{...representatives[2],id:'dig-50-adventure-resume',limit:2,resumeDir:process.argv[3]}];
-}else if(process.argv[2]==='--remaining-representatives')selected=representatives.slice(3);
+}else if(process.argv[2]==='--resume-125'){
+ if(!process.argv[3])throw Error('previous evidence directory required');
+ selected=[{...representatives[3],id:'dig-125-luxury-resume',limit:8,resume125Dir:process.argv[3]}];
+}else if(process.argv[2]==='--fast-tunnel-only')selected=[representatives[4]];
+else if(process.argv[2]==='--remaining-representatives')selected=representatives.slice(3);
 else if(process.argv[2])throw Error('unknown option');
 const folder='regional-trip-evidence';fs.mkdirSync(folder,{recursive:true});
 const save=(name,v)=>fs.writeFileSync(path.join(folder,name+'.json'),JSON.stringify(v,null,2)+'\n');
@@ -91,6 +95,16 @@ async function run(test){
   report.restoredFrom={run:49943389629,completed:5,replayRequests:0,replayMissingStageCalls:replayCalls,createdAt:checkpoint.createdAt};
   save(test.id+'-report',report);console.log('CHECKPOINT_REPLAY_PASS='+JSON.stringify(report.restoredFrom));
  }
+ if(test.resume125Dir){
+  const assert=require('node:assert/strict'),dir=test.resume125Dir,old=JSON.parse(fs.readFileSync(path.join(dir,'dig-125-luxury-report.json'),'utf8')),saved=JSON.parse(fs.readFileSync(path.join(dir,'dig-125-luxury-snapshot.json'),'utf8'));
+  checkpoint=JSON.parse(fs.readFileSync(path.join(dir,'dig-125-luxury-checkpoint.json'),'utf8'));
+  assert.equal(old.status,'service-paused');assert.equal(saved.completed,1);assert.equal(saved.nextStage,'s2');assert.match(saved.failure.message,/watchdog/);
+  for(const field of ['vehicle','journey','style','points','regions','custom','profile','stages','crossing'])assert.deepEqual(old[field],report[field],field);
+  assert.equal(checkpoint.planKey,runner.planKey(compiled));assert.deepEqual(checkpoint.results,saved.results);
+  assert.deepEqual(saved.results[0].result.evidence,JSON.parse(fs.readFileSync(path.join(dir,'dig-125-luxury-s1-raw.json'),'utf8')));
+  report.restoredFrom={run:49944466121,completed:1,createdAt:checkpoint.createdAt};
+  save(test.id+'-report',report);
+ }
  const session=adapter.create(compiled,{checkpoint,netFetch:net,query:async(...args)=>client.query(...args),onProgress:s=>{
   stageId=s.nextStage;report.snapshot={status:s.status,total:s.total,completed:s.completed,nextStage:s.nextStage,failure:s.failure,navigable:s.navigable,results:s.results.map(({stage,result})=>({id:stage.id,kind:stage.kind,profile:result.profile,meters:result.meters,points:result.points.length,start:result.points[0],end:result.points.at(-1)}))};
   save(test.id+'-snapshot',s);save(test.id+'-report',report);
@@ -105,6 +119,7 @@ async function run(test){
  if(result.status==='complete'&&test.journey==='dig'){const a=result.results[0].result.points[0],b=result.results.at(-1).result.points.at(-1);report.loopClosureMeters=Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos(a[0]*Math.PI/180));if(report.loopClosureMeters>30){report.status='failed';report.closureFailure='loop endpoint gap exceeds 30m';}}
  if(result.status==='complete'&&(result.completed!==compiled.stages.length||result.navigable!==false))throw Error('invalid completion');
  if(test.resumeDir&&report.requests.some(r=>r.stageId!=='s6'))throw Error('unexpected request for restored stage');
+ if(test.resume125Dir&&report.requests.some(r=>r.stageId==='s1'))throw Error('unexpected request for restored stage');
  save(test.id+'-checkpoint',session.checkpoint());
  save(test.id+'-report',report);console.log('TRIP_RESULT='+JSON.stringify(report));
  return report;
