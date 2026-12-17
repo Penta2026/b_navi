@@ -1,7 +1,15 @@
 /* Phase 3 browser entry: experimental calculations only, never navigation adoption. */
 (function(root){'use strict';
 const styles=['beginner','general','explore','fasttravel_priority'];
-let dataPromise=null;
+let dataPromise=null,phase4Promise=null;
+const phase4Enabled=()=>!!root.BNaviRegionalCrossingChoice&&new URLSearchParams(root.location.search).get('regionalPhase4')!=='0';
+const phase4Potential=points=>phase4Enabled()&&Array.isArray(points)&&points.slice(1).some((p,i)=>root.BNaviRegionalShikoku.pair(points[i],p));
+async function phase4Data(){
+ if(!phase4Promise)phase4Promise=Promise.all(['seto','akashi'].map(async id=>{const r=await fetch('./data/'+id+'_ic_reference.json');if(!r.ok)throw Error('四国横断資料取得失敗 HTTP '+r.status);return r.json()})).then(([seto,akashi])=>({seto,akashi})).catch(e=>{phase4Promise=null;throw e});
+ return phase4Promise;
+}
+async function recordData(){const d=await data();return phase4Enabled()?{...d,...await phase4Data()}:d;}
+function phase4Adapter(compiled){const rev=compiled.context.adapterRevision;return rev==='phase4-seto-dev1'?['seto',root.BNaviRegionalSeto]:rev==='phase4-akashi-dev1'?['akashi',root.BNaviRegionalAkashiNaruto]:null;}
 async function data(){
  if(!dataPromise)dataPromise=Promise.all(['japan_coast_reference.json','regional_gateways.json'].map(async name=>{
   const r=await fetch('./data/'+name);if(!r.ok)throw Error('広域資料取得失敗 HTTP '+r.status);return r.json();
@@ -11,6 +19,23 @@ async function data(){
 async function prepare({points,vehicle,journey,mode,style,custom,request,requiredCrossing}){
  const {hint,catalogue}=await data();
  const regions=points.map(p=>hint(p).region);
+ if(phase4Potential(points)){
+  const deps=await phase4Data(),geo=points.map((p,i)=>root.BNaviRegionalShikoku.mainland(p)||regions[i]);
+  const spec={points,regions:geo,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'alternative',highwayPolicy:vehicle===2?'ask':'avoid'};
+  const next=root.BNaviRegionalCrossingChoice.prepare(spec,deps);
+  if(requiredCrossing!==undefined&&(journey!=='dig'||next.selection.dispatch!==requiredCrossing))throw Error('追加候補の横断条件が異なります');
+  if(next.kind==='regional-runner')return next.compiled;
+  if(next.kind==='legacy-shimanami'){
+   if(next.selection.dispatch==='shimanami-moped')return null;
+   // Only the existing island-local E76 adapter is supported at this point.
+   if(root.BNaviShimanamiBigRouter?.potential(points,2))return null;
+   throw Error('しまなみ高速を選択しました。広域IC接続の統合確認待ちです（工程4.5）');
+  }
+  if(next.kind==='pending'){
+   const text=next.selection.legs.filter(l=>l.kind!=='road').map(l=>'区間'+l.index+'：'+(l.name||l.reason||l.id||'未解決')+(l.kind==='ferry-pending'?'（航路・港接続は工程5で確認。しまなみへの自動迂回なし）':'')).join('／');
+   throw Error(text+'／'+(next.selection.dispatch==='mixed'?'複数横断の統合確認待ち':'横断条件の確認が必要です'));
+  }
+ }
  // Existing wide-area heuristic is supplementary, not a precise land classifier.
  const potential=points.slice(1).some((p,i)=>root.BNaviPublicBrouter.kanmon125Potential([points[i],p]));
  const crossing=regions.slice(1).some((r,i)=>[r,regions[i]].includes('honshu')&&[r,regions[i]].includes('kyushu'));
@@ -55,7 +80,8 @@ function clearCheckpoint(journey,compiled){
 async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  const compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
- const journey=compiled.context.journey;
+ const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
+ const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':'明石・鳴門'):'関門';
  let checkpoint=readCheckpoint(journey,compiled);
  if(!isCurrent())throw Error('計算条件が変更されました');
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
@@ -64,15 +90,15 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
   if(s.completed>lastSaved&&s.completed<s.total){
    stored=saveCheckpoint(journey,session.checkpoint());lastSaved=s.completed;
   }
-  onProgress('関門試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
+  onProgress(title+'試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=root.BNaviRegionalKanmon.create(compiled,handlers)}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,handlers)}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
  if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
- throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ throw Error(title+'試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
 }
 // Planning export keeps every audited road as a separate track and marks
 // the pedestrian crossing as a reference-only walking track. Never join gaps.
@@ -86,8 +112,8 @@ function planningGpx(snapshot){
   runner.checkResult(stage,r,p.context);
   const walk=stage.kind==='push-walk';
   if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
-  return '<trk><name>'+stage.id+' '+names[stage.kind]+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
+  return '<trk><name>'+stage.id+' '+(stage.kind==='highway'&&stage.crossingId==='seto-highway'?'瀬戸大橋・IC':stage.kind==='highway'&&stage.crossingId==='akashi-naruto'?'明石・鳴門・IC':names[stage.kind])+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
  }).join('')+'</gpx>';
 }
-root.BNaviRegionalPreview={preview,planningGpx,recordData:data,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};
+root.BNaviRegionalPreview={preview,planningGpx,recordData,phase4Potential,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};
 })(window);
