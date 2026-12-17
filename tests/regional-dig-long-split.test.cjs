@@ -82,5 +82,37 @@ test('even tiny actual track gap is rejected with stage, substage and distance, 
 });
 test('split distinguishes excessive detour and immediate reversal from snap offset',async()=>{
  let n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw(p,140000),'bn_125_dig_luxury')}}),/小区間の迂回距離/);
- n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');return result(raw(n===3?[p[0],H,p[1]]:p,40000),'bn_125_dig_luxury')}}),/即時折返し/);
+ n=0;await assert.rejects(R.split(plan,stage,{query:async(p)=>{n++;if(n===1)return result(seed,'bn_125_general');if(n===4)throw Error('watchdog');return result(raw(n===3?[p[0],H,p[1]]:p,40000),'bn_125_dig_luxury')}}),/watchdog/);assert.equal(n,4);
+});
+
+test('artificial seam reversal merges just two adjacent subintervals using original Dig profile',async()=>{
+ const calls=[],anchors=R.splitAnchors(plan,stage,seed),custom=plan.context.options.custom;
+ const v=await R.split(plan,stage,{custom,opts:{alternativeIndex:1},query:async(...args)=>{
+  calls.push(args);const [p]=args,n=calls.length;
+  if(n===1)return result(seed,'bn_125_general');
+  if(n===3)return result(raw([p[0],H,p[1]],40000),'bn_125_dig_luxury');
+  return result(raw(p,n===4?75000:40000),'bn_125_dig_luxury');
+ }});
+ assert.deepEqual(calls[3][0],[H,anchors[2]]);
+ assert.ok(calls.slice(1).every(a=>a[5]===custom&&a[6].digStyle==='luxury'&&a[6].alternativeIndex===1));
+ assert.equal(v.evidence.parts[0].span,2);assert.equal(v.evidence.parts.length,anchors.length-2);
+ assert.ok(!v.points.some(p=>JSON.stringify(p)===JSON.stringify(anchors[1])));
+ assert.deepEqual(v.points,[H,...anchors.slice(2)]);
+ assert.equal(v.meters,75000+(anchors.length-3)*40000);
+ assert.deepEqual(R.track(plan,stage,v).points,v.points);
+ const bad=structuredClone(v);bad.evidence.parts[0].span=1;assert.throws(()=>R.track(plan,stage,bad));
+ const bad2=structuredClone(v);bad2.evidence.parts[0].span=3;assert.throws(()=>R.track(plan,stage,bad2));
+});
+test('merge does not allow another immediate reversal, excessive distance, or repeated service retry',async()=>{
+ let n=0;
+ await assert.rejects(R.split(plan,stage,{query:async(p)=>{
+  n++;if(n===1)return result(seed,'bn_125_general');
+  return result(raw(n===3?[p[0],H,p[1]]:p,n===4?140000:40000),'bn_125_dig_luxury');
+ }}),/小区間の迂回距離/);assert.equal(n,4);
+ n=0;
+ await assert.rejects(R.split(plan,stage,{query:async(p)=>{
+  n++;if(n===1)return result(seed,'bn_125_general');
+  if(n===4)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});
+  return result(raw(n===3?[p[0],H,p[1]]:p,40000),'bn_125_dig_luxury');
+ }}),/watchdog/);assert.equal(n,4);
 });

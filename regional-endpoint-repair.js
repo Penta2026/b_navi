@@ -35,35 +35,44 @@ function splitAnchors(plan,stage,seed){
 // by the Dig profile. Bind the next request to the preceding audited endpoint.
 // The 30m limit applies only to its offset from the seed, NEVER to a gap
 // between two actual tracks. Do not insert straight-line geometry.
-const SPLIT_ANCHOR_LIMIT=30;
-function checkSplitPart(plan,stage,anchors,i,t,previous){
- const n=anchors.length-1,label='長距離分割の接続監査 '+stage.id+' '+(i+1)+'/'+n+'：';
+const SPLIT_ANCHOR_LIMIT=30,MAX_SPLIT_MERGES=2;
+function checkSplitPart(plan,stage,anchors,i,t,previous,endIndex=i+1){
+ const n=anchors.length-1,label='長距離分割の接続監査 '+stage.id+' '+(endIndex===i+1?i+1:(i+1)+'–'+endIndex)+'/'+n+'：';
  const start=t.points[0],end=t.points.at(-1);
  const fail=msg=>{throw Error(label+msg)};
  if(i){
   const seam=previous.points.at(-1);
   if(!eq(start,seam))fail('前区間と次区間の実道路端点不一致（'+dist(start,seam).toFixed(2)+'m、直線補完なし）');
-  if(eq(previous.points.at(-2),t.points[1]))fail('中継点で即時折返し');
+  if(eq(previous.points.at(-2),t.points[1]))throw Object.assign(Error(label+'中継点で即時折返し'),{code:'SPLIT_REVERSAL'});
  }
- if(i<n-1){
-  const offset=dist(end,anchors[i+1]);
+ if(endIndex<n){
+  const offset=dist(end,anchors[endIndex]);
   if(offset>SPLIT_ANCHOR_LIMIT)fail('道路中継候補からの終点誤差 '+offset.toFixed(1)+'m（上限30m）');
  }
  if(!i&&dist(start,stage.from)>120)fail('外側始点誤差 '+dist(start,stage.from).toFixed(1)+'m（上限120m）');
- if(i===n-1&&dist(end,stage.to)>120)fail('外側終点誤差 '+dist(end,stage.to).toFixed(1)+'m（上限120m）');
+ if(endIndex===n&&dist(end,stage.to)>120)fail('外側終点誤差 '+dist(end,stage.to).toFixed(1)+'m（上限120m）');
  const cap=splitLimits(plan.context.vehicle).target*3;
  if(t.meters>cap)fail('小区間の迂回距離 '+Math.round(t.meters/1000)+'km（上限'+cap/1000+'km）');
 }
 function splitTrack(plan,stage,e){
  const c=plan.context,anchors=splitAnchors(plan,stage,e.seed);
- if(e.seedProfile!==client.profileName(c.vehicle,1)||!eq(anchors,e.anchors)||!Array.isArray(e.parts)||e.parts.length!==anchors.length-1)throw Error('長距離分割の原典不一致');
+ const n=anchors.length-1;
+ if(e.seedProfile!==client.profileName(c.vehicle,1)||!eq(anchors,e.anchors)||!Array.isArray(e.parts)||e.parts.length>n||e.parts.length<n-MAX_SPLIT_MERGES)throw Error('長距離分割の原典不一致');
+ let cursor=0,merges=0;
  const tracks=e.parts.map((p,i)=>{
   if(p.profile!==c.profile)throw Error('分割BRF不一致');
+  const span=p.span===undefined?1:p.span;
+  if(![1,2].includes(span)||cursor+span>n||(span===2&&++merges>MAX_SPLIT_MERGES))throw Error('長距離分割の結合範囲不正');
   const t=rawTrack(p.raw,c.vehicle);
-  // Check the sequential real-road joins below, including on restore.
+  cursor+=span;
   return t;
  });
- for(const [i,t] of tracks.entries())checkSplitPart(plan,stage,anchors,i,t,tracks[i-1]);
+ if(cursor!==n)throw Error('長距離分割の結合範囲不正');
+ cursor=0;
+ for(const [i,t] of tracks.entries()){
+  const end=cursor+(e.parts[i].span??1);
+  checkSplitPart(plan,stage,anchors,cursor,t,tracks[i-1],end);cursor=end;
+ }
  const points=[],cues=[];let meters=0;
  for(const [i,t] of tracks.entries()){
   if(i&&(!eq(points.at(-1),t.points[0])||eq(points.at(-2),t.points[1])))throw Error('長距離分割の接続・折返し不一致');
@@ -82,14 +91,32 @@ async function split(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=
  const seed=await query([stage.from,stage.to],c.vehicle,1,netFetch,onRequest,null,{regionalRoad:true,allowCarFallback:false,reviewArrival:false,alternativeIndex:0});
  guard();if(seed?.baseProfile!==general||!seed.regionalEvidence)throw Error('分割用一般BRFの原典なし');
  const anchors=splitAnchors(plan,stage,seed.regionalEvidence),parts=[];
- let previous=null;
+ let previous=null,merges=0;
+ const requestPart=async(from,to)=>{
+  guard();
+  const r=await query([from,to],c.vehicle,1,netFetch,onRequest,custom,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,digStyle:c.style});
+  guard();if(r?.baseProfile!==c.profile||!r.regionalEvidence)throw Error('長距離分割BRFの原典なし');
+  return {raw:r.regionalEvidence,t:rawTrack(r.regionalEvidence,c.vehicle)};
+ };
  for(let i=0;i<anchors.length-1;i++){
   guard();onProgress('長距離分割：'+stage.id+' '+(i+1)+'/'+(anchors.length-1)+' 小区間（'+c.style+'）');guard();
   const from=previous?previous.points.at(-1).slice():anchors[i];
-  const r=await query([from,anchors[i+1]],c.vehicle,1,netFetch,onRequest,custom,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,digStyle:c.style});
-  guard();if(r?.baseProfile!==c.profile||!r.regionalEvidence)throw Error('長距離分割BRFの原典なし');
-  const raw=r.regionalEvidence,t=rawTrack(raw,c.vehicle);
-  checkSplitPart(plan,stage,anchors,i,t,previous);
+  const {raw,t}=await requestPart(from,anchors[i+1]);
+  try{checkSplitPart(plan,stage,anchors,i,t,previous);}
+  catch(e){
+   // Only remove an artificial split target, never a user stop or crossing.
+   // Recompute both adjacent pieces as ONE continuous audited request.
+   // No retry on service failures; no fabricated geometry or deleted road length.
+   if(e.code!=='SPLIT_REVERSAL'||i===0||merges>=MAX_SPLIT_MERGES||(parts.at(-1)?.span??1)!==1)throw e;
+   const before=parts.length>1?rawTrack(parts.at(-2).raw,c.vehicle):null;
+   const start=before?before.points.at(-1).slice():anchors[i-1];
+   merges++;
+   guard();onProgress('長距離分割：'+stage.id+' '+i+'–'+(i+1)+' 中継点折返しのため2小区間を一体再探索（'+c.style+'）');guard();
+   const joined=await requestPart(start,anchors[i+1]);
+   checkSplitPart(plan,stage,anchors,i-1,joined.t,before,i+1);
+   parts.pop();parts.push({profile:c.profile,raw:joined.raw,span:2});previous=joined.t;
+   continue;
+  }
   parts.push({profile:c.profile,raw});previous=t;
  }
  const evidence={kind:SPLIT,seedProfile:general,seed:seed.regionalEvidence,anchors,parts},t=splitTrack(plan,stage,evidence);
