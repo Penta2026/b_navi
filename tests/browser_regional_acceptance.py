@@ -1,0 +1,57 @@
+"""Real Chromium + native IndexedDB, with archived routing and emulated GPS.
+No public routing or map tile requests; no claim of physical device testing."""
+from pathlib import Path
+import json, threading, http.server, functools, sys
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parents[1]
+record=json.loads((Path(sys.argv[1])/'dig-50-adventure-resume-alt0.json').read_text())
+baseline=json.loads((Path(sys.argv[2])/'baseline.json').read_text())
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=str(ROOT)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+origin=f'http://127.0.0.1:{server.server_port}'
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(headless=True,args=['--no-sandbox','--disable-dev-shm-usage'])
+  for mobile in (False,True):
+   context=browser.new_context(viewport={'width':390,'height':844} if mobile else {'width':1280,'height':800},is_mobile=mobile,has_touch=mobile,locale='ja-JP',service_workers='block',permissions=['geolocation'],geolocation={'latitude':34.074044,'longitude':130.945816,'accuracy':5})
+   context.route('**/*',lambda route:route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+   page=context.new_page()
+   errors=[]
+   page.on('pageerror',lambda e:errors.append(str(e)))
+   page.goto(origin+'/index.html?regionalPhase3=1',wait_until='domcontentloaded')
+   page.wait_for_function("window.BNaviJourneyMode && window.BNaviRegionalDigAdoption && window.BNaviMyRouteLibrary")
+   payload={'plan':record,'baseline':baseline['snapshot']}
+   saved=page.evaluate("""async x=>{
+    const deps=await BNaviRegionalPreview.recordData(),v=BNaviRegionalDigAdoption.adopt(x.plan,x.baseline,deps);
+    const s=await BNaviMyRouteLibrary.save({name:'広域試験',vehicle:v.plan.vehicle,start:v.plan.stops[0].join(','),goal:v.plan.stops[0].join(','),via:v.plan.stops.slice(1,-1).map(p=>p.join(',')),route:{type:'dig-regional',sections:v.plan.sections.filter(s=>s.type==='road').map(s=>({type:'road',points:s.points})),regionalRecord:v.record}});
+    localStorage.setItem('bnavi.regional-dig.adopted.v5',BNaviRegionalDigAdoption.encode(v.record,deps));return s.id;
+   }""",payload)
+   page.reload(wait_until='domcontentloaded')
+   page.wait_for_function("window.BNaviJourneyMode && window.BNaviRegionalDigAdoption")
+   result=page.evaluate("""async id=>{
+    const deps=await BNaviRegionalPreview.recordData(),item=await BNaviMyRouteLibrary.get(id),v=BNaviRegionalDigAdoption.validate(item.route.regionalRecord,deps),local=BNaviRegionalDigAdoption.decode(localStorage.getItem('bnavi.regional-dig.adopted.v5'),deps);
+    const session=BNaviRegionalDigAdoption.createSession(v.record,deps);
+    const fix=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,timeout:8000,maximumAge:0}));
+    session.observe(fix);const ready=session.snapshot().fixReady;
+    session.action(true);const started=session.snapshot().status;session.stop();
+    return {meters:v.plan.meters,localMeters:local.plan.meters,sections:item.route.sections.length,baseline:v.baseline.meters,ready,started,stopped:!session.snapshot().active};
+   }""",saved)
+   assert result=={'meters':66610,'localMeters':66610,'sections':4,'baseline':68586,'ready':True,'started':'road','stopped':True},result
+   # This archived test profile includes backroad=true, absent in current Dig UI.
+   # The UI must refuse rather than silently change the saved setting.
+   page.locator('#journey-mode-toggle').evaluate('(e)=>e.click()')
+   page.locator('#dig-library').evaluate('(e)=>e.open=true')
+   page.wait_for_function("(id)=>Array.from(document.querySelector('#dig-named-select').options).some(o=>o.value===id)",arg=saved)
+   page.locator('#dig-named-select').select_option(saved)
+   page.locator('#dig-named-load').evaluate('(e)=>e.click()')
+   page.wait_for_function("document.getElementById('dig-adopt-status').textContent.includes('現行画面に対応していません')")
+   assert not page.evaluate("!!window.BNaviRegionalRideSession?.active?.()")
+   page.once('dialog',lambda d:d.accept())
+   page.locator('#dig-named-delete').evaluate('(e)=>e.click()')
+   page.wait_for_function("async id=>!(await BNaviMyRouteLibrary.get(id))",arg=saved)
+   assert not errors,errors
+   print('BROWSER_ACCEPTANCE='+json.dumps({'viewport':'mobile' if mobile else 'desktop','nativeIndexedDB':True,'reload':True,'emulatedGPS':True,'unsupportedSettingsRejected':True,'deleted':True,**result}),flush=True)
+   context.close()
+  browser.close()
+finally:
+ server.shutdown()

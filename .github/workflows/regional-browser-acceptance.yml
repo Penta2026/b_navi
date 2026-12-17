@@ -1,0 +1,30 @@
+name: Regional browser acceptance
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-browser-acceptance.yml','tests/browser_regional_acceptance.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49947719961
+          name: regional-record-evidence
+          path: records
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49949020478
+          name: regional-baseline-evidence
+          path: baseline
+      - run: |
+          python -m pip install --disable-pip-version-check playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - run: python tests/browser_regional_acceptance.py records baseline
