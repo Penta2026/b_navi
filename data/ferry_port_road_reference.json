@@ -1,0 +1,188 @@
+{
+  "schema": 1,
+  "revision": "phase5-port-research-20261217-1",
+  "ports": [
+    {
+      "id": "akashi",
+      "sourceSha256": "0016541999f2375a3cbfbbf555997e5b2ac2ee19fee5e3b9f0b8bcf6d684ef9c",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 498672121,
+        "way": 40941354,
+        "point": [
+          34.6455528,
+          134.9903059
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "name": "明石中央４０号線"
+        }
+      },
+      "probe": {
+        "node": 2613021941,
+        "way": 255336639,
+        "point": [
+          34.6476987,
+          134.9909162
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "明石高砂線旧道",
+          "old_name": "明石高砂線",
+          "old_ref": "718",
+          "source": "Bing 2012",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1
+      ],
+      "note": "明石中央40号線と39号線の接続、営業所北東側。バイク置き場までの最終構内経路は未監査。"
+    },
+    {
+      "id": "iwaya",
+      "sourceSha256": "a170b91e8b299f1c700ffd5188bcf6e83e785739826c48bcb0087711e20c1d4a",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 3127176258,
+        "way": 707950953,
+        "point": [
+          34.5897835,
+          135.020454
+        ],
+        "tags": {
+          "highway": "trunk",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "国道28号",
+          "name:en": "National Highway Route 28",
+          "name:fr": "Route nationale 28",
+          "name:ja": "国道28号",
+          "name:ja-Hira": "こくどうにじゅうはちごう",
+          "name:ja-Latn": "Kokudō 28-gō",
+          "ref": "28",
+          "source": "GSImaps/std",
+          "surface": "asphalt",
+          "wikidata": "Q6157113",
+          "wikipedia": "ja:国道28号"
+        }
+      },
+      "probe": {
+        "node": 261575371,
+        "way": 707950953,
+        "point": [
+          34.5895326,
+          135.0183989
+        ],
+        "tags": {
+          "highway": "trunk",
+          "lanes": "2",
+          "maxspeed": "40",
+          "name": "国道28号",
+          "name:en": "National Highway Route 28",
+          "name:fr": "Route nationale 28",
+          "name:ja": "国道28号",
+          "name:ja-Hira": "こくどうにじゅうはちごう",
+          "name:ja-Latn": "Kokudō 28-gō",
+          "ref": "28",
+          "source": "GSImaps/std",
+          "surface": "asphalt",
+          "wikidata": "Q6157113",
+          "wikipedia": "ja:国道28号"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1
+      ],
+      "note": "国道28号から港側への分岐。待機場所そのものではない。国道上に停車しない。"
+    },
+    {
+      "id": "hiroshima",
+      "sourceSha256": "ec1faba219f0e1c7de4b799678d707f2b065068ee665163730201db9aaa3e3a3",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 304725413,
+        "way": 27750971,
+        "point": [
+          34.3523052,
+          132.4575795
+        ],
+        "tags": {
+          "highway": "unclassified"
+        }
+      },
+      "probe": {
+        "node": 1469097314,
+        "way": 24385600,
+        "point": [
+          34.353117,
+          132.4598153
+        ],
+        "tags": {
+          "highway": "tertiary"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "10番のりば東側の車両待機場に接する道路。乗船口・構内最終誘導は係員に従う。"
+    },
+    {
+      "id": "matsuyama",
+      "sourceSha256": "970e5dbc5e5cec1bb15412e00eb0a8bb9927b9d954b9697a5c7e66ae09acc708",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 2260954368,
+        "way": 988708950,
+        "point": [
+          33.8898764,
+          132.7061803
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "lane_markings": "no",
+          "maxspeed:type": "JP:urban",
+          "surface": "asphalt",
+          "width": "4"
+        }
+      },
+      "probe": {
+        "node": 666951988,
+        "way": 152792900,
+        "point": [
+          33.8879499,
+          132.7064883
+        ],
+        "tags": {
+          "highway": "primary",
+          "lanes": "2",
+          "maxspeed": "40",
+          "maxspeed:type": "sign",
+          "name": "松山港線",
+          "ref": "19",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "県道39号側の港構内進入分岐。車両切符売場への最終構内経路は未監査。"
+    }
+  ]
+}
