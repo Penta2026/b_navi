@@ -5,6 +5,13 @@ const REVISION=DATA.revision;
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=33.9&&p[0]<=34.03&&p[1]>=130.88&&p[1]<=131.02;
 const dist=(a,b)=>Math.hypot((b[0]-a[0])*111195,(b[1]-a[1])*111195*Math.cos(a[0]*Math.PI/180));
 function reference(direction){if(!Object.hasOwn(DATA.directions,direction))throw Error('関門IC方向不正');return JSON.parse(JSON.stringify(DATA.directions[direction]));}
+// Force the direction-specific ramp and bridge shape using real OSM
+// reference points, spaced no more than 350m along the corridor.
+function viaPoints(direction){
+ const ref=reference(direction),line=ref.line,out=[ref.entry];let accumulated=0;
+ for(let i=1;i<line.length-1;i++){accumulated+=dist(line[i-1],line[i]);if(accumulated>=300){out.push(line[i]);accumulated=0}}
+ out.push(ref.exit);return out;
+}
 function profile(base,fastRoad){
  const replace=(s,a,b)=>{if(s.split(a).length!==2)throw Error('関門IC BRF形式不一致: '+a);return s.replace(a,b)};
  if(base.includes('---model:btools.router.KinematicModel')){
@@ -67,5 +74,5 @@ function audit(data,track,direction){
  return {direction,revision:REVISION,meters:track.meters,referenceMeters:total,points:track.points.length,rows:rows.length-1,highway,link,ordinary,maxDeviation,navigable:false};
 }
 
-const api={revision:REVISION,reference,profile,audit};root.BNaviRegionalIC=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+const api={revision:REVISION,reference,viaPoints,profile,audit};root.BNaviRegionalIC=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
