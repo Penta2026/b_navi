@@ -67,7 +67,7 @@ function compile({points,regions,vehicle,journey,style,options={},data}){
  if(!stages.some(s=>s.kind==='highway'))throw Error('瀬戸大橋横断なし');
  return {version:1,context:{vehicle,journey,style,profile:plan.profile,options:plan.options,profileRevision:'phase3-20261217',adapterRevision:'phase4-seto-dev1',catalogueRevision:data.sourceSha256,highwayPolicy:'ask',ferryPolicy:'avoid'},stages,points:JSON.parse(JSON.stringify(points)),unresolved:[],executable:true,navigable:false};
 }
-function create(compiled,data,{queryRoad=client.query,queryCrossing,netFetch=fetch,onProgress=()=>{},checkpoint=null}={}){
+function create(compiled,data,{queryRoad=client.query,queryCrossing=client.querySetoCrossing,netFetch=fetch,onProgress=()=>{},checkpoint=null}={}){
  if(typeof queryCrossing!=='function'||compiled.context.vehicle!==2||compiled.context.catalogueRevision!==data.sourceSha256)throw Error('瀬戸大橋計算資料不一致');
  const ctx=compiled.context,mode=ctx.journey==='dig'?1:['beginner','general','explore','fasttravel_priority'].indexOf(ctx.style),custom=ctx.options.custom??null;
  const execute=async(s,c,{signal})=>{
