@@ -21,3 +21,11 @@ test('road audit rejects off-gate, wrong profile, missing evidence and wrong geo
  assert.throws(()=>P.audit({...p,points:[p.points[0],[p.gate[0]+.001,p.gate[1]]]},result,client),/端点/);
  assert.throws(()=>P.audit(p,result,{...client,auditRegionalRoad:()=>({roadOnly:false})}));
 });
+
+test('historical road acceptance never implies boarding or untested vehicle readiness',()=>{
+ const records=require('../data/ferry_port_road_audit.json');
+ for(const id of ['akashi','iwaya','hiroshima','matsuyama']){const result=P.readiness(cat,records,id,1);assert.equal(result.status,'road-handoff-tested');assert.equal(result.navigable,false);assert.deepEqual(result.gate,cat.port(id).gate.point);assert.equal(P.readiness(cat,records,id,0).status,'unverified');}
+ assert.equal(P.readiness(cat,records,'akashi',2).status,'unavailable');
+ assert.equal(P.readiness(cat,records,'unknown',1).status,'unavailable');
+ const copy=structuredClone(records);copy.checks.find(c=>c.port==='akashi').sourceSha256='wrong';assert.throws(()=>P.readiness(cat,copy,'akashi',1));
+});
