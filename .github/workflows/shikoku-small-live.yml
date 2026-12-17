@@ -1,0 +1,25 @@
+name: Shikoku phase 4.5 small-bike live acceptance
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/shikoku-small-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check tools/probe_shikoku_small_live.cjs
+      - run: node tools/probe_shikoku_small_live.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shikoku-small-live-evidence
+          path: shikoku-live-evidence/
+          retention-days: 14
