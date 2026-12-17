@@ -61,7 +61,12 @@ function journeyRegion(p){
  if(p[0]<=34.0)return 7; // south gateway candidate (Imabari side)
  return null; // ambiguous: no invented island classification
 }
-function mainlandGroups(a,b){return mainland?.smallGroups(a,b)||null;}
+function mainlandGroups(a,b){
+ const x=journeyRegion(a),y=journeyRegion(b);
+ // Preserve working local island legs; only supplement the wide/unknown pairs.
+ if(x!==null&&y!==null&&(corridorRegion(x)||corridorRegion(y)))return null;
+ return mainland?.smallGroups(a,b)||null;
+}
 function corridorRegion(r){return Number.isInteger(r)&&r>=0&&r<=6;}
 function needsSpecialJourney(points,vehicle){
  if(![0,1].includes(Number(vehicle))||!Array.isArray(points)||points.length<2||!points.every(validJourneyPoint))return false;
