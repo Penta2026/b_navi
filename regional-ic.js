@@ -12,7 +12,11 @@ function profile(base,fastRoad){
   s=replace(s,'  if highway=motorway|motorway_link then 10000','  if ( and motorroad=yes not highway=motorway|motorway_link ) then 10000');
   s=replace(s,'  else if motorroad=yes then 10000\n','');
   s=replace(s,'  else if toll=yes then 10000','  else if ( and toll=yes not highway=motorway|motorway_link ) then 10000');
-  return replace(s,'       switch barrier=toll_booth 1000000\n','');
+  s=replace(s,'       switch barrier=toll_booth 1000000\n','');
+  // The IC reference uses only motorway/link and short primary approaches.
+  // Exclude the parallel trunk tunnel and unrelated local roads in this request.
+  // All geometry and directional audits still apply after routing.
+  return replace(s,'assign costfactor =\n','assign costfactor =\n  if not highway=motorway|motorway_link|primary|primary_link then 10000\n  else ').replace('  else   if ','  else if ');
  }
  // Preserve soft costs and againstOneway; only unlock motorway class within
  // the dedicated request. The returned geometry must match the IC corridor.
