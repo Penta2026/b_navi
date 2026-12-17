@@ -1,0 +1,34 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const policy=require('../regional-route-plan.js'),gate=require('../regional-gateways.js'),runner=require('../regional-stage-runner.js');
+const code=fs.readFileSync(require.resolve('../regional-preview.js'),'utf8');
+const spec={points:[[34.074044,130.945816],[33.883,130.875],[34.074044,130.945816]],vehicle:0,journey:'dig',style:'adventure',custom:{preferences:{backroad:true}}};
+function harness(store,calls,fail,confirms=[]){
+ const win={BNaviRegionalRoutePlan:policy,BNaviRegionalGateways:gate,BNaviRegionalStageRunner:runner,BNaviPublicBrouter:{kanmon125Potential:()=>true},confirm:msg=>{confirms.push(msg);return true},localStorage:store,location:{search:'?regionalPhase3=1'}};
+ win.BNaviRegionalKanmon={create:(p,opts)=>runner.createSession(p,{...opts,execute:async(s,c)=>{calls.push(s.id);if(s.id==='s6'&&fail)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return {kind:s.kind,points:[s.from,s.to],meters:s.kind==='push-walk'?780:100,cues:[],gpx:s.kind==='push-walk'?null:'gpx',profile:c.profile,referenceOnly:true}},verify:async()=>true})};
+ const fetch=async u=>({ok:true,json:async()=>JSON.parse(fs.readFileSync(require.resolve('../'+u.slice(2)),'utf8'))});
+ vm.runInNewContext(code,{window:win,fetch,URLSearchParams,Date,JSON,Error,Number,Array,Promise});
+ return win.BNaviRegionalPreview;
+}
+function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m}}
+test('Dig reload resumes verified prefix only and clears successful checkpoint',async()=>{
+ const st=storage(),calls=[],confirms=[];
+ await assert.rejects(harness(st,calls,true).preview(spec),/5\/6/);
+ assert.deepEqual(calls,['s1','s2','s3','s4','s5','s6']);assert.equal(st.m.size,1);
+ const done=await harness(st,calls,false,confirms).preview(spec);
+ assert.equal(done.status,'complete');assert.equal(done.completed,6);assert.deepEqual(calls,['s1','s2','s3','s4','s5','s6','s6']);assert.equal(st.m.size,0);assert.ok(confirms.some(x=>x.includes('保存済み 5/6')));
+});
+test('changed options and expired checkpoint never restored',async()=>{
+ for(const expired of [false,true]){
+  const st=storage(),calls=[];
+  await assert.rejects(harness(st,calls,true).preview(spec),/5\/6/);
+  if(expired){const [k,v]=[...st.m][0],c=JSON.parse(v);c.createdAt=Date.now()-1800001;st.m.set(k,JSON.stringify(c))}
+  const changed=expired?spec:{...spec,custom:{preferences:{backroad:false}}};
+  const done=await harness(st,calls,false).preview(changed);
+  assert.equal(done.status,'complete');assert.deepEqual(calls.slice(6),['s1','s2','s3','s4','s5','s6']);
+ }
+});
+test('storage quota failure does not interrupt the calculation or claim saved',async()=>{
+ const st=storage();st.setItem=()=>{throw Error('quota')};const calls=[];
+ await assert.rejects(harness(st,calls,true).preview(spec),/端末保存不可/);
+ assert.equal(calls.length,6);assert.equal(st.m.size,0);
+});

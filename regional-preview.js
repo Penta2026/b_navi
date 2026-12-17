@@ -33,16 +33,46 @@ async function prepare({points,vehicle,journey,mode,style,custom,request}){
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
+// One short-lived local checkpoint per journey. No server upload, no auto-resume.
+const STORE='bnavi.regional-preview.checkpoint.v1.',TTL=30*60*1000,MAX=1500000;
+function readCheckpoint(journey,compiled){
+ try{
+  const key=STORE+journey,raw=root.localStorage.getItem(key);
+  if(!raw)return null;
+  if(raw.length>MAX){root.localStorage.removeItem(key);return null}
+  const c=JSON.parse(raw);
+  if(c.version!==1||!Number.isFinite(c.createdAt)||Date.now()<c.createdAt||Date.now()-c.createdAt>=TTL||!Array.isArray(c.results)||!c.results.length||c.planKey!==root.BNaviRegionalStageRunner.planKey(compiled)||c.results.length>=compiled.stages.length){root.localStorage.removeItem(key);return null}
+  return c;
+ }catch{try{root.localStorage.removeItem(STORE+journey)}catch{}return null}
+}
+function saveCheckpoint(journey,c){
+ try{const raw=JSON.stringify(c);if(raw.length>MAX)return false;root.localStorage.setItem(STORE+journey,raw);return true}catch{return false}
+}
+function clearCheckpoint(journey,compiled){
+ try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&JSON.parse(raw).planKey===root.BNaviRegionalStageRunner.planKey(compiled))root.localStorage.removeItem(key)}catch{}
+}
 async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  const compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
- let cancelled=false;
- const handlers={onProgress:s=>{if(!isCurrent()){if(!cancelled){cancelled=true;session.cancel()}return}onProgress((compiled.diagnosticOnly?'関門橋本線診断（全旅程ではない） ':'関門試験計算 ')+s.completed+'/'+s.total+' 区間 '+s.status);}};
- const session=compiled.diagnosticOnly?root.BNaviRegionalKanmon.createHighwayDiagnostic(compiled.plan,compiled.selection,compiled.approvals,handlers):root.BNaviRegionalKanmon.create(compiled,handlers);
+ const journey=compiled.context.journey;
+ let checkpoint=readCheckpoint(journey,compiled);
+ if(checkpoint&&!root.confirm('保存済み '+checkpoint.results.length+'/'+compiled.stages.length+' 区間を再監査し、残りから再開しますか？')){clearCheckpoint(journey,compiled);throw Error('再開を中止しました。次の計算で新規計算できます');}
+ if(!isCurrent())throw Error('計算条件が変更されました');
+ let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
+ const handlers={checkpoint,onProgress:s=>{
+  if(!isCurrent()){if(!cancelled){cancelled=true;session.cancel()}return}
+  if(s.completed>lastSaved&&s.completed<s.total){
+   stored=saveCheckpoint(journey,session.checkpoint());lastSaved=s.completed;
+  }
+  onProgress('関門試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
+ }};
+ try{session=root.BNaviRegionalKanmon.create(compiled,handlers)}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
- if(result.status!=='complete')throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status));
- return result;
+ if(result.status==='complete'){clearCheckpoint(journey,compiled);return result}
+ if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
+ if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
+ throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
 }
 root.BNaviRegionalPreview={preview,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')==='1'};
 })(window);
