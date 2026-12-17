@@ -19,6 +19,10 @@ async function data(){
 async function prepare({points,vehicle,journey,mode,style,custom,request,requiredCrossing}){
  const {hint,catalogue}=await data();
  const regions=points.map(p=>hint(p).region);
+ if(phase4Enabled()&&vehicle<2&&root.BNaviRegionalShikoku.awajiCrossing(points)){
+  const shikoku=points.some(p=>root.BNaviRegionalShikoku.mainland(p)==='shikoku');
+  throw Error(shikoku?'125cc以下は大鳴門橋を通行できません。淡路島は明石～岩屋の対応船で本州から渡る必要があります。四国との接続は別航路で計画してください（工程5）。':'淡路島：明石～岩屋（淡路ジェノバライン）の125cc以下対応船が候補です。港・便の接続案内は工程5。明石海峡大橋は通行できません。');
+ }
  if(phase4Potential(points)){
   const deps=await phase4Data(),geo=points.map((p,i)=>root.BNaviRegionalShikoku.mainland(p)||regions[i]);
   const spec={points,regions:geo,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'alternative',highwayPolicy:vehicle===2?'ask':'avoid'};
