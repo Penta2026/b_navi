@@ -20,3 +20,21 @@ test('E28 common runner rejects endpoints beyond 15m and preserves original prof
  assert.throws(()=>R.checkResult(stage,result,context),/端点/);
  assert.throws(()=>R.checkResult(stage,{...result,points:[stage.from,stage.to],profile:'bn_125_general'},context),/BRF/);
 });
+
+const data=require('../data/akashi_ic_reference.json');
+test('PBF-derived E28 directional references pass both strait checks and preserve distinct ramps',()=>{
+ const a=A.reference(data,'honshu-to-shikoku'),b=A.reference(data,'shikoku-to-honshu');
+ assert.notDeepEqual(a.line,b.line.slice().reverse());assert.ok(a.e28Meters>=70000&&b.e28Meters>=70000);
+ for(const x of [a,b]){assert.ok(x.line.length>500);assert.notDeepEqual(x.entry,x.exit);}
+ const invalid=structuredClone(data);invalid.directions['honshu-to-shikoku'].line.reverse();
+ assert.throws(()=>A.reference(invalid,'honshu-to-shikoku'));
+});
+test('E28 all four guide and three Dig profiles preserve separate directional connector stages',()=>{
+ const h=[34.69,135.5],k=[34.07,134.55],guide={points:[h,k],regions:['honshu','shikoku'],vehicle:2,journey:'guide',data};
+ for(const style of ['beginner','general','explore','fasttravel_priority']){
+  const p=A.compile({...guide,style});assert.deepEqual(p.stages.map(x=>x.kind),['road','highway','road']);assert.equal(p.stages[1].direction,'honshu-to-shikoku');assert.equal(p.navigable,false);assert.equal(p.context.profile,'bn_big_'+style);
+ }
+ for(const style of ['smart','adventure','luxury']){
+  const p=A.compile({...guide,points:[h,k,h],regions:['honshu','shikoku','honshu'],journey:'dig',style});assert.deepEqual(p.stages.map(x=>x.kind),['road','highway','road','road','highway','road']);assert.deepEqual(p.stages.filter(x=>x.kind==='highway').map(x=>x.direction),['honshu-to-shikoku','shikoku-to-honshu']);assert.equal(p.context.profile,'bn_big_dig_'+style);
+ }
+});
