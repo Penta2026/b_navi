@@ -164,6 +164,26 @@
       "radius": 0.006,
       "source": "https://www.seikan-ferry.co.jp/access/",
       "accessNote": "浅野町5-11、青函フェリー受付。津軽海峡とは別。"
+    },
+    {
+      "id": "yokosuka",
+      "center": [
+        35.2834593,
+        139.6781981
+      ],
+      "radius": 0.008,
+      "source": "https://tqf.co.jp/embark/",
+      "accessNote": "新港町11-4。新港町側の公道接続を調査。猿島のりばとは別。"
+    },
+    {
+      "id": "izumiotsu",
+      "center": [
+        34.51836061,
+        135.39614593
+      ],
+      "radius": 0.008,
+      "source": "https://www.han9f.co.jp/izumiotsu/access/izumiotsu/",
+      "accessNote": "阪九フェリー泉大津港。港湾部の公道側接続。"
     }
   ]
 }
