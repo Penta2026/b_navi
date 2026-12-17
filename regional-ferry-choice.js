@@ -41,7 +41,7 @@ const links={
  'uno-miyanoura':[{label:'運航状況（フェリー）',url:'https://shikokukisen.com/uno-miyanoura-ferry-unko/'}],
  'miyanoura-takamatsu':[{label:'航路・運航状況',url:'https://shikokukisen.com/routes/'}]
 };
-function describe(l,vehicle){const f=fare(l,vehicle);return {title:l.from.name+' → '+l.to.name,details:[l.operator,l.minutes===null?'航海時間：公式時刻表で確認':'航海時間：約'+l.minutes+'分（待ち時間別）', '料金：'+f.text,f.note,l.vessel?'対応船：'+l.vessel:null,l.notes,'運航・空席：未確認'].filter(Boolean),links:[{label:'公式時刻表・料金・乗船条件',url:l.source},...(links[l.routeId]||[])]};}
+function describe(l,vehicle){const f=fare(l,vehicle);return {title:l.from.name+' → '+l.to.name,details:[l.operator,l.minutes===null?'航海時間：公式時刻表で確認':'航海時間：約'+l.minutes+'分（待ち時間別）', '料金：'+f.text,f.note,l.vessel?'対応船：'+l.vessel:null,l.notes,'運航・空席：未確認（公式サイトで確認。自動取得なし）'].filter(Boolean),links:[{label:'公式時刻表・料金・乗船条件',url:l.source},...(links[l.routeId]||[])]};}
 function bind(doc){
  const dialog=doc.getElementById('ferry-confirm-dialog'),list=doc.getElementById('ferry-confirm-list'),accept=doc.getElementById('ferry-confirm-accept'),normal=doc.getElementById('ferry-confirm-normal'),close=doc.getElementById('ferry-confirm-close');
  if(!dialog||!list||!accept||!normal||!close)throw Error('フェリー選択UIがありません');
