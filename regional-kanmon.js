@@ -37,5 +37,33 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  };
  return runner.createSession(compiled,{execute,verify,cache,onProgress});
 }
-const api={create};root.BNaviRegionalKanmon=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+// A diagnostic is a separate session, never a partial ride itinerary.
+// Only an explicitly selected, approved Kanmon highway candidate can create it.
+function createHighwayDiagnostic(plan,selection,approvals,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.queryKanmonHighwayPreview}={}){
+ if(plan?.vehicle!==2||!Array.isArray(plan.legs)||!Array.isArray(approvals)||!approvals.includes('kanmon-highway'))throw Error('関門橋試験の車種・利用確認が不正です');
+ const stages=[];
+ for(const leg of plan.legs){
+  if(leg.type==='road')continue;
+  const choice=leg.candidates?.[selection[leg.index]],edge=choice?.crossings?.[0];
+  if(leg.type!=='crossing'||choice?.crossings?.length!==1||edge?.id!=='kanmon-highway'||!['honshu','kyushu'].includes(edge.from)||edge.to!==(edge.from==='honshu'?'kyushu':'honshu'))throw Error('未対応の横断候補');
+  const direction=edge.from==='honshu'?'honshu-to-kyushu':'kyushu-to-honshu',line=client.highwayReference(direction);
+  stages.push({id:'diagnostic-'+leg.index,leg:leg.index,kind:'highway-diagnostic',crossingId:edge.id,direction,from:line[0],to:line.at(-1),referenceOnly:true});
+ }
+ if(!stages.length)throw Error('関門橋の横断候補なし');
+ const compiled={version:1,context:{vehicle:2,journey:plan.journey,style:plan.style,requestedProfile:plan.profile,profile:'bn_big_general',options:plan.options,diagnosticOnly:true,adapterRevision:'kanmon-highway-diagnostic-v1',profileRevision:'phase3-20261217',catalogueRevision:'osm-20261216T235016Z'},stages,unresolved:[],executable:true,navigable:false};
+ const execute=async(stage,context,{signal})=>{
+  if(signal.aborted)throw Object.assign(Error('計算中止'),{code:'CANCELLED'});
+  const r=await query(stage.direction,netFetch,onRequest);
+  if(signal.aborted)throw Object.assign(Error('計算中止'),{code:'CANCELLED'});
+  if(r.baseProfile!==context.profile||r.direction!==stage.direction||r.navigable!==false)throw Error('試験BRF・方向の不一致');
+  return {kind:stage.kind,points:r.points,meters:r.meters,evidence:r.evidence,profile:r.baseProfile,cues:[],gpx:null,referenceOnly:true};
+ };
+ const verify=(stage,result,context)=>{
+  if(context.vehicle!==2||context.diagnosticOnly!==true||result.profile!==context.profile)return false;
+  const track=client.trackFromGeoJSON(result.evidence);
+  return JSON.stringify(track.points)===JSON.stringify(result.points)&&track.meters===result.meters&&client.auditKanmonHighway(result.evidence,track,stage.direction).direction===stage.direction;
+ };
+ return runner.createSession(compiled,{execute,verify,cache,onProgress});
+}
+const api={create,createHighwayDiagnostic};root.BNaviRegionalKanmon=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
