@@ -1,6 +1,105 @@
 {
   "schema": 1,
   "revision": "phase5-national-port-audit-20261217-1",
-  "sourceRuns": [],
-  "checks": []
+  "sourceRuns": [
+    49990698355
+  ],
+  "checks": [
+    {
+      "port": "misaki",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 182,
+      "points": 11,
+      "firstGap": 0.034626351299930955,
+      "lastGap": 0.028971465572489207,
+      "sourceSha256": "dc243b119575df593f1a4badfcaed5aed35aad49b69b5df632e855a4ed50ae90",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "misaki",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 182,
+      "points": 11,
+      "firstGap": 0.028971465572489207,
+      "lastGap": 0.034626351299930955,
+      "sourceSha256": "dc243b119575df593f1a4badfcaed5aed35aad49b69b5df632e855a4ed50ae90",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "saganoseki",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 199,
+      "points": 13,
+      "firstGap": 0.05798156007327953,
+      "lastGap": 0.030031721506769558,
+      "sourceSha256": "8d009b3aa16c7309011d0a6f640140a1116e19170d3654c68e1e5cbc4a36632a",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "saganoseki",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 199,
+      "points": 13,
+      "firstGap": 0.030031721506769558,
+      "lastGap": 0.05798156007327953,
+      "sourceSha256": "8d009b3aa16c7309011d0a6f640140a1116e19170d3654c68e1e5cbc4a36632a",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "aomori-seikan",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 259,
+      "points": 6,
+      "firstGap": 0.045266479315038174,
+      "lastGap": 0.05113819288072726,
+      "sourceSha256": "4418333a64dfd7aeaa831221ce1cc88603052dfc2b2cb65f444362ce829c46bb",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "aomori-seikan",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 825,
+      "points": 15,
+      "firstGap": 0.05113819288072726,
+      "lastGap": 0.045266479315038174,
+      "sourceSha256": "4418333a64dfd7aeaa831221ce1cc88603052dfc2b2cb65f444362ce829c46bb",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "hakodate-seikan",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 581,
+      "points": 7,
+      "firstGap": 0.033358499599742686,
+      "lastGap": 0.041608965648214355,
+      "sourceSha256": "712b9bdb46fb10346d98beb5da90db95096fc68b212115a50a8cf03e4d89cf57",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "hakodate-seikan",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 581,
+      "points": 7,
+      "firstGap": 0.041608965648214355,
+      "lastGap": 0.033358499599742686,
+      "sourceSha256": "712b9bdb46fb10346d98beb5da90db95096fc68b212115a50a8cf03e4d89cf57",
+      "roadOnly": true,
+      "navigable": false
+    }
+  ]
 }
