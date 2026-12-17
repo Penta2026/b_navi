@@ -104,5 +104,5 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 ### 帰路代替の実通信確定結果
 - run 49946615920 成功。50 Adventure 初回66,610m、一般道重複34.5343% → 代替1 67,830m、31.3873%。帰着0m、押し歩き1,560m、別形状2候補採用（試験候補リストへの採用のみ）。s4のBRF POST、s4/s6のGET計3回すべてHTTP200/CORS*。他区間再通信なし。artifact https://github.com/Penta2026/b_navi/actions/runs/49946615920/artifacts/17066448370 。
 - 追加キャッシュ修正 585f85806e2822651cb6e43151da3c44a67e7196、回帰 https://github.com/Penta2026/b_navi/actions/runs/49946755729 、IC再現 https://github.com/Penta2026/b_navi/actions/runs/49946755807 。
-- 最終回帰は確認時点で実行中。
+- 最終回帰49946755729成功：重点51/51、全486件中448合格・既存38不合格・新規0。IC再現49946755807成功：2304変換・14応答・8セッション。
 - 次：候補の真の一般BRF基準距離、正式な採用レコードと区間別案内/GPXの設計・検証、人道の分離、保存・復元、全車種/地形・比較・ブラウザ。125 Luxury残s3〜s6は元checkpoint期限内のみ実復元可。大型高速優先全旅程未実行。公開側watchdogを無理に連打しない。本番変更なし。
