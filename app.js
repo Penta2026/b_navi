@@ -1092,7 +1092,7 @@ async function calculateShimanamiWeb(points,version){
   onProgress:step=>{if(version===routePlanVersion)setMessage(`しまなみ：道路 ${step.index}/${step.total} 区間を計算中。橋 ${step.bridgeTotal} 本の接続も検証します。`)}
  });
  if(version!==routePlanVersion)return;
- routeView('shimanami',result.sections,null,`しまなみ：道路${result.roadSegments}区間・橋${result.bridges}本。${includesOnomichiMainland?'尾道駅付近と向島の接続は尾道大橋（一般道）を使用。渡船は含みません。':''}経由地${points.length-2}件は指定順。橋は原付通路の参考線で走行GPXと音声案内には入れません。現地標識に従ってね。${result.warnings?.length?' 注意：'+result.warnings.join('／'):''}`);
+ routeView('shimanami',result.sections,BNaviShimanamiWebRouter.planningGpx(result,points),`しまなみ：道路${result.roadSegments}区間・橋${result.bridges}本。${includesOnomichiMainland?'尾道駅付近と向島の接続は尾道大橋（一般道）を使用。渡船は含みません。':''}経由地${points.length-2}件は指定順。橋は原付通路の参考線で走行GPXと音声案内には入れません。道路区間別の計画GPXを保存できます。現地標識に従ってね。${result.warnings?.length?' 注意：'+result.warnings.join('／'):''}`);
  state.shimanamiWebBuilt=true;state.shimanamiPlanPoints=points.map(p=>p.slice());
  state.islandLegs=result.guidance;loadIslandGuidance(0);queueOfflineSave();
  $('shimanami-desk-tools').hidden=false;
