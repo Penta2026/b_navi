@@ -7,8 +7,8 @@ function harness(){
  const fileText=u=>{files.push(u);return fs.readFileSync(require.resolve('../'+u.slice(2)),'utf8')};
  const ctx=vm.createContext({window:win,URLSearchParams,AbortController,fileText,calls});
  vm.runInContext("var fetch=async u=>({ok:true,json:async()=>JSON.parse(fileText(u))})",ctx);
- for(const f of ['regional-shikoku.js','regional-route-plan.js','regional-gateways.js','regional-stage-runner.js','regional-seto.js','regional-akashi.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+f),'utf8'),ctx);
- vm.runInContext(`for(const [name,id] of [['BNaviRegionalSeto','seto'],['BNaviRegionalAkashiNaruto','akashi']]){
+ for(const f of ['regional-shikoku.js','regional-route-plan.js','regional-gateways.js','regional-stage-runner.js','regional-seto.js','regional-akashi.js','regional-e76.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+f),'utf8'),ctx);
+ vm.runInContext(`for(const [name,id] of [['BNaviRegionalSeto','seto'],['BNaviRegionalAkashiNaruto','akashi'],['BNaviRegionalE76','e76']]){
   const module=window[name];module.create=(p,data,opts)=>{
    calls.push({id,profile:p.context.profile,stages:p.stages.map(s=>s.crossingId||null)});
    return window.BNaviRegionalStageRunner.createSession(p,{...opts,execute:async(s,c)=>({kind:s.kind,profile:c.profile,points:[s.from,s.to],meters:100,cues:[],gpx:'mock only'}),verify:async()=>true});
@@ -18,7 +18,7 @@ function harness(){
  return {calls,files,preview:p=>vm.runInContext('window.BNaviRegionalPreview.preview(JSON.parse('+JSON.stringify(JSON.stringify(p))+'))',ctx)};
 }
 test('browser entry dispatches large guide and Dig to selected connector, retaining plan and label',async()=>{
- for(const [a,b,id,bridge] of [[O,T,'seto','seto-highway'],[E,N,'akashi','akashi-naruto']]){
+ for(const [a,b,id,bridge] of [[O,T,'seto','seto-highway'],[E,N,'akashi','akashi-naruto'],[H,M,'e76','shimanami-highway']]){
   const h=harness(),g=await h.preview({points:[a,b],vehicle:2,journey:'guide',mode:3});
   assert.equal(g.status,'complete');assert.equal(g.completed,3);assert.equal(g.regionalPlan.stages[1].crossingId,bridge);
   const d=await h.preview({points:[a,b,a],vehicle:2,journey:'dig',style:'luxury'});
