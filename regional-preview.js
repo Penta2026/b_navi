@@ -29,7 +29,6 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
   if(index<0)throw Error('関門以外の横断は工程3の対象外');
   selection[leg.index]=index;
  }
- if(!root.confirm((vehicle===0?'関門人道（押し歩き）':useHighway?'関門橋・IC':'関門トンネル車道')+'を経由する有料横断の試験計算を行いますか？ 走行案内・GPX採用はしません。'))throw Error('横断計算を中止しました');
  approvals.push(id);
  const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v3'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
@@ -58,7 +57,6 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey;
  let checkpoint=readCheckpoint(journey,compiled);
- if(checkpoint&&!root.confirm('保存済み '+checkpoint.results.length+'/'+compiled.stages.length+' 区間を再監査し、残りから再開しますか？')){clearCheckpoint(journey,compiled);throw Error('再開を中止しました。次の計算で新規計算できます');}
  if(!isCurrent())throw Error('計算条件が変更されました');
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
  const handlers={checkpoint,onProgress:s=>{
