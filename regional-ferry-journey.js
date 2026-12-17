@@ -10,8 +10,9 @@ const highways={'seto-highway':['seto','BNaviRegionalSeto','./regional-seto.js',
 const marker=s=>['ferry','moped-bridge-reference'].includes(s.kind);
 function highway(id,deps){const h=highways[id];if(!h||!deps[h[0]])fail('高速接続資料なし');return {api:get(h[1],h[2]),data:deps[h[0]],query:h[3]};}
 function compile(spec,selected,deps){
- const {ports,audits}=deps,{points,vehicle,journey,style,options={}}=spec;
- const ferry=selected?.catalogueRevision===deps.nationalFerry?.revision?deps.nationalFerry:deps.ferry;
+ const {points,vehicle,journey,style,options={}}=spec;
+ const national=!!deps.nationalFerry&&selected?.catalogueRevision===deps.nationalFerry.revision;
+ const ferry=national?deps.nationalFerry:deps.ferry,ports=national?(deps.nationalPorts??deps.ports):deps.ports,audits=national?(deps.nationalAudits??deps.audits):deps.audits;
  const regions=U.classify(points,S);if(regions.some(x=>!x))fail('陸地判定不確実');
  const plan=F.plan(ferry,{points,regions,vehicle,journey,style});
  if(selected?.catalogueRevision!==ferry.revision||!Array.isArray(selected.choices))fail('選択資料が一致しません');
@@ -112,8 +113,8 @@ async function calculate(spec,selected,deps,opts={}){
  return {plan:p,baselinePlan,baseline,candidates:budget.accepted,rejected:budget.rejected,navigable:false};
 }
 async function load(bridgeData,netFetch=fetch){
- const [raw,ref,audits,extra]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit','ferry_national_catalogue'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
- const ferry=F.createCatalogue(raw),nationalFerry=F.extend(raw,extra);return {...bridgeData,ferry,nationalFerry,ports:Port.catalogue(ref,nationalFerry),audits};
+ const [raw,ref,audits,extra,nref,naudit]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit','ferry_national_catalogue','ferry_national_port_reference','ferry_national_port_audit'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
+ const ferry=F.createCatalogue(raw),nationalFerry=F.extend(raw,extra);return {...bridgeData,ferry,nationalFerry,ports:Port.catalogue(ref,ferry),audits,nationalPorts:Port.catalogue({...nref,ports:[...ref.ports,...nref.ports]},nationalFerry),nationalAudits:{...naudit,checks:[...audits.checks,...naudit.checks]}};
 }
 function revalidate(plan,snapshot,deps){
  const c=plan.context,rebuilt=compile({points:plan.points,vehicle:c.vehicle,journey:c.journey,style:c.style,options:c.options},c.selection,deps);
