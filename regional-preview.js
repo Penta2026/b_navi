@@ -5,7 +5,7 @@ let dataPromise=null;
 async function data(){
  if(!dataPromise)dataPromise=Promise.all(['japan_coast_reference.json','regional_gateways.json'].map(async name=>{
   const r=await fetch('./data/'+name);if(!r.ok)throw Error('広域資料取得失敗 HTTP '+r.status);return r.json();
- })).then(([coast,gates])=>({hint:root.BNaviRegionalRoutePlan.makeLandHints(coast),catalogue:root.BNaviRegionalGateways.createCatalogue(gates)})).catch(e=>{dataPromise=null;throw e});
+ })).then(([coast,gates])=>({hint:(()=>{const policy=root.BNaviRegionalRoutePlan,base=policy.makeLandHints(coast);return p=>policy.kanmonLandHint(base,p)})(),catalogue:root.BNaviRegionalGateways.createCatalogue(gates)})).catch(e=>{dataPromise=null;throw e});
  return dataPromise;
 }
 async function prepare({points,vehicle,journey,mode,style,custom,request,requiredCrossing}){
@@ -30,7 +30,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
   selection[leg.index]=index;
  }
  approvals.push(id);
- const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v3'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:useHighway?'phase3-ic-preview-v4':'phase3-ic-preview-v3'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }
