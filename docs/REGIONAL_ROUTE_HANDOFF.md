@@ -212,3 +212,10 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - regional-shikoku.js の easternCrossing は東側選択後の方針関数。50/125は神戸高松フェリー候補（要確認）、フェリー回避なら未解決で止める、126以上はE28。しまなみ自動迂回なし。公式 https://ferry.co.jp/news/news-74557/ 。現行アプリの自動選択入口とは未接続（工程4.4）、港接続・運航・予約は工程5。
 - OSM取得はrun 49967776310 HTTP502、取得範囲を絞った別エンドポイントのrun 49967876502 HTTP504。方向別実資料未取得、data/akashi_ic_reference.json は未作成、実通信未実施。推測座標や模擬道路で置き換えない。tools/probe_akashi_live.cjs と akashi-live.yml は実資料が登録された場合の限定試験用。連続再試行しない。
 - 回帰run 49968008382 34/34合格、失敗0・skip0。E28は未確認資料拒否・車種制限・接続監査の単体試験であり、実経路成功ではない。mainと既存19 BRFは変更なし。残: OSM取得と実資料検証、双方向BRouter、全旅程、工程4.4〜4.5、フェリー実装。
+
+
+### 工程4.3 実道路資料・双方向実通信の確定（2026-12-17）
+- 分割Overpass run 49972260798 も北側HTTP502で停止。OSM本体API run 49972413251 はHTTP200だがサンプルに該当道路リレーションなし。推測経路を採用せず、配布PBF方式に変更。
+- run 49972653344 成功。https://download.openstreetmap.fr/extracts/asia/japan/ の関西・四国PBFから必要範囲の完全道路wayを抽出、重複座標・タグの不一致を拒否。19012ノード・3028道路way、元PBFハッシュ・抽出元をartifactに保存。正規化資料SHA256 11c733b5e23eb4bea8ac9e86f0cc7f9457c33e8fc909ef381bbde4008b7b562a、data/akashi_ic_reference.json に固定（0e97a8147cecd6f4ec7990cefe3b3dbf1aa4d100）。往82,279.174m/970座標、復82,316.755m/968座標。元データは研究参照扱い。
+- 双方向のBRouter実通信 run 49972880341：垂水→鳴門82,262m/900点、本線79,224m・ランプ2,998m、鳴門→垂水82,284m/904点、本線79,652m・ランプ2,572m。4要求すべてHTTP200、独立形状・方向・接続・通行条件監査合格、GPXはartifact。navigable=false。回帰49972930066は36/36合格・失敗0・skip0（大型案内4/ディグ3計画を実資料で確認）。
+- 4.3の横断区間実通信は4.2と同じ検証水準まで到達。残りは4.4自動選択・4.5ブラウザと前後道路を含む全旅程・GPX・往復確認。125cc以下東側フェリー優先は選択方針の単体試験のみ、便・港・道路接続は工程5で実装。main・19 BRF無変更。
