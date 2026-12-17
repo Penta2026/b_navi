@@ -7,6 +7,7 @@
 const get=(name,path)=>root[name]||(typeof require==='function'?require(path):null);
 const P=get('BNaviRegionalRoutePlan','./regional-route-plan.js');
 const Seto=get('BNaviRegionalSeto','./regional-seto.js'),Akashi=get('BNaviRegionalAkashiNaruto','./regional-akashi.js');
+const E76=get('BNaviRegionalE76','./regional-e76.js');
 const ids=['shimanami-highway','seto-highway','akashi-naruto'];
 const labels={'shimanami-highway':'しまなみ海道（高速）','shimanami-moped':'しまなみ海道（原付通路）','seto-highway':'瀬戸大橋','akashi-naruto':'明石海峡大橋・大鳴門橋','kobe-takamatsu':'神戸～高松フェリー','uno-miyanoura-takamatsu':'宇野～直島（宮浦）～高松フェリー乗継候補'};
 const clone=x=>JSON.parse(JSON.stringify(x));
@@ -14,6 +15,7 @@ const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]>=2
 function km(a,b){const r=Math.PI/180,x=Math.sin((b[0]-a[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((b[1]-a[1])*r/2)**2;return 12742*Math.asin(Math.sqrt(Math.min(1,x)))}
 function bridgeReference(id,dir,deps){
  if(id==='shimanami-highway'){
+  if(deps.e76&&E76){const r=E76.reference(deps.e76,dir);return {entry:r.entry,exit:r.exit,meters:r.meters,source:deps.e76.sourceSha256};}
   // R317 anchor and Imabari-side island centre from the existing router.
   // These are ranking anchors ONLY, not motorway ICs or BRouter waypoints.
   const p=[[34.40917,133.216611],[34.064,132.995]];
@@ -64,6 +66,7 @@ function select({points,regions,vehicle,journey,style,options={},ferryPolicy='al
 }
 function prepare(spec,deps){
  const selection=select(spec,deps);
+ if(selection.dispatch==='shimanami-highway'&&deps.e76&&E76){return {selection,kind:'regional-runner',compiled:E76.compile({...spec,data:deps.e76}),adapter:E76,data:deps.e76};}
  if(selection.dispatch==='seto-highway'||selection.dispatch==='akashi-naruto'){
   const seto=selection.dispatch==='seto-highway',adapter=seto?Seto:Akashi,data=seto?deps.seto:deps.akashi;
   const compiled=adapter.compile({...spec,data});
