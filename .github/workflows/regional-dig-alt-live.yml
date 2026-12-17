@@ -1,0 +1,36 @@
+name: Regional Dig return alternative live
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-dig-alt-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: regional-public-trip-live
+  cancel-in-progress: false
+jobs:
+  alternative:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49944466121
+          name: regional-checkpoint-evidence
+          path: dig50
+      - run: node tools/probe_regional_dig_alt_live.cjs dig50
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regional-dig-alt-evidence
+          path: regional-dig-alt-evidence/
+          if-no-files-found: ignore
+          retention-days: 14
