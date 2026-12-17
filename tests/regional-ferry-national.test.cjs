@@ -38,3 +38,14 @@ test('verified national routes compile in all classes and retain existing base r
  }
 });
 test('new assets included in PWA shell',()=>{const h=fs.readFileSync('index.html','utf8'),w=fs.readFileSync('sw.js','utf8');assert.ok(h.includes('regional-ferry-national-region.js'));assert.ok(w.includes('regional-ferry-national-region.js'));assert.ok(w.includes('data/ferry_national_catalogue.json'));});
+
+test('all 57 catalogued facilities have distinct identity and sourced land-road references',()=>{
+ assert.equal(nationalPorts.ports().length,57);
+ assert.deepEqual(nationalPorts.ports().map(p=>p.id).sort(),cat.ports().map(p=>p.id).sort());
+ assert.equal(nref.ports.length,45);
+ for(const p of nref.ports){assert.equal(p.auditBinding,'node-way-v1');assert.ok(p.sourceSha256);assert.ok(p.gate.node&&p.gate.way&&p.probe.node&&p.probe.way);assert.notDeepEqual(p.gate.point,p.probe.point);}
+ const p=nationalPorts.port('misaki'),broken=structuredClone(nationalAudits);broken.checks.find(c=>c.port==='misaki').gateNode=p.gate.node+1;assert.throws(()=>P.readiness(nationalPorts,broken,'misaki',1),/ノード不一致/);
+});
+test('island-local trips do not open ferry selection, regardless of catalogued ferry access',()=>{
+ for(const points of [[[43.06,141.35],[43.10,141.32]],[[38.03,138.4],[38.05,138.41]],[[26.35,127.8],[26.37,127.81]],[[28.3,129.4],[28.32,129.42]],[[34.35,134.85],[34.4,134.88]]])assert.equal(U.prepare(spec(points),cat,B,deps,S,ready),null);
+});
