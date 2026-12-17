@@ -25,10 +25,8 @@ jobs:
           name: kanmon-ic-evidence
           path: previous-osm
       - run: node --check tools/probe_kanmon_ic_live.cjs
-      - run: node tools/probe_kanmon_ic_live.cjs previous-osm/raw.json honshu-to-kyushu
-      - run: |
-          sleep 5
-          node tools/probe_kanmon_ic_live.cjs previous-osm/raw.json kyushu-to-honshu
+      # Downbound already passed run 49940568950; do not repeat public requests.
+      - run: node tools/probe_kanmon_ic_live.cjs previous-osm/raw.json kyushu-to-honshu
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -15,13 +15,21 @@ function approach(e){
  const w=ways.get(candidates[0].wayId),i=w.nodes.indexOf(e.node);
  if(w.tags.oneway!=='yes'||i<0)throw Error('Expected directed ordinary road');
  const toward=e.role==='entry'?-1:1;
- const points=[w.geometry[i]],n=60;let remaining=n;
+ // Keep endpoints inside the verified ordinary Way, not at its far junction.
+ let available=0;
+ for(let k=i+toward;k>=0&&k<w.geometry.length;k+=toward){
+  const a=w.geometry[k-toward],b=w.geometry[k];available+=dist([a.lat,a.lon],[b.lat,b.lon]);
+ }
+ const n=Math.min(60,available-2);
+ if(n<18)throw Error('Ordinary road approach too short: '+e.role+' way '+w.id+' available '+available.toFixed(2)+'m');
+ const points=[w.geometry[i]];let remaining=n;
+ console.log('Approach',e.role,'way',w.id,'available',available.toFixed(2),'selected',n.toFixed(2));
  for(let k=i+toward;k>=0&&k<w.geometry.length;k+=toward){
   const a=points.at(-1),b=w.geometry[k],len=dist([a.lat,a.lon],[b.lat,b.lon]);
   if(len>=remaining){const t=remaining/len;points.push({lat:a.lat+(b.lat-a.lat)*t,lon:a.lon+(b.lon-a.lon)*t});remaining=0;break}
   points.push(b);remaining-=len;
  }
- if(remaining>0)throw Error('Ordinary road approach too short');
+ if(remaining>0.001)throw Error('Ordinary road approach incomplete');
  const p=points.map(x=>[x.lat,x.lon]);return e.role==='entry'?p.reverse():p;
 }
 const pre=approach(joins.entry),post=approach(joins.exit);
@@ -35,7 +43,8 @@ let brf=replace(base,'    switch toll=yes 10000','    switch and toll=yes not hi
 brf=replace(brf,'    switch motorroad=yes 10000','    switch and motorroad=yes not highway=motorway|motorway_link 10000');
 brf=replace(brf,'    switch highway=motorway|motorway_link 10000\n','');
 brf=replace(brf,'    switch highway=secondary|secondary_link 1.020','    switch highway=motorway|motorway_link 1.01\n    switch highway=secondary|secondary_link 1.020');
-const result={direction:dir,sourceSha256:sha,referenceOnly:true,navigable:false,points,requests:[],status:'not-run'};
+const approachLength=p=>p.slice(1).reduce((n,b,i)=>n+dist(p[i],b),0);
+const result={direction:dir,sourceSha256:sha,referenceOnly:true,navigable:false,points,approachMeters:{entry:approachLength(pre),exit:approachLength(post)},requests:[],status:'not-run'};
 function audit(data){
  const track=c.trackFromGeoJSON(data),ref=line.map(p=>[(p[0]-line[0][0])*111195,(p[1]-line[0][1])*111195*Math.cos(line[0][0]*Math.PI/180)]);
  const xy=p=>[(p[0]-line[0][0])*111195,(p[1]-line[0][1])*111195*Math.cos(line[0][0]*Math.PI/180)];
@@ -49,15 +58,18 @@ function audit(data){
  const rows=data.features?.find(f=>f.geometry?.type==='LineString')?.properties?.messages,h=rows?.[0];
  if(!Array.isArray(h)||rows.length<2)fail('missing messages');
  const ix=['Longitude','Latitude','Distance','WayTags','NodeTags'].map(k=>h.indexOf(k));if(ix.some(i=>i<0))fail('message header');
- const [lo,la,di,wi,ni]=ix;let sum=0,last=0,tail=null,highway=0,link=0,ordinary=0;
+ const [lo,la,di,wi,ni]=ix;let sum=0,last=0,tail=null,highway=0,link=0,ordinary=0;const classes=[];
  const bad=/(?:^|\s)(?:motorcycle=no|motorcycle=private|access=no|access=private|vehicle=no|vehicle=private|motor_vehicle=no|motor_vehicle=private|route=ferry)(?:\s|$)/;
  for(const r of rows.slice(1)){if(typeof r[wi]!=='string'||typeof r[ni]!=='string'||bad.test(r[wi]+' '+r[ni]))fail('access or row format');
   const p=[Number(r[la])/1e6,Number(r[lo])/1e6],delta=Number(r[di]),q=project(p),kind=r[wi].match(/(?:^|\s)highway=(\S+)/)?.[1];
   if(!Number.isFinite(delta)||delta<0||!Number.isFinite(q.d)||q.d>12||q.s<last-4||Math.abs(delta-(q.s-last))>Math.max(30,delta*.05))fail('message geometry');
   if(kind==='motorway')highway++;else if(kind==='motorway_link')link++;else if(['primary','primary_link'].includes(kind)&&!/(?:^|\s)(?:toll=yes|motorroad=yes)(?:\s|$)/.test(r[wi]))ordinary++;else fail('unexpected road class');
-  sum+=delta;last=Math.max(last,q.s);tail=p;
+  if(delta>0)classes.push({kind,delta});sum+=delta;last=Math.max(last,q.s);tail=p;
  }
  if(!tail||dist(tail,track.points.at(-1))>12||Math.abs(sum-track.meters)>Math.max(50,track.meters*.025)||!highway||!link||!ordinary)fail('coverage or missing road classes');
+ if(!['primary','primary_link'].includes(classes[0]?.kind)||!['primary','primary_link'].includes(classes.at(-1)?.kind))fail('both ordinary approaches required');
+ const endpointOrdinary=(rows)=>{let n=0;for(const r of rows){if(!['primary','primary_link'].includes(r.kind))break;n+=r.delta}return n};
+ if(endpointOrdinary(classes)<result.approachMeters.entry-8||endpointOrdinary([...classes].reverse())<result.approachMeters.exit-8)fail('ordinary approach coverage');
  return {meters:track.meters,referenceMeters:total,points:track.points.length,rows:rows.length-1,highway,link,ordinary,maxDeviation};
 }
 async function request(url,opts){const item={phase:opts.method==='POST'?'profile':'route'};result.requests.push(item);const r=await fetch(url,{...opts,headers:{...opts.headers,Origin:'https://penta2026.github.io','User-Agent':'B_Navi development IC diagnostic (Penta2026/b_navi)'},signal:AbortSignal.timeout(90000)});item.http=r.status;item.cors=r.headers.get('access-control-allow-origin');const s=await r.text();if(!r.ok)throw Error('BRouter HTTP '+r.status+' '+s.slice(0,500));if(!['*','https://penta2026.github.io'].includes(item.cors))throw Error('CORS unavailable');return s}
