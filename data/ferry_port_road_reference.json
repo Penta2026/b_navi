@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-port-research-20261217-2",
+  "revision": "phase5-port-research-20261217-3",
   "ports": [
     {
       "id": "akashi",
@@ -366,16 +366,24 @@
       "status": "research-only",
       "kind": "land-road-handoff",
       "gate": {
-        "node": 1032739069,
-        "way": 88985679,
+        "node": 7800418361,
+        "way": 835701841,
         "point": [
-          34.3547834,
-          134.0749648
+          34.3547061,
+          134.0760722
         ],
         "tags": {
-          "highway": "tertiary",
-          "noname": "yes",
-          "service": "driveway"
+          "destination:lanes": "屋島 Yashima;徳島 Tokushima;松山 Matsuyama|高松駅 Takamatsu Station",
+          "destination:lang:en:lanes": "Yashima;Tokushima;Matsuyama|Takamatsu Station",
+          "destination:ref:lanes": "11|157",
+          "highway": "secondary",
+          "lanes": "2",
+          "maxspeed": "50",
+          "name": "高松東港線",
+          "oneway": "yes",
+          "ref": "157",
+          "source": "GSI/KIBAN 2500;NARO",
+          "turn:lanes": "left;through|right"
         }
       },
       "probe": {
@@ -394,7 +402,7 @@
         1,
         2
       ],
-      "note": "ジャンボフェリー施設の東側進入連絡道路。 最終構内・乗船は現地係員の指示。公道上での停止は指示しない。"
+      "note": "県道157号とジャンボフェリー進入路の接続点。車両受付までは現地標識・係員に従う。公道上停車禁止。"
     },
     {
       "id": "uno",
