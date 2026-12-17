@@ -1,10 +1,13 @@
 /* Phase 5.3 ferry choice: explicit, per-leg, no route adoption until gates audited. */
 (function(root){'use strict';
-const regions={honshu:'本州',shikoku:'四国',awaji:'淡路島',naoshima:'直島'};
+const regions={honshu:'本州',shikoku:'四国',awaji:'淡路島',naoshima:'直島',hokkaido:'北海道',kyushu:'九州',sado:'佐渡島',amami:'奄美大島',okinawa:'沖縄本島'};
 const clone=x=>JSON.parse(JSON.stringify(x));
 const vehicleNames=['50cc','51〜125cc','126cc以上'];
-function classify(points,S){return points.map(p=>S.awaji(p)?'awaji':S.mainland(p));}
-function prepare(spec,cat,bridgeChoice,bridgeData,S){
+const N=root.BNaviFerryNationalRegion||(typeof require==='function'?require('./regional-ferry-national-region.js'):null);
+const nationalRegion=r=>['hokkaido','kyushu','sado','amami','okinawa'].includes(r);
+function classify(points,S){return points.map(p=>S.awaji(p)?'awaji':S.mainland(p)||N?.region(p)||null);}
+const kanmon=(a,b)=>a!==b&&[a,b].every(r=>r==='honshu'||r==='kyushu');
+function prepare(spec,cat,bridgeChoice,bridgeData,S,auditedPorts=null){
  const geo=classify(spec.points,S);
  // Preserve existing local-island and Kanmon logic. Only known region pairs.
  if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i-1]))return null;
@@ -13,8 +16,9 @@ function prepare(spec,cat,bridgeChoice,bridgeData,S){
  const legs=plan.legs.filter(l=>l.kind==='crossing').map(l=>{
   const mainland=[l.fromRegion,l.toRegion].every(r=>r==='honshu'||r==='shikoku');
   const normal=mainland?bridgeChoice.chooseLeg({from:l.from,to:l.to,fromRegion:l.fromRegion,toRegion:l.toRegion,vehicle:spec.vehicle,ferryPolicy:'avoid',highwayPolicy:spec.vehicle===2?'ask':'avoid'},bridgeData):null;
-  const canRoad=!!normal&&['highway','moped-bridge'].includes(normal.kind);
-  return {...l,heading:'区間 '+l.index+'：'+regions[l.fromRegion]+' → '+regions[l.toRegion],canRoad,roadName:canRoad?normal.name:null};
+  const isKanmon=kanmon(l.fromRegion,l.toRegion);
+  const canRoad=isKanmon||!!normal&&['highway','moped-bridge'].includes(normal.kind);
+  return {...l,heading:'区間 '+l.index+'：'+regions[l.fromRegion]+' → '+regions[l.toRegion],canRoad,roadName:isKanmon?(spec.vehicle===0?'関門トンネル人道（押し歩き）':'関門の既存道路案内'):canRoad?normal.name:null,pendingCandidateIds:auditedPorts?l.candidates.filter(c=>c.legs.some(x=>!auditedPorts.has(x.from.id)||!auditedPorts.has(x.to.id))).map(c=>c.id):[]};
  });
  if(!legs.some(l=>l.candidates.length))return null;
  return {...plan,legs,vehicleName:vehicleNames[spec.vehicle],canContinueRoad:legs.every(l=>l.canRoad),executable:false,navigable:false};
@@ -48,28 +52,35 @@ function bind(doc){
  let resolve=null,plan=null,fields=[];
  const finish=value=>{if(!resolve)return;const cb=resolve;resolve=null;plan=null;fields=[];if(dialog.open)dialog.close();cb(value);};
  close.addEventListener('click',()=>finish(null));dialog.addEventListener('close',()=>finish(null));dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null)});
- accept.addEventListener('click',()=>{try{const result=choose(plan,fields.map(f=>f.value));finish(result)}catch(e){doc.getElementById('ferry-confirm-status').textContent=e.message}});
+ accept.addEventListener('click',()=>{try{if(fields.some((f,i)=>plan.legs[i].pendingCandidateIds?.includes(f.value)))throw Error('港道路接続未検証');const result=choose(plan,fields.map(f=>f.value));finish(result)}catch(e){doc.getElementById('ferry-confirm-status').textContent=e.message}});
  normal.addEventListener('click',()=>{if(plan?.canContinueRoad)finish(choose(plan,plan.legs.map(()=> 'road')))});
  function el(tag,text,cls){const n=doc.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
  return {ask(p){if(dialog.open||resolve)return Promise.resolve(null);plan=p;fields=[];list.replaceChildren();doc.getElementById('ferry-confirm-status').textContent='';normal.hidden=!p.canContinueRoad;doc.getElementById('ferry-confirm-vehicle').textContent=p.vehicleName+' ／ '+(p.journey==='dig'?'ディグ':'案内');
  for(const l of p.legs){
   const section=el('section');section.append(el('h3',l.heading));const select=el('select');select.setAttribute('aria-label',l.heading+'の横断方法');const placeholder=el('option','横断方法を選択');placeholder.value='';select.append(placeholder);
   if(l.canRoad){const o=el('option',l.roadName+'（フェリーなし）');o.value='road';select.append(o)}
-  for(const c of l.candidates){const o=el('option',c.legs.map(x=>x.from.name).join(' → ')+' → '+c.legs.at(-1).to.name);o.value=c.id;select.append(o)}
-  section.append(select);fields.push(select);const detail=el('div',null,'smallprint');section.append(detail);const draw=()=>{detail.replaceChildren();const c=l.candidates.find(x=>x.id===select.value);if(c){for(const leg of c.legs){const d=describe(leg,p.vehicle);detail.append(el('strong',d.title));for(const t of d.details)detail.append(el('p',t));for(const link of d.links){const a=el('a',link.label);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';detail.append(a,el('p',''));}}if(c.transferCount)detail.append(el('p','乗継待ち時間・接続便は未確認です。'));}else if(select.value==='road')detail.append(el('p',l.roadName+'を既存の計算処理で検索します。'));accept.disabled=fields.length!==p.legs.length||fields.some(f=>!f.value);};
+  for(const c of l.candidates){const pending=l.pendingCandidateIds?.includes(c.id);const o=el('option',c.legs.map(x=>x.from.name).join(' → ')+' → '+c.legs.at(-1).to.name+(pending?'（港接続未検証）':''));o.value=c.id;select.append(o)}
+  section.append(select);fields.push(select);const detail=el('div',null,'smallprint');section.append(detail);const draw=()=>{detail.replaceChildren();const c=l.candidates.find(x=>x.id===select.value);if(c){if(l.pendingCandidateIds?.includes(c.id))detail.append(el('p','港道路接続の監査が未完了のため、現在は航路情報のみ。経路計算は行いません。'));for(const leg of c.legs){const d=describe(leg,p.vehicle);detail.append(el('strong',d.title));for(const t of d.details)detail.append(el('p',t));for(const link of d.links){const a=el('a',link.label);a.href=link.url;a.target='_blank';a.rel='noopener noreferrer';detail.append(a,el('p',''));}}if(c.transferCount)detail.append(el('p','乗継待ち時間・接続便は未確認です。'));}else if(select.value==='road')detail.append(el('p',l.roadName+'を既存の計算処理で検索します。'));accept.disabled=fields.length!==p.legs.length||fields.some((f,i)=>!f.value||p.legs[i].pendingCandidateIds?.includes(f.value));};
   select.addEventListener('change',draw);if(!l.canRoad&&l.candidates.length===1)select.value=l.candidates[0].id;draw();list.append(section);
  }
- accept.disabled=fields.some(f=>!f.value);return new Promise(r=>{resolve=r;dialog.showModal()});},cancel:()=>finish(null)};
+ accept.disabled=fields.some((f,i)=>!f.value||p.legs[i].pendingCandidateIds?.includes(f.value));return new Promise(r=>{resolve=r;dialog.showModal()});},cancel:()=>finish(null)};
 }
-let catPromise,ui;
+let catPromise,nationalPromise,ui;
+async function json(netFetch,path){const r=await netFetch('./data/'+path+'.json');if(!r.ok)throw Error('航路資料取得失敗 HTTP '+r.status);return r.json()}
 async function request(spec,{isCurrent=()=>true,netFetch=fetch,doc=document}={}){
  if(!root.BNaviFerryCatalogue||!root.BNaviRegionalShikoku||!root.BNaviRegionalPreview?.enabled?.())return {kind:'road'};
  const geo=classify(spec.points,root.BNaviRegionalShikoku);
+ const national=geo.some(nationalRegion);
+ if(national&&geo.some(r=>!r))throw Error('島の地域判定を確認できません。地点を陸上の道路に設定してください。');
  if(geo.some(r=>!r)||!geo.some((r,i)=>i&&r!==geo[i-1]))return {kind:'road'};
- if(!catPromise)catPromise=netFetch('./data/ferry_catalogue.json').then(r=>{if(!r.ok)throw Error('航路資料取得失敗 HTTP '+r.status);return r.json()}).then(root.BNaviFerryCatalogue.createCatalogue).catch(e=>{catPromise=null;throw e});
- const cat=await catPromise,bridgeData=await root.BNaviRegionalPreview.recordData();
+ if(!catPromise)catPromise=json(netFetch,'ferry_catalogue').catch(e=>{catPromise=null;throw e});
+ const base=await catPromise;
+ if(national&&!nationalPromise)nationalPromise=json(netFetch,'ferry_national_catalogue').catch(e=>{nationalPromise=null;throw e});
+ const cat=national?root.BNaviFerryCatalogue.extend(base,await nationalPromise):root.BNaviFerryCatalogue.createCatalogue(base),bridgeData=await root.BNaviRegionalPreview.recordData();
+ const audits=national?await json(netFetch,'ferry_port_road_audit'):null,ready=national?new Set(cat.ports().filter(p=>['approach','departure'].every(dir=>audits.checks.some(c=>c.port===p.id&&c.vehicle===1&&c.direction===dir&&c.roadOnly===true))).map(p=>p.id)):null;
  if(!isCurrent())return null;
- const p=prepare(spec,cat,root.BNaviRegionalCrossingChoice,bridgeData,root.BNaviRegionalShikoku);if(!p)return {kind:'road'};
+ const p=prepare(spec,cat,root.BNaviRegionalCrossingChoice,bridgeData,root.BNaviRegionalShikoku,ready);
+ if(!p){if(national&&!geo.slice(1).every((r,i)=>r===geo[i]||kanmon(geo[i],r)))throw Error('対応するフェリー航路が未登録です。海を道路として検索しません。');return {kind:'road'};}
  if(!ui)ui=bind(doc);
  const result=await ui.ask(p);return isCurrent()?result:null;
 }
