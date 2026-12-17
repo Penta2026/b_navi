@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "revision": "phase5-national-port-20261217-1",
+  "ports": [
+    {
+      "id": "misaki",
+      "sourceSha256": "dc243b119575df593f1a4badfcaed5aed35aad49b69b5df632e855a4ed50ae90",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 3778878686,
+        "way": 134096486,
+        "point": [
+          33.3912362,
+          132.1180418
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 12709588298,
+        "way": 134096151,
+        "point": [
+          33.3904733,
+          132.1195331
+        ],
+        "tags": {
+          "highway": "secondary",
+          "name": "佐田岬三崎線",
+          "ref": "256",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "乗船車両待機場北側の県道接続。最終構内・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "saganoseki",
+      "sourceSha256": "8d009b3aa16c7309011d0a6f640140a1116e19170d3654c68e1e5cbc4a36632a",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 12598539384,
+        "way": 128030343,
+        "point": [
+          33.2497501,
+          131.8650287
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "source": "YahooJapan/ALPSMAP"
+        }
+      },
+      "probe": {
+        "node": 1415742259,
+        "way": 128029923,
+        "point": [
+          33.2499546,
+          131.8636424
+        ],
+        "tags": {
+          "highway": "trunk",
+          "lanes": "2",
+          "name": "国道197号",
+          "name:en": "National Highway Route 197",
+          "name:ja": "国道197号",
+          "ref": "197;217",
+          "source": "YahooJapan/ALPSMAP",
+          "surface": "asphalt"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "車両待機場・佐賀関港ターミナル前の陸上道路。最終構内・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "aomori-seikan",
+      "sourceSha256": "4418333a64dfd7aeaa831221ce1cc88603052dfc2b2cb65f444362ce829c46bb",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 291957123,
+        "way": 104675814,
+        "point": [
+          40.8443556,
+          140.7145027
+        ],
+        "tags": {
+          "highway": "tertiary",
+          "lanes": "4"
+        }
+      },
+      "probe": {
+        "node": 768592049,
+        "way": 104675799,
+        "point": [
+          40.8426376,
+          140.7126151
+        ],
+        "tags": {
+          "alt_name": "松前街道",
+          "alt_name:en": "Matsumae Highway",
+          "highway": "trunk",
+          "lanes": "2",
+          "name": "国道280号",
+          "name:en": "National Highway Route 280",
+          "name:ja": "国道280号",
+          "official_name": "一般国道280号",
+          "ref": "280",
+          "source": "GSImaps/std",
+          "surface": "paved"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "沖館2-11-1 青函フェリーへの公道分岐。津軽海峡ターミナルとは別。最終構内・乗船は現地誘導。公道上停止を指示しない。"
+    },
+    {
+      "id": "hakodate-seikan",
+      "sourceSha256": "712b9bdb46fb10346d98beb5da90db95096fc68b212115a50a8cf03e4d89cf57",
+      "source": "OpenStreetMap contributors / ODbL",
+      "status": "research-only",
+      "kind": "land-road-handoff",
+      "gate": {
+        "node": 8347115397,
+        "way": 104396989,
+        "point": [
+          41.7947703,
+          140.7191087
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "Bing"
+        }
+      },
+      "probe": {
+        "node": 1204472779,
+        "way": 104396989,
+        "point": [
+          41.7972387,
+          140.725261
+        ],
+        "tags": {
+          "highway": "unclassified",
+          "source": "Bing"
+        }
+      },
+      "vehicleClasses": [
+        0,
+        1,
+        2
+      ],
+      "note": "浅野町5-11 青函フェリー待機場南西側の道路分岐。最終構内・乗船は現地誘導。公道上停止を指示しない。"
+    }
+  ]
+}
