@@ -1,0 +1,51 @@
+name: Regional routing phase 3 live smoke
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths:
+      - '.github/workflows/regional-route-plan-phase3-live.yml'
+      - 'tools/probe_regional_live.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: regional-phase3-live
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Local syntax and profile matrix
+        run: |
+          node --check tools/probe_regional_live.cjs
+          node --check public-brouter-client.js
+          node tools/probe_regional_profile_matrix.cjs
+          node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs tests/test_kanmon_highway_preview.cjs
+      - name: Live fasttravel road
+        run: node tools/probe_regional_live.cjs fast-road
+      - name: Live fasttravel tunnel
+        run: |
+          sleep 5
+          node tools/probe_regional_live.cjs fast-tunnel
+      - name: Live bridge diagnostic down
+        run: |
+          sleep 5
+          node tools/probe_regional_live.cjs bridge-down
+      - name: Live bridge diagnostic up
+        run: |
+          sleep 5
+          node tools/probe_regional_live.cjs bridge-up
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regional-live-evidence
+          path: regional-live-evidence/
+          if-no-files-found: ignore
+          retention-days: 7
