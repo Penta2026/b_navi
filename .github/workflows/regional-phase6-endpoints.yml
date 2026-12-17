@@ -1,7 +1,7 @@
 name: Phase 6.1 endpoint review regression
 on:
   push:
-    branches: [regional-phase6-endpoints]
+    branches: [regional-phase6-endpoints, main]
   workflow_dispatch:
 permissions:
   contents: read

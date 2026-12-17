@@ -87,7 +87,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
  const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':phase4[0]==='e76'?'しまなみ高速':'明石・鳴門'):'関門';
  const runner=root.BNaviRegionalStageRunner,{hint}=await data();
- const canBind=journey==='dig';
+ const canBind=journey==='dig'&&(typeof preflight==='function'||!!endpointBindings?.length);
  const region=p=>phase4?(root.BNaviRegionalShikoku?.mainland?.(p)||hint(p).region):hint(p).region;
  const sameRegion=(a,b)=>!!region(a)&&region(a)===region(b);
  const original=compiled;
