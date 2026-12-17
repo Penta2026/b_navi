@@ -255,6 +255,14 @@ function verifyPlan(result,points){
  if(secs.length&&meters(secs.at(-1).points.at(-1),points.at(-1))>MAX_USER_WAYPOINT_SNAP_METERS)errors.push('目的地が道路の許容位置と一致しません');
  return {ok:errors.length===0,errors,bridges:bridges.length,islandRoads:roadmap.length,checkpoints:points.length};
 }
+// Planning GPX only: export audited composer road sections separately.
+// Bridge references remain display-only, not fabricated riding tracks.
+function planningGpx(result,points){
+ const report=verifyPlan(result,points);if(!report.ok)throw Error('しまなみGPX計画不一致：'+report.errors.join('／'));
+ const roads=result.sections.filter(s=>s.type==='road'&&!s.anchorOnly);
+ if(!roads.length||roads.some(s=>typeof s.gpx!=='string'||!s.gpx||!s.points.every(validJourneyPoint)))throw Error('計画GPX用の道路資料がありません');
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>しまなみ道路区間別計画。橋参考線・区間間の隙間を含みません。橋では現地標識に従うこと。</desc></metadata>'+roads.map((s,i)=>'<trk><name>道路区間 '+(i+1)+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
+}
 // Offline desk validation: feeds conceptual bridge entrance/exit states without
 // registering browser GPS or claiming to simulate real-world accuracy.
 function deskCheck(result,points){
@@ -268,5 +276,5 @@ function deskCheck(result,points){
  steps.push('最終目的地：到着案内');
  return {...plan,steps};
 }
-return Object.freeze({ISLANDS,ISLAND_NAMES,MAX_USER_WAYPOINT_SNAP_METERS,MAX_BRIDGE_SEAM_METERS,ONOMICHI_STATION,ONOMICHI_BRIDGE_ROAD_ANCHOR,MAX_ONOMICHI_BRIDGE_ANCHOR_METERS,onomichiMainlandPoint,isOnomichiMainland,isWesternMainlandApproach,region,journeyRegion,meters,inArea,island,needsSpecialJourney,plan,validateRoad,compose,verifyPlan,deskCheck});
+return Object.freeze({ISLANDS,ISLAND_NAMES,MAX_USER_WAYPOINT_SNAP_METERS,MAX_BRIDGE_SEAM_METERS,ONOMICHI_STATION,ONOMICHI_BRIDGE_ROAD_ANCHOR,MAX_ONOMICHI_BRIDGE_ANCHOR_METERS,onomichiMainlandPoint,isOnomichiMainland,isWesternMainlandApproach,region,journeyRegion,meters,inArea,island,needsSpecialJourney,plan,validateRoad,compose,verifyPlan,planningGpx,deskCheck});
 });
