@@ -1,0 +1,106 @@
+{
+  "schema": 1,
+  "revision": "phase5-port-audit-20261217-1",
+  "sourceRun": 49984186708,
+  "sourceJob": 154072231302,
+  "reviewed": "2026-12-17",
+  "scope": "125cc general BRF, nearby ordinary road handoff only; not terminal-internal travel, ferry booking or navigable journey",
+  "checks": [
+    {
+      "port": "akashi",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 249,
+      "points": 12,
+      "firstGap": 0.038046080325579795,
+      "lastGap": 0.024046956861627666,
+      "sourceSha256": "0016541999f2375a3cbfbbf555997e5b2ac2ee19fee5e3b9f0b8bcf6d684ef9c",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "akashi",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 249,
+      "points": 12,
+      "firstGap": 0.024046956861627666,
+      "lastGap": 0.038046080325579795,
+      "sourceSha256": "0016541999f2375a3cbfbbf555997e5b2ac2ee19fee5e3b9f0b8bcf6d684ef9c",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "iwaya",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 195,
+      "points": 7,
+      "firstGap": 0.04541022538652965,
+      "lastGap": 0.055597499859629806,
+      "sourceSha256": "a170b91e8b299f1c700ffd5188bcf6e83e785739826c48bcb0087711e20c1d4a",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "iwaya",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 195,
+      "points": 7,
+      "firstGap": 0.055597499859629806,
+      "lastGap": 0.04541022538652965,
+      "sourceSha256": "a170b91e8b299f1c700ffd5188bcf6e83e785739826c48bcb0087711e20c1d4a",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "hiroshima",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 393,
+      "points": 19,
+      "firstGap": 0.02753996173889509,
+      "lastGap": 0.05100409718887442,
+      "sourceSha256": "ec1faba219f0e1c7de4b799678d707f2b065068ee665163730201db9aaa3e3a3",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "hiroshima",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 282,
+      "points": 11,
+      "firstGap": 0.05100409718887442,
+      "lastGap": 0.02753996173889509,
+      "sourceSha256": "ec1faba219f0e1c7de4b799678d707f2b065068ee665163730201db9aaa3e3a3",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "matsuyama",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 638,
+      "points": 34,
+      "firstGap": 0.029840965746840583,
+      "lastGap": 0.052393682289157265,
+      "sourceSha256": "970e5dbc5e5cec1bb15412e00eb0a8bb9927b9d954b9697a5c7e66ae09acc708",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "matsuyama",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 279,
+      "points": 11,
+      "firstGap": 0.052393682289157265,
+      "lastGap": 0.029840965746840583,
+      "sourceSha256": "970e5dbc5e5cec1bb15412e00eb0a8bb9927b9d954b9697a5c7e66ae09acc708",
+      "roadOnly": true,
+      "navigable": false
+    }
+  ]
+}
