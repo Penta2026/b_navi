@@ -14,5 +14,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check regional-shikoku.js && node --check shimanami-web-router.js && node --check sw.js
-      - run: node --test tests/regional-shikoku.test.cjs tests/regional-seto.test.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
+      - run: node --check regional-akashi.js && node --check public-brouter-client.js && node --check regional-shikoku.js && node --check shimanami-web-router.js && node --check sw.js
+      - run: node --test tests/regional-shikoku.test.cjs tests/regional-seto.test.cjs tests/regional-akashi.test.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
