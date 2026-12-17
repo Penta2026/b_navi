@@ -19,7 +19,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request}){
  const policy=root.BNaviRegionalRoutePlan,runner=root.BNaviRegionalStageRunner;
  const spec={points,regions,vehicle,journey,style:journey==='guide'?styles[mode]:style,options:{custom:custom??null,request:request??{}},ferryPolicy:'avoid',highwayPolicy:vehicle===2?'ask':'avoid'};
  const plan=policy.plan(spec),selection={},approvals=[];
- const useHighway=vehicle===2&&root.confirm('関門橋の高速本線だけを試験計算しますか？\nOK：高速本線の診断のみ（IC・一般道・走行案内・GPXは対象外）\nキャンセル：関門トンネル車道の候補確認へ');
+ const useHighway=vehicle===2&&root.confirm('関門橋・IC経由の全区間を試験計算しますか？\nOK：関門橋経由（走行案内・GPX採用なし）\nキャンセル：関門トンネル車道の候補確認へ');
  const id=vehicle===0?'kanmon-walk':useHighway?'kanmon-highway':'kanmon-road';
  for(const leg of plan.legs){
   if(leg.type==='road')continue;
@@ -29,8 +29,7 @@ async function prepare({points,vehicle,journey,mode,style,custom,request}){
  }
  if(!useHighway&&!root.confirm((vehicle===0?'関門人道（押し歩き）':'関門トンネル車道')+'を経由する有料横断の試験計算を行いますか？ 走行案内・GPX採用はしません。'))throw Error('横断計算を中止しました');
  approvals.push(id);
- if(useHighway)return {diagnosticOnly:true,plan,selection,approvals};
- const compiled=runner.compile({...spec,selection,approvals,catalogue,profileRevision:'phase3-20261217',adapterRevision:'phase3-preview-v1'});
+ const compiled=runner.compile({...spec,selection,approvals,catalogue,enableKanmonIC:useHighway,profileRevision:'phase3-20261217',adapterRevision:'phase3-ic-preview-v1'});
  if(!compiled.executable)throw Error(compiled.unresolved.map(x=>x.reason).join('／'));
  return compiled;
 }

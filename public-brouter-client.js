@@ -335,12 +335,14 @@ function regionalConnectionProfile(base,tunnel=false){
  if(base.includes('---model:btools.router.KinematicModel'))return regionalFasttravelProfile(base,tunnel);
  return longGeneralProfile(tunnel?kanmon125Profile(base):base);
 }
-async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false,kanmon125=false,regionalHighway=false){
+function icModule(){return root.BNaviRegionalIC||(typeof require==='function'?require('./regional-ic.js'):null)}
+async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,longGeneral=false,kanmon125=false,regionalHighway=false,regionalIC=false){
  const url=new URL('./profiles/'+name+'.brf',location.href);
  const p=await netFetch(url,{cache:'no-store'});if(!p.ok)throw Error('走行プロファイルを取得できません HTTP '+p.status);
  const baseline=await p.text();if(!baseline.includes('---context:way')||!baseline.includes('---context:node'))throw Error('プロファイルが不正です');
  const digStyle=name.match(/_dig_(smart|adventure|luxury)$/)?.[1];
  let brf=digStyle&&custom?tuner.tuneDigPreferences(baseline,custom.preferences,vehicle,digStyle):custom&&tuner?!tuner.isDefault(custom,vehicle)?tuner.tuneProfile(baseline,custom,vehicle,mode):baseline:baseline;
+ if(regionalIC)brf=icModule().profile(brf,regionalFasttravelProfile);
  if(regionalHighway)brf=kanmonHighwayProfile(brf);
  if(longGeneral&&name==='bn_big_fasttravel_priority')brf=regionalConnectionProfile(brf,kanmon125);
  else{if(kanmon125)brf=kanmon125Profile(brf);if(longGeneral)brf=longGeneralProfile(brf);}
@@ -357,10 +359,10 @@ async function upload(name,cacheKey,netFetch=fetch,custom=null,vehicle=1,mode=1,
  const id=options.find(v=>typeof v==='string'&&/^(custom_|shared_)[A-Za-z0-9_-]+$/.test(v))||body.match(/(?:custom_|shared_)[A-Za-z0-9_-]+/)?.[0];
  if(!id)throw Error('BRouterのカスタムプロファイルIDを取得できません');IDS.set(cacheKey,id);return id;
 }
-async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral=false,kanmon125=false,regionalHighway=false){
+async function ensureProfile(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral=false,kanmon125=false,regionalHighway=false,regionalIC=false){
  if(IDS.has(cacheKey))return IDS.get(cacheKey);
  if(!PENDING_UPLOADS.has(cacheKey)){
-  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,regionalHighway).finally(()=>PENDING_UPLOADS.delete(cacheKey));
+  const task=upload(name,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,regionalHighway,regionalIC).finally(()=>PENDING_UPLOADS.delete(cacheKey));
   PENDING_UPLOADS.set(cacheKey,task);
  }
  return PENDING_UPLOADS.get(cacheKey);
@@ -442,6 +444,8 @@ async function queryCarFallback(points,netFetch=fetch,reviewArrival=false){
 async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=null,requestOptions=null){
  const started=Date.now();const progress=(phase,message)=>{if(typeof onProgress==='function')onProgress({phase,message,elapsedMs:Date.now()-started})};
  if(!Array.isArray(points)||points.length<2||points.length>52||points.some(p=>!validPoint(p)))throw Error('経路地点が不正です');
+ const regionalIC=requestOptions?.regionalIC??null;
+ if(regionalIC!==null){const ref=icModule()?.reference(regionalIC);if(!ref||Number(vehicle)!==2||JSON.stringify(points)!==JSON.stringify([ref.entry,ref.mid,ref.exit])||requestOptions?.allowCarFallback||requestOptions?.regionalRoad||requestOptions?.regionalTunnel||requestOptions?.regionalPushLeg||requestOptions?.regionalHighway||requestOptions?.kanmonPushLeg||requestOptions?.allowLongGeneral||requestOptions?.allowLongDig||requestOptions?.reviewArrival)throw Error('関門IC専用条件が不正です');}
  const regionalHighway=requestOptions?.regionalHighway??null;
  if(regionalHighway!==null){
   const line=highwayReference(regionalHighway);
@@ -453,7 +457,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(custom&&!tuner)throw Error('ルート微調整モジュールがありません');
  // Default 126cc+ fasttravel uses the server's built-in car-fast profile.
  // Explicit additional preferences retain the existing custom model.
- const builtinCar=!requestOptions?.regionalTunnel&&!requestOptions?.regionalRoad&&Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
+ const builtinCar=!regionalIC&&!requestOptions?.regionalTunnel&&!requestOptions?.regionalRoad&&Number(vehicle)===2&&Number(mode)===3&&requestOptions?.digStyle===undefined&&!isCustomized;
  // The standard UI always passes normalized preferences in ordinary modes.
  // isDefault intentionally treats that object as a customization because
  // standard preferences also compile the default signal cost. Keep that
@@ -482,7 +486,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   points.slice(1).reduce((sum,p,i)=>sum+geoMeters(points[i],p),0)>=180000&&
   !requestOptions?.nogos?.length&&(requestOptions?.digStyle!==undefined||!isCustomized);
  const longGeneral=longDig||pushLeg||regionalTunnel||regionalRoad||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
- const cacheKey=regionalHighway?profile+':kanmon-highway-diagnostic-v1':regionalRoad||regionalTunnel?profile+(regionalRoad?':regional-road-v2:':':regional-tunnel-v2:')+JSON.stringify(custom??null):longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
+ const cacheKey=regionalIC?profile+':'+icModule().revision+':'+regionalIC+':'+JSON.stringify(custom??null):regionalHighway?profile+':kanmon-highway-diagnostic-v1':regionalRoad||regionalTunnel?profile+(regionalRoad?':regional-road-v2:':':regional-tunnel-v2:')+JSON.stringify(custom??null):longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
  const nogos=validateNogos(requestOptions);
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
@@ -498,7 +502,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  else progress('profile',IDS.has(cacheKey)?'公開BRouter：前回の走行プロファイルを使用中…':'公開BRouter：走行プロファイルを送信中…');
  // Exact cached results above remain available even during public backoff.
  if(netFetch===fetch&&!builtinCar)publicCoordinator.blocked();
- let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway));
+ let id=builtinCar?'car-fast':await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway),Boolean(regionalIC));
  // For the large-bike Kanmon search, split the server's search at the
  // observed road tunnel portals, not the interior or pedestrian entrances.
  // Original start/goal and returned road geometry remain unchanged.
@@ -531,9 +535,9 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
    }
    throw errorFromResponse(r,detail,'経路計算');
   }
-  if(!builtinCar&&[400,404].includes(r.status)){
+  if(!regionalIC&&!builtinCar&&[400,404].includes(r.status)){
    IDS.delete(cacheKey);progress('retry','公開BRouter：プロファイル期限切れを確認・再送信中…');
-   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway));progress('route','公開BRouter：経路を再計算中…');
+   id=await ensureProfile(profile,cacheKey,netFetch,custom,vehicle,mode,longGeneral,kanmon125,Boolean(regionalHighway),Boolean(regionalIC));progress('route','公開BRouter：経路を再計算中…');
    try{r=await calc()}catch(error){if(error?.code==='BROUTER_BACKOFF')throw error;throw Error('公開BRouterの道路経路再計算で通信エラー（'+String(error?.message||error)+'）。')}
    if(!r.ok)detail=await r.text();
   }
@@ -541,6 +545,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  }
  const raw=await r.json();
  const track=trackFromGeoJSON(raw);
+ const regionalICAudit=regionalIC?icModule().audit(raw,track,regionalIC):null;
  const kanmonHighwayAudit=regionalHighway?auditKanmonHighway(raw,track,regionalHighway):null;
  const kanmonAudit=kanmon125?auditKanmon125(raw,track,points):null;
  if(pushLeg)auditPushRoad(raw,track);
@@ -553,7 +558,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(startOffset>300||goalOffset>(reviewArrival?1500:300))
   throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
  progress('done','公開BRouter：経路を受信しました');
- const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalEvidence:regionalRoad||regionalTunnel||regionalPush||regionalHighway?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
+ const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalICAudit,regionalEvidence:regionalIC||regionalRoad||regionalTunnel||regionalPush||regionalHighway?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
   gpx:regionalHighway?null:gpxFromTrack(track,cacheKey),elapsedMs:Date.now()-started};
  if(netFetch===fetch)rememberRoute(resultKey,result);

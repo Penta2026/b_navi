@@ -19,7 +19,7 @@ function eq(a,b){return valid(a)&&valid(b)&&a[0]===b[0]&&a[1]===b[1]}
 const ERROR_TYPES={BROUTER_WATCHDOG:'service-paused',BROUTER_BACKOFF:'service-paused',CANCELLED:'cancelled',UNVERIFIED:'needs-verification'};
 function errorKind(e){return ERROR_TYPES[e?.code]||(/watchdog|HTTP (403|429|502|503)|通信エラー|network|timeout|Failed to fetch/i.test(String(e?.message||e))?'service-paused':'failed')}
 function issue(code,message){const e=Error(message);e.code=code;return e}
-function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='alternative',highwayPolicy='ask',excluded=[],selection={},approvals=[],profileRevision,adapterRevision,catalogue}){
+function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='alternative',highwayPolicy='ask',excluded=[],selection={},approvals=[],profileRevision,adapterRevision,catalogue,enableKanmonIC=false}){
  if(typeof profileRevision!=='string'||!profileRevision||typeof adapterRevision!=='string'||!adapterRevision||!catalogue?.crossing||!Array.isArray(approvals))throw Error('BRF・アダプター・資料の識別が必要です');
  canonical(options); // reject lossy/non-JSON options before cloning
  const plan=policy.plan({points,regions,vehicle,journey,style,options,ferryPolicy,highwayPolicy,excluded});
@@ -37,6 +37,14 @@ function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='a
   const next=[];
   for(const edge of edges){
    if(!approvals.includes(edge.id)){unresolved.push({leg:leg.index,reason:edge.id+'の利用確認が必要'});break}
+   if(edge.id==='kanmon-highway'&&enableKanmonIC===true&&vehicle===2){
+    const ic=root.BNaviRegionalIC||(typeof require==='function'?require('./regional-ic.js'):null);
+    if(!ic){unresolved.push({leg:leg.index,reason:'関門IC資料未読込'});break}
+    const direction=edge.from==='honshu'?'honshu-to-kyushu':'kyushu-to-honshu',ref=ic.reference(direction);
+    if(!eq(previous,ref.entry))next.push({kind:'road',from:previous,to:ref.entry,gateRole:'approach',crossingId:edge.id,referenceOnly:true});
+    next.push({kind:'highway',from:ref.entry,to:ref.exit,crossingId:edge.id,direction,referenceOnly:true,referenceRevision:ic.revision});
+    previous=ref.exit;continue;
+   }
    const refs=catalogue.crossing(edge.id,edge.from,edge.to,vehicle);
    // Stage 2 can split known Kanmon reference gates. No other location
    // gets fabricated coordinates, and no crossing has an operational adapter.
@@ -52,14 +60,14 @@ function compile({points,regions,vehicle,journey,style,options={},ferryPolicy='a
   for(const x of next){const {kind,from,to,...extra}=x;add(kind,from,to,leg.index,extra)}
  }
  // A plan with unresolved legs is not executable, even if some are roads.
- const context={vehicle,journey,style,profile:plan.profile,options:plan.options,profileRevision,adapterRevision,catalogueRevision:catalogue.revision,ferryPolicy,highwayPolicy};
+ const context={vehicle,journey,style,profile:plan.profile,options:plan.options,profileRevision,adapterRevision,catalogueRevision:catalogue.revision,ferryPolicy,highwayPolicy,...(stages.some(s=>s.kind==='highway'&&s.crossingId==='kanmon-highway')?{icRevision:stages.find(s=>s.kind==='highway').referenceRevision}:{})};
  return {version:1,context,stages,unresolved,points:clone(points),executable:!unresolved.length&&stages.length>0,navigable:false};
 }
 function checkResult(stage,result,context){
  if(!result||result.kind!==stage.kind||!Array.isArray(result.points)||result.points.length<2||result.points.length>100000||!result.points.every(valid)||!Number.isFinite(result.meters)||result.meters<=0)throw Error('区間結果の形状・距離が不正です');
  if(stage.kind==='highway-diagnostic'&&(context.diagnosticOnly!==true||context.vehicle!==2||stage.referenceOnly!==true||result.profile!==context.profile))throw Error('高速道路試験条件不一致');
  const road=stage.kind==='road'||stage.kind==='road-tunnel'||stage.kind==='highway';
- const limit=stage.referenceOnly?120:300;
+ const limit=stage.kind==='highway'&&stage.crossingId==='kanmon-highway'?12:stage.referenceOnly?120:300;
  if(meters(result.points[0],stage.from)>limit||meters(result.points.at(-1),stage.to)>limit)throw Error('指定区間の端点と経路が一致しません');
  if(road){
   if(result.profile!==context.profile||typeof result.gpx!=='string'||!result.gpx||!Array.isArray(result.cues)||result.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=result.points.length||!eq(c.point,result.points[c.offset])))throw Error('道路BRF・GPX・案内指示の整合性が不正です');
@@ -106,7 +114,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
      if(await verify(clone(stage),clone(result),clone(p.context),{signal,cached})!==true)throw issue('UNVERIFIED','区間監査に合格していません');
      if(!current())throw issue('CANCELLED','計算を中止しました');
      const previous=p.stages[p.stages.indexOf(stage)-1],prev=previous&&results.get(previous.id);
-     if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
+     if(prev&&!(p.context.diagnosticOnly===true&&stage.kind==='highway-diagnostic'&&previous.kind==='highway-diagnostic')&&meters(prev.points.at(-1),result.points[0])>(stage.crossingId==='kanmon-highway'||previous.crossingId==='kanmon-highway'?15:stage.referenceOnly||previous.referenceOnly?120:30))throw issue('UNVERIFIED','区間接続を確認できません。直線補完しません');
      // Never cache invalid or cancelled output.
      if(!cached)cache.put(k,result);
      results.set(stage.id,clone(result));notify();
