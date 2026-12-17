@@ -74,5 +74,20 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
  if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
  throw Error('関門試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
 }
-root.BNaviRegionalPreview={preview,recordData:data,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};
+// Planning export keeps every audited road as a separate track and marks
+// the pedestrian crossing as a reference-only walking track. Never join gaps.
+function planningGpx(snapshot){
+ const p=snapshot?.regionalPlan;
+ if(snapshot?.status!=='complete'||snapshot.diagnosticOnly||!p?.executable||snapshot.completed!==p.stages.length||snapshot.total!==p.stages.length||snapshot.results?.length!==p.stages.length)throw Error('全区間の計算完了後にGPX保存できます');
+ const names={road:'一般道','road-tunnel':'関門トンネル車道',highway:'関門橋・IC','push-walk':'関門人道（押し歩き・参考線）'};
+ const runner=root.BNaviRegionalStageRunner;
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>区間別計画。押し歩きは参考線・エンジン停止。区間の隙間は接続しない。現地規制を確認。</desc></metadata>'+snapshot.results.map(({stage,result:r},i)=>{
+  if(runner.planKey(stage)!==runner.planKey(p.stages[i])||!Object.hasOwn(names,stage.kind))throw Error('GPX区間不一致');
+  runner.checkResult(stage,r,p.context);
+  const walk=stage.kind==='push-walk';
+  if(walk&&(p.context.vehicle!==0||r.meters!==780||runner.planKey(r.points)!==runner.planKey([stage.from,stage.to])))throw Error('押し歩き区間不一致');
+  return '<trk><name>'+stage.id+' '+names[stage.kind]+'</name><desc>'+(walk?'押し歩き参考線・走行禁止':'監査済み道路区間')+'</desc><type>'+(walk?'walking-reference':'motorcycle')+'</type><trkseg>'+r.points.map(q=>'<trkpt lat="'+q[0]+'" lon="'+q[1]+'"/>').join('')+'</trkseg></trk>';
+ }).join('')+'</gpx>';
+}
+root.BNaviRegionalPreview={preview,planningGpx,recordData:data,enabled:()=>new URLSearchParams(root.location.search).get('regionalPhase3')!=='0'};
 })(window);
