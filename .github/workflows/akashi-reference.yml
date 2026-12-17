@@ -15,8 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check regional-akashi-reference.js && node --check tools/collect_akashi_reference.cjs
-      - run: node tools/collect_akashi_reference.cjs
+      - run: node --check regional-akashi-reference.js && node --check tools/collect_akashi_osm_api.cjs
+      - run: node tools/collect_akashi_osm_api.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
