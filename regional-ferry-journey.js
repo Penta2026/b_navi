@@ -57,20 +57,20 @@ function compile(spec,selected,deps){
  return {version:1,points:copy(points),stages,unresolved:[],executable:true,navigable:false,context:{vehicle,journey,style,profile:P.profileFor(vehicle,journey,style),options:copy(options),profileRevision:'phase3-20261217',adapterRevision:'phase5-ferry-dev1',catalogueRevision:ferry.revision,portRevision:ports.revision,auditRevision:audits.revision,selection:copy(selected)}};
 }
 function event(s){return {kind:s.kind,eventId:s.eventId,points:[],meters:0,gpx:null,cues:[],profile:null,referenceOnly:true};}
+function verifyStage(s,r,c,deps){
+ if(marker(s))return eq(r,event(s));
+ const t=client.trackFromGeoJSON(r.evidence);if(!eq(t.points,r.points)||!eq(t.cues,r.cues)||t.meters!==r.meters)return false;
+ if(s.kind==='highway'){const h=highway(s.crossingId,deps);return h.api.audit(h.data,r.evidence,t,s.direction).sourceSha256===s.referenceRevision;}
+ if(s.mopedStage)moped.validateRoad(s.mopedStage,t);
+ return client.auditRegionalRoad(r.evidence,t,c.vehicle).roadOnly===true;
+}
 function create(compiled,deps,{query=client.query,netFetch=fetch,onProgress=()=>{},isCurrent=()=>true,checkpoint=null,cache,alternative=0}={}){
  const c=compiled.context,mode=c.journey==='dig'?1:['beginner','general','explore','fasttravel_priority'].indexOf(c.style);
  // Rebuild to protect restored/modified plans, including selected port IDs.
  if(!eq(compiled,compile({points:compiled.points,vehicle:c.vehicle,journey:c.journey,style:c.style,options:c.options},c.selection,deps)))fail('計画再構成不一致');
  if(![0,1,2].includes(alternative)||alternative&&c.journey!=='dig')fail('候補条件不正');
  const check=()=>{if(!isCurrent())throw Error('計算中止');};
- function verify(s,r){
-  if(marker(s))return eq(r,event(s));
-  const t=client.trackFromGeoJSON(r.evidence);
-  if(!eq(t.points,r.points)||!eq(t.cues,r.cues)||t.meters!==r.meters)return false;
-  if(s.kind==='highway'){const h=highway(s.crossingId,deps);return h.api.audit(h.data,r.evidence,t,s.direction).sourceSha256===s.referenceRevision;}
-  if(s.mopedStage)moped.validateRoad(s.mopedStage,t);
-  return client.auditRegionalRoad(r.evidence,t,c.vehicle).roadOnly===true;
- }
+ const verify=(s,r)=>verifyStage(s,r,c,deps);
  async function execute(s,ctx,{signal}){
   check();if(signal.aborted)fail('中止');
   if(marker(s))return event(s);
@@ -105,13 +105,44 @@ function planningGpx(item){
 async function calculate(spec,selected,deps,opts={}){
  const p=compile(spec,selected,deps),run=async(plan,alternative=0)=>summarize(plan,await create(plan,deps,{...opts,alternative}).resume(),alternative);
  if(spec.journey==='guide')return {plan:p,item:await run(p),navigable:false};
- const primary=await run(p),baseline=await run(compile({...spec,journey:'guide',style:'general',options:{}},selected,deps));
+ const primary=await run(p),baselinePlan=compile({...spec,journey:'guide',style:'general',options:{}},selected,deps),baseline=await run(baselinePlan);
  const budget=L.applyDistanceBudget(baseline.meters,[primary]);
- return {plan:p,baseline,candidates:budget.accepted,rejected:budget.rejected,navigable:false};
+ return {plan:p,baselinePlan,baseline,candidates:budget.accepted,rejected:budget.rejected,navigable:false};
 }
 async function load(bridgeData,netFetch=fetch){
  const [raw,ref,audits]=await Promise.all(['ferry_catalogue','ferry_port_road_reference','ferry_port_road_audit'].map(async n=>{const r=await netFetch('./data/'+n+'.json');if(!r.ok)fail('資料取得 HTTP '+r.status);return r.json()}));
  const ferry=F.createCatalogue(raw);return {...bridgeData,ferry,ports:Port.catalogue(ref,ferry),audits};
 }
-const api={compile,create,summarize,planningGpx,calculate,load};root.BNaviFerryJourney=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+function revalidate(plan,snapshot,deps){
+ const c=plan.context,rebuilt=compile({points:plan.points,vehicle:c.vehicle,journey:c.journey,style:c.style,options:c.options},c.selection,deps);
+ if(!eq(plan,rebuilt))fail('保存計画の再構成不一致');
+ const item=summarize(plan,snapshot);
+ for(const [i,x] of snapshot.results.entries()){
+  if(!verifyStage(x.stage,x.result,c,deps))fail('保存道路原典の再監査不合格');
+  if(i){const prev=snapshot.results[i-1],a=marker(prev.stage)?prev.stage.to:prev.result.points.at(-1),b=marker(x.stage)?x.stage.from:x.result.points[0],limit=x.stage.kind==='ferry'||prev.stage.kind==='ferry'?15:marker(x.stage)||marker(prev.stage)?25:30;if(L.meters(a,b)>limit)fail('保存区間の接続不一致');}
+ }
+ return item;
+}
+function validateRecord(record,deps){
+ if(record?.version!==1||record.kind!=='ferry-journey-plan'||record.navigable!==false)fail('保存形式不正');
+ const {plan,snapshot,baselinePlan,baselineSnapshot}=record,item=revalidate(plan,snapshot,deps);
+ if(plan.context.journey==='dig'){
+  const expected=compile({points:plan.points,vehicle:plan.context.vehicle,journey:'guide',style:'general',options:{}},plan.context.selection,deps);
+  if(!eq(expected,baselinePlan))fail('一般基準計画不一致');
+  const baseline=revalidate(baselinePlan,baselineSnapshot,deps);if(!L.applyDistanceBudget(baseline.meters,[item]).accepted.length)fail('距離上限超過');
+ }else if(baselinePlan!==null||baselineSnapshot!==null)fail('案内基準不正');
+ return {record:copy(record),item,navigable:false};
+}
+function record(result,item,deps){return validateRecord({version:1,kind:'ferry-journey-plan',navigable:false,plan:result.plan,snapshot:item.sourceSnapshot,baselinePlan:result.baselinePlan??null,baselineSnapshot:result.baseline?.sourceSnapshot??null},deps);}
+function encode(r,deps){validateRecord(r,deps);const s=JSON.stringify(r);if(s.length>4000000)fail('保存容量超過');return s;}
+function decode(s,deps){if(typeof s!=='string'||!s||s.length>4000000)fail('保存資料不正');return validateRecord(JSON.parse(s),deps);}
+async function additional(result,deps,alternative,opts={}){
+ if(result.plan.context.journey!=='dig'||![1,2].includes(alternative))fail('追加候補不正');
+ const p=result.plan,item=summarize(p,await create(p,deps,{...opts,alternative}).resume(),alternative);
+ const pool=[...(result.pool??result.candidates??[]),...(result.pool?[]:result.rejected??[])];
+ if(!pool.some(x=>eq(x.sections.map(s=>s.points),item.sections.map(s=>s.points))))pool.push(item);
+ const budget=L.applyDistanceBudget(result.baseline.meters,pool);
+ return {...result,pool,candidates:budget.accepted,rejected:budget.rejected,attempted:[...new Set([...(result.attempted??[0]),alternative])]};
+}
+const api={compile,create,summarize,planningGpx,calculate,load,validateRecord,record,encode,decode,additional};root.BNaviFerryJourney=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
