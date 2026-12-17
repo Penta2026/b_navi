@@ -2229,6 +2229,7 @@ function bindAppUpdater(){
    if(typeof caches!=='undefined'){
     const current=BNAVI_RUNNING_VERSION.match(/^v(\d+)-dev(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
     const olderShell=name=>{
+     if(!name.startsWith('bnavi-pc-pwa-'))return false;
      const version=name.match(/^bnavi-pc-pwa-(?:\d{8}-)?(\d+)-dev(\d+)\.(\d+)\.(\d+)(?:-|$)/)?.slice(1).map(Number);
      if(!current||!version)return false;
      const difference=version.findIndex((value,index)=>value!==current[index]);
