@@ -48,3 +48,8 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - ディグ 大型Smart：0/6区間。s1のBRF送信と経路取得はHTTP200、試験用出発点が道路から699m離れ、起終点監査で拒否。通信障害ではない。成功済み案内を再送しない。
 - 生応答・snapshot・report: https://github.com/Penta2026/b_navi/actions/runs/49942519920/artifacts/17064654466 。保持期限14日。
 - 修正試験はディグだけ。初回応答の道路上の座標を明示的に新しい試験用地点とし、同じ起終点制限を維持する。利用者の目的地を勝手に変更する機能ではない。再試験は結果確定後に追記。
+
+## ディグ再試験の入口
+- https://github.com/Penta2026/b_navi/actions/runs/49942814231 （道路上の試験地点に限定した再試験）。
+- 同一コミットの回帰 https://github.com/Penta2026/b_navi/actions/runs/49942814219 は成功。
+- 確認時点で実行中。結果未確定。
