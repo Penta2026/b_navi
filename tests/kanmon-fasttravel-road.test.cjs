@@ -13,7 +13,7 @@ test('Kanmon Fasttravel sides preserve tuned costs and hard access gates, permit
  assert.doesNotMatch(fast,/if highway=motorway\|motorway_link then 10000|else if toll=yes then 10000|else if motorroad=yes then 10000|switch barrier=toll_booth 1000000/);
  for(const s of [ordinary,fast]){assert.match(s,/motorcycle=no\|private/);assert.match(s,/route=ferry then 10000/);assert.match(s,/considerTurnRestrictions = true/);assert.match(s,/assign isbadoneway/);}
  const soft=s=>s.slice(s.indexOf('assign fasttravel_road_penalty ='),s.indexOf('assign costfactor ='));
- assert.equal(soft(fast),soft(tuned));
+ assert.equal(soft(fast),soft(tuned));assert.match(fast,/assign pass1coefficient    = 2\.5/);assert.match(fast,/assign pass2coefficient = -1/);assert.doesNotMatch(ordinary,/assign pass2coefficient/);
  assert.throws(()=>C.regionalFasttravelProfile(tuned,true,true));
 });
 test('highway side audit accepts tolls for big bikes only, rejects access and extra crossings including sparse segments',()=>{
@@ -50,7 +50,7 @@ test('guide adapter selects fast sides only on authorized Kanmon highway; watchd
  const plan=S.compile({...spec,selection,approvals:['kanmon-highway']});
  assert.equal(plan.executable,true);assert.equal(plan.stages.length,3);let calls=[];
  const q=async(points,v,m,net,progress,custom,o)=>{
-  calls.push(o);assert.equal(v,2);assert.equal(m,3);assert.equal(custom,opts);
+  calls.push(o);assert.equal(v,2);assert.equal(m,3);assert.deepEqual(custom,opts);
   if(o.regionalIC)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});
   const e=raw(points),track=C.trackFromGeoJSON(e);return {baseProfile:C.profileName(v,m),regionalEvidence:e,track,gpx:C.gpxFromTrack(track,'test')};
  };

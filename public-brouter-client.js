@@ -222,7 +222,12 @@ function fastRoadCrosses(points){
   const [x,y]=xy(a),[u,v]=xy(b),dx=u-x,dy=v-y,len=dx*dx+dy*dy,t=len?Math.max(0,Math.min(1,-(x*dx+y*dy)/len)):0;
   return Math.hypot(x+t*dx,y+t*dy)<=g.radius;
  };
- return fastRoadNoGos().some(g=>points.some((b,i)=>near(points[Math.max(0,i-1)],b,g)));
+ const hits=g=>points.some((b,i)=>near(points[Math.max(0,i-1)],b,g));
+ if(fastRoadNoGos().some(hits))return true;
+ // Also reject evidence visiting IC approach areas on both sides, even
+ // if a sparse response jumps across the middle of the strait.
+ const ic=icModule(),a=ic.reference('honshu-to-kyushu'),b=ic.reference('kyushu-to-honshu');
+ return [a.entry,b.exit].some(point=>hits({point,radius:100}))&&[a.exit,b.entry].some(point=>hits({point,radius:100}));
 }
 function fastRoadAllowed(points,role){
  if(!['approach','departure'].includes(role)||!Array.isArray(points)||points.length!==2)return false;
@@ -356,7 +361,11 @@ function regionalFasttravelProfile(base,tunnel=false,fastRoad=false){
  const nodeGates=['access=no|private','vehicle=no|private','motor_vehicle=no|private','motorcycle=no|private','barrier=bollard|cycle_barrier|stile|block|kissing_gate'];
  if(!tunnel&&!fastRoad)nodeGates.push('barrier=toll_booth');
  const nodePrefix='assign initialcost =\n'+nodeGates.map(g=>'       switch '+g+' 1000000\n').join('')+'       switch and avoid_toll barrier=toll_booth 1000000';
- return base.replace(global,global+'\nassign considerTurnRestrictions = true').replace(way,wayPrefix).replace(node,nodePrefix);
+ // A long-distance high-speed side leg uses the already established
+ // approximate first-pass policy. Keep every user cost and hard gate.
+ if(fastRoad&&/\bassign\s+pass2coefficient\b/.test(base))throw Error('高速優先BRFの探索設定不一致');
+ const search=fastRoad?'assign pass1coefficient    = 2.5\nassign pass2coefficient = -1':global;
+ return base.replace(global,search+'\nassign considerTurnRestrictions = true').replace(way,wayPrefix).replace(node,nodePrefix);
 }
 function regionalConnectionProfile(base,tunnel=false,fastRoad=false){
  if(base.includes('---model:btools.router.KinematicModel'))return regionalFasttravelProfile(base,tunnel,fastRoad);
@@ -544,7 +553,7 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
   !requestOptions?.nogos?.length&&(requestOptions?.digStyle!==undefined||!isCustomized);
  const longGeneral=longDig||pushLeg||regionalTunnel||regionalRoad||ordinaryGeneral&&(kanmon125||geoMeters(points[0],points[1])>=(Number(vehicle)===1?120000:180000));
  const baseCacheKey=regionalIC?profile+':ic-profile-v4:'+icModule().revision+':'+regionalIC+':'+JSON.stringify(custom??null):regionalHighway?profile+':kanmon-highway-diagnostic-v1':regionalRoad||regionalTunnel?profile+(regionalRoad?':regional-road-v2:':(Number(vehicle)===1&&requestOptions?.digStyle!==undefined?':regional-tunnel-125-fixed-v1:':':regional-tunnel-v2:'))+JSON.stringify(custom??null):longDig?profile+':dig-long-v1'+(custom?':'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):''):longGeneral?profile+(pushLeg?(regionalPush?':regional-push-v1':':kanmon-push-leg-v1'):kanmon125?(regionalTunnel?':regional-tunnel-v1':':kanmon125-v1'):':long-search-v2')+(isCustomized?':'+tuner.key(custom,vehicle):''):builtinCar?'car-fast':requestOptions?.digStyle!==undefined&&custom?profile+':dig-options-v2:'+tuner.key(custom,vehicle)+':terrain:'+tuner.digTerrainChoice(custom.preferences):isCustomized?profile+':'+tuner.key(custom,vehicle):profile;
- const cacheKey=baseCacheKey+(requestOptions?.digStyle!==undefined?':dig-tune-v3':'')+(regionalTunnel&&requestOptions?.digStyle!==undefined?':fixed-dig-tunnel-v2':'')+(stableBaseRoad?':stable-basic-v1':'')+(fastRoad?':fast-road-v1':'');
+ const cacheKey=baseCacheKey+(requestOptions?.digStyle!==undefined?':dig-tune-v3':'')+(regionalTunnel&&requestOptions?.digStyle!==undefined?':fixed-dig-tunnel-v2':'')+(stableBaseRoad?':stable-basic-v1':'')+(fastRoad?':fast-road-v2':'');
  const nogos=[...validateNogos(requestOptions),...(fastRoad?fastRoadNoGos():[])];
  const reviewArrival=requestOptions?.reviewArrival===true;
  const alternative=requestOptions?.alternativeIndex??0;if(!Number.isInteger(alternative)||alternative<0||alternative>2)throw Error('代替経路番号が不正です');
