@@ -11,7 +11,7 @@ function harness(store,calls,fail,confirms=[]){
  for(const file of ['regional-route-plan.js','regional-gateways.js','regional-stage-runner.js'])vm.runInContext(fs.readFileSync(require.resolve('../'+file),'utf8'),context);
  vm.runInContext(`window.BNaviRegionalKanmon={create:(p,opts)=>window.BNaviRegionalStageRunner.createSession(p,{...opts,execute:async(s,c)=>{calls.push(s.id);if(s.id==='s6'&&fail)throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'});return {kind:s.kind,points:[s.from,s.to],meters:s.kind==='push-walk'?780:100,cues:[],gpx:s.kind==='push-walk'?null:'gpx',profile:c.profile,referenceOnly:true}},verify:async()=>true})}`,context);
  vm.runInContext(code,context);
- return {preview:spec=>vm.runInContext('window.BNaviRegionalPreview.preview(JSON.parse('+JSON.stringify(JSON.stringify(spec))+'))',context)};
+ return {enabled:search=>{win.location.search=search;return win.BNaviRegionalPreview.enabled()},preview:spec=>vm.runInContext('window.BNaviRegionalPreview.preview(JSON.parse('+JSON.stringify(JSON.stringify(spec))+'))',context)};
 }
 function storage(){const m=new Map();return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k),m}}
 test('Dig reload resumes verified prefix only and clears successful checkpoint',async()=>{
@@ -36,3 +36,5 @@ test('storage quota failure does not interrupt the calculation or claim saved',a
  await assert.rejects(harness(st,calls,true).preview(spec),/端末保存不可/);
  assert.equal(calls.length,6);assert.equal(st.m.size,0);
 });
+
+test('15.6.20 defaults regional preview on, explicit zero restores legacy',()=>{const h=harness(storage(),[],false);assert.equal(h.enabled(''),true);assert.equal(h.enabled('?regionalPhase3=1'),true);assert.equal(h.enabled('?regionalPhase3=0'),false)});

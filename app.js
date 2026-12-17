@@ -355,7 +355,7 @@ function rememberComparedRoute(version=null){
 }
 function routeComparisonMapPaths(){
  const live=state.routes;
- if(!live.length||!$('route-compare-overlay')?.checked||routeComparisonHistory.length<2||
+ if(state.routeType==='regional-preview'||!live.length||!$('route-compare-overlay')?.checked||routeComparisonHistory.length<2||
    BNaviRouteCompare.key(routeComparisonHistory[0])!==routeComparisonKey())return live;
  const signature=routeComparisonVersion+'|'+routeComparisonActiveId+'|'+Boolean(live.length);
  if(routeComparisonPathCache?.source===live&&routeComparisonPathCache.signature===signature)
@@ -498,6 +498,13 @@ function routeView(type,sections,mainGpx,msg,options={}){state.biwakoBridgeActiv
  const list=$('route-segments');list.replaceChildren();sections.forEach((sec,i)=>{const row=document.createElement('div');row.className='segment';const text=document.createElement('div');text.textContent=sec.label||`区間${i+1}`;if(sec.type==='bridge'||sec.type==='walk'){const s=document.createElement('span');s.className='sub';s.textContent=sec.type==='walk'?'押し歩き（走行GPX対象外）':'橋の参考線（走行GPX対象外）';text.append(s);}const btn=document.createElement('button');btn.type='button';btn.textContent=sec.gpx?'GPX':'表示';btn.addEventListener('click',()=>{map.fit(sec.points);if(sec.gpx)downloadGpx(sec.gpx,`B_Navi_${i+1}_${sanitizeName(sec.label||'route')}.gpx`);});row.append(text,btn);list.append(row);});
  $('shimanami-desk-tools').hidden=type!=='shimanami';
  refreshMap();if(!options.keepView)fitResult();setMessage(msg);syncNavigationButtons();if(!options.keepView)window.BNaviCloseRouteSheet?.();if(!options.skipOfflineSave&&(type==='normal'||type==='imported'))queueOfflineSave();}
+// The guide result is a preview, not a normal navigable route.
+function showRegionalGuidePreview(result){
+ const sections=result.results.map(({stage,result:r})=>({type:stage.kind==='push-walk'?'walk':'road',points:r.points,meters:r.meters,gpx:null,referenceOnly:true,color:stage.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(stage.kind==='push-walk'?{dash:'6 6'}:{}),label:stage.id+' '+(stage.kind==='push-walk'?'関門人道・押し歩き参考':stage.kind==='road-tunnel'?'関門トンネル車道':stage.kind==='highway'?'関門橋・IC':'一般道')+' '+(r.meters/1000).toFixed(3)+'km'}));
+ routeView('regional-preview',sections,null,(result.diagnosticOnly?'関門橋診断（全旅程未計算）：':'関門試験計算完了：')+result.completed+'/'+result.total+'区間。走行案内・GPXには未採用。',{skipOfflineSave:true});
+ const road=sections.filter(x=>x.type==='road').reduce((n,x)=>n+x.meters,0),walk=sections.filter(x=>x.type==='walk').reduce((n,x)=>n+x.meters,0);
+ $('route-label').textContent='関門広域・試験表示';$('metrics').textContent='道路 '+(road/1000).toFixed(3)+' km／押し歩き参考 '+walk+' m';
+}
 function sanitizeName(text){return text.replace(/[^\p{L}\p{N}_-]+/gu,'_').slice(0,36);}
 function downloadGpx(xml,name){const blob=new Blob([xml],{type:'application/gpx+xml;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);}
 function fitResult(){const points=state.routes.flatMap(x=>x.points);if(points.length)map.fit(sampled(points,4000));else fitMarkers();}
@@ -846,7 +853,7 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
    if(window.BNaviRegionalPreview?.enabled()){
     const result=await BNaviRegionalPreview.preview({points,vehicle:state.activeRoutingVehicle,journey:'guide',mode:state.activeRoutingMode,custom:state.activeRouteTuning},{isCurrent:()=>version===routePlanVersion,onProgress:msg=>setMessage(msg)});
     if(version!==routePlanVersion)return;
-    if(result){setMessage((result.diagnosticOnly?'関門橋本線診断完了（全旅程未計算）：':'関門試験計算完了：')+result.completed+'/'+result.total+'区間。走行案内・GPXには未採用。');return;}
+    if(result){showRegionalGuidePreview(result);return;}
    }
    if(Number($('vehicle').value)<=1&&(typeof BNaviShimanamiWebRouter==='undefined'||typeof BNaviShimanamiWebRouter.journeyRegion!=='function'))throw Error('しまなみ判定モジュールが読み込まれていません。アプリを再読み込みしてね。');
    if(state.activeRoutingVehicle===0&&state.activeRoutingMode===1&&!nonDefaultOptions&&!customEnabled&&BNaviPublicBrouter.kanmon125Potential(points)){
@@ -1747,7 +1754,7 @@ let restoringOffline=false;
 let offlineSaveTimer=null;
 function offlinePayload(){return {type:state.routeType,activeRouteTuning:state.activeRouteTuning,activeRoutingVehicle:state.activeRoutingVehicle,activeRoutingMode:state.activeRoutingMode,customRouting:state.customRouting,shimanamiBigMode:state.shimanamiBigMode,sections:state.routes.map(x=>({type:x.type,points:x.points,color:x.color,width:x.width,dash:x.dash,label:x.label,gpx:x.gpx,bridgeIndex:x.bridgeIndex,referenceOnly:x.referenceOnly,stageCheckpoint:x.stageCheckpoint})),mainGpx:state.currentGpx,shimanamiPlanPoints:state.shimanamiPlanPoints,shimanamiWebBuilt:state.shimanamiWebBuilt,islandLegs:state.islandLegs.map(x=>({name:x.name,points:x.points,turnCues:x.turnCues,bridgeAfter:x.bridgeAfter,sectionIndex:x.sectionIndex,checkpointAfter:x.checkpointAfter,wide:!!x.wide,mainlandCrossing:x.mainlandCrossing||null}))}}
 function queueOfflineSave(){if(state.rainLive)return;if(restoringOffline||window.BNaviJourneyMode?.isDig())return;if(offlineSaveTimer)clearTimeout(offlineSaveTimer);offlineSaveTimer=setTimeout(()=>saveOfflineRoute(),200)}
-async function saveOfflineRoute(){if(state.rainLive){$('offline-status').textContent='一時雨雲回避は保存しません。案内終了後に元の経路を保存してください。';return}if(window.BNaviJourneyMode?.isDig())return;try{if(!state.routeType||!state.routes.length)throw Error('ルートまたはGPXを先に読み込んでね');await BNaviOfflineRouteStore.save(offlinePayload());$('offline-status').textContent='この端末に経路を保存したよ。通信がなくても読み込めます。'}catch(e){$('offline-status').textContent='端末保存できませんでした：'+e.message}}
+async function saveOfflineRoute(){if(state.routeType==='regional-preview'){$('offline-status').textContent='関門試験表示は走行用に保存できません。';return}if(state.rainLive){$('offline-status').textContent='一時雨雲回避は保存しません。案内終了後に元の経路を保存してください。';return}if(window.BNaviJourneyMode?.isDig())return;try{if(!state.routeType||!state.routes.length)throw Error('ルートまたはGPXを先に読み込んでね');await BNaviOfflineRouteStore.save(offlinePayload());$('offline-status').textContent='この端末に経路を保存したよ。通信がなくても読み込めます。'}catch(e){$('offline-status').textContent='端末保存できませんでした：'+e.message}}
 function storedRouteMismatch(data,vehicle,mode,currentPrefs){
  if(!data||data.activeRoutingVehicle===undefined||data.activeRoutingVehicle===null||
    ![0,1,2].includes(Number(data.activeRoutingVehicle)))
@@ -1797,6 +1804,7 @@ function bindMyRouteUI(){
  });
  $('my-route-save').addEventListener('click',async()=>{
   try{
+   if(state.routeType==='regional-preview')throw Error('関門試験表示は走行用マイルートに保存できません。');
    if(!state.routeType||!state.routes.length)throw Error('まずルート検索またはGPX読み込みをしてね。');
    const name=BNaviMyRouteLibrary.cleanName($('my-route-name').value);
    if(!name)throw Error('ルート名を入力してね。');
@@ -1863,7 +1871,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.19';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.20';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';

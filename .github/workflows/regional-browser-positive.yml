@@ -1,7 +1,7 @@
 name: Regional browser positive acceptance
 on:
   push:
-    branches: [feature/regional-route-planner-phase3]
+    branches: [main, feature/regional-route-planner-phase3]
     paths: ['.github/workflows/regional-browser-positive.yml','tests/browser_regional_positive.py']
 permissions:
   contents: read

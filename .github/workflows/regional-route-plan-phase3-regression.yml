@@ -1,7 +1,7 @@
 name: Regional routing phase 3 regression
 on:
   push:
-    branches: [feature/regional-route-planner-phase3]
+    branches: [main, feature/regional-route-planner-phase3]
     paths-ignore:
       - 'docs/**'
   workflow_dispatch:
@@ -9,7 +9,7 @@ permissions:
   contents: read
 jobs:
   regression:
-    if: github.ref == 'refs/heads/feature/regional-route-planner-phase3'
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/regional-route-planner-phase3'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

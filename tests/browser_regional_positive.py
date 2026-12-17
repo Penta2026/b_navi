@@ -23,8 +23,10 @@ try:
    page=context.new_page()
    errors=[]
    page.on('pageerror',lambda e:errors.append(str(e)))
-   page.goto(origin+'/index.html?regionalPhase3=1',wait_until='domcontentloaded')
+   page.goto(origin+'/index.html',wait_until='domcontentloaded')
    page.wait_for_function("window.BNaviJourneyMode && window.BNaviRegionalDigAdoption && window.BNaviMyRouteLibrary")
+   assert page.evaluate('BNaviRegionalPreview.enabled()')
+   assert page.locator('#bnavi-runtime-build').inner_text()=='v56-dev15.6.20'
    payload={'plan':record,'baseline':baseline['snapshot']}
    saved=page.evaluate("""async x=>{
     const deps=await BNaviRegionalPreview.recordData(),v=BNaviRegionalDigAdoption.adopt(x.plan,x.baseline,deps);
