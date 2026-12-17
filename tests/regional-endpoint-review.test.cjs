@@ -23,3 +23,15 @@ test('base pin is a single logical stop shared by departure and return',()=>{
  const x={side:'from',requested:H,road:[34.400606,132.459],meters:401};
  assert.equal(runner.endpointCandidate(plan,{kind:'road',from:H,to:gate,gateRole:'approach'},[x]).index,0);
 });
+
+test('rejected road candidate is not a completed or cached stage',async()=>{
+ const p={...plan,version:1,executable:true,navigable:false,unresolved:[],context:{...plan.context,vehicle:2,profile:'bn_big_smart'},stages:[{...stage,id:'s1',leg:1}]};
+ const cache=runner.createCache();
+ const session=runner.createSession(p,{cache,execute:async()=>{const e=Error('endpoint mismatch');e.code='BROUTER_ENDPOINT_MISMATCH';e.endpointOffsets=[offset];throw e},verify:()=>{throw Error('must not verify a rejected route')}});
+ const result=await session.resume();
+ assert.equal(result.status,'failed');
+ assert.equal(result.completed,0);
+ assert.equal(cache.size(),0);
+ assert.equal(result.failure.endpointCandidate.index,1);
+ assert.deepEqual(p.points,[H,K,H]);
+});
