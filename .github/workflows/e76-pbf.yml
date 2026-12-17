@@ -1,0 +1,42 @@
+name: E76 PBF reference extraction
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/e76-pbf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install extraction tool
+        run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
+      - name: Download published extracts and clip only E76 region
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p e76-evidence /tmp/e76
+          for region in chugoku shikoku; do
+            url="https://download.openstreetmap.fr/extracts/asia/japan/${region}-latest.osm.pbf"
+            curl -fL --connect-timeout 20 --max-time 180 --max-filesize 800000000 "$url" -o "/tmp/e76/$region.pbf"
+            sha256sum "/tmp/e76/$region.pbf" >> e76-evidence/pbf-sha256.txt
+            echo "$url" >> e76-evidence/pbf-sources.txt
+            osmium fileinfo "/tmp/e76/$region.pbf" >> e76-evidence/pbf-info.txt
+            osmium extract -b 132.87,34.02,133.27,34.46 -s complete_ways "/tmp/e76/$region.pbf" -o "/tmp/e76/$region-area.pbf"
+            osmium tags-filter "/tmp/e76/$region-area.pbf" w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential -o "/tmp/e76/$region-roads.pbf"
+            osmium cat "/tmp/e76/$region-roads.pbf" -o "/tmp/e76/$region-roads.osm"
+          done
+          python tools/normalize_e76_pbf.py /tmp/e76/chugoku-roads.osm /tmp/e76/shikoku-roads.osm
+          node tools/derive_e76_pbf.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e76-pbf-evidence
+          path: e76-evidence/
+          retention-days: 14
