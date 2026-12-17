@@ -1,0 +1,24 @@
+name: Ferry port land-road live audit
+on:
+  push:
+    branches: [regional-phase5-ferry]
+    paths: ['.github/workflows/ferry-port-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/probe_ferry_port_roads.cjs --national-first
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ferry-port-live
+          path: ferry-port-live/
+          retention-days: 14

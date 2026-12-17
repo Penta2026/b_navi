@@ -565,8 +565,20 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  const goalOffset=Math.round(farMeters(track.points.at(-1),points.at(-1)));
  // Accept a nearby *candidate* end only for the interactive main search.
  // The UI must explicitly obtain approval before adopting this route.
- if(startOffset>300||goalOffset>(reviewArrival?1500:300))
-  throw Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
+ if(startOffset>300||goalOffset>(reviewArrival?1500:300)){
+  const error=Error('BRouterの計算起終点が指定位置と一致しません（出発地 '+startOffset+'m／目的地 '+goalOffset+'m）。道路上の地点を指定してね。');
+  // A rejected route stays rejected. Only an already audited ordinary road
+  // may supply candidate coordinates; never a tunnel, IC, port or ferry.
+  if(regionalRoadAudit?.roadOnly===true){
+   error.code='BROUTER_ENDPOINT_MISMATCH';
+   if(requestOptions?.captureEndpointEvidence===true&&requestOptions?.digStyle!==undefined)error.endpointEvidence=raw;
+   error.endpointOffsets=[
+    {side:'from',requested:points[0].slice(),road:track.points[0].slice(),meters:startOffset},
+    {side:'to',requested:points.at(-1).slice(),road:track.points.at(-1).slice(),meters:goalOffset}
+   ];
+  }
+  throw error;
+ }
  progress('done','公開BRouter：経路を受信しました');
  const result={kanmonAudit,kanmonHighwayAudit,regionalRoadAudit,regionalICAudit,...(regionalIC?{connectorProfile:profile==='bn_big_fasttravel_priority'?'bn_big_general (audited IC only)':profile}:regionalTunnel&&Number(vehicle)===1&&requestOptions?.digStyle!==undefined?{connectorProfile:'bn_125_general (audited trunk tunnel only)'}:{}),regionalEvidence:regionalIC||regionalRoad||regionalTunnel||regionalPush||regionalHighway?raw:null,baseProfile:profile,pushRoadAudited:pushLeg,profile:(longDig?profile+'（ディグ長距離・近似探索）':pushLeg?profile+'（人道接続道路）':kanmon125?profile+'（関門トンネル車道照合・長距離近似探索）':longGeneral?profile+'（長距離・近似探索）':builtinCar?'car-fast（標準自動車）':profile)+(isCustomized?'・カスタム '+tuner.key(custom,vehicle):''),track,
   arrivalReview:reviewArrival&&goalOffset>300?{distanceMeters:goalOffset,roadPoint:track.points.at(-1).slice(),requestedPoint:points.at(-1).slice()}:null,
@@ -574,6 +586,50 @@ async function query(points,vehicle,mode,netFetch=fetch,onProgress=null,custom=n
  if(netFetch===fetch)rememberRoute(resultKey,result);
  return result;
 }
-const api={SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
+// Isolated E30 crossing request. Same audited motorcycle connector BRF as
+// Kanmon, but entirely separate data, route cache and geometry audit.
+async function querySetoCrossing(data,direction,netFetch=fetch){
+ const seto=root.BNaviRegionalSeto||(typeof require==='function'?require('./regional-seto.js'):null);
+ if(!seto)throw Error('瀬戸大橋資料未読込');
+ const ref=seto.reference(data,direction),key='bn_big_general:seto-connector-v1:'+data.sourceSha256+':'+direction;
+ const id=await ensureProfile('bn_big_general',key,netFetch,null,2,1,false,false,false,true);
+ const url=new URL(SERVER);
+ url.searchParams.set('lonlats',[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));
+ url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');
+ const response=await publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw errorFromResponse(response,await response.text(),'瀬戸大橋経路計算');
+ const raw=await response.json(),track=trackFromGeoJSON(raw);
+ const audited=seto.audit(data,raw,track,direction);
+ return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E30)',audited};
+}
+async function queryE76Crossing(data,direction,netFetch=fetch){
+ const e76=root.BNaviRegionalE76||(typeof require==='function'?require('./regional-e76.js'):null);
+ if(!e76)throw Error('しまなみ高速資料未読込');
+ const ref=e76.reference(data,direction),key='bn_big_general:e76-connector-v1:'+data.sourceSha256+':'+direction;
+ const id=await ensureProfile('bn_big_general',key,netFetch,null,2,1,false,false,false,true);
+ const url=new URL(SERVER);
+ url.searchParams.set('lonlats',[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));
+ url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');
+ const response=await publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw errorFromResponse(response,await response.text(),'しまなみ高速経路計算');
+ const raw=await response.json(),track=trackFromGeoJSON(raw);
+ const audited=e76.audit(data,raw,track,direction);
+ return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E76)',audited};
+}
+async function queryAkashiNarutoCrossing(data,direction,netFetch=fetch){
+ const akashi=root.BNaviRegionalAkashiNaruto||(typeof require==='function'?require('./regional-akashi.js'):null);
+ if(!akashi)throw Error('明石・鳴門資料未読込');
+ const ref=akashi.reference(data,direction),key='bn_big_general:akashi-connector-v1:'+data.sourceSha256+':'+direction;
+ const id=await ensureProfile('bn_big_general',key,netFetch,null,2,1,false,false,false,true);
+ const url=new URL(SERVER);
+ url.searchParams.set('lonlats',[ref.entry,ref.mid,ref.exit].map(p=>p[1]+','+p[0]).join('|'));
+ url.searchParams.set('profile',id);url.searchParams.set('alternativeidx','0');url.searchParams.set('format','geojson');url.searchParams.set('timode','3');
+ const response=await publicFetch(netFetch,url,{signal:AbortSignal.timeout(90000),cache:'no-store',credentials:'omit'});
+ if(!response.ok)throw errorFromResponse(response,await response.text(),'明石・鳴門経路計算');
+ const raw=await response.json(),track=trackFromGeoJSON(raw);
+ const audited=akashi.audit(data,raw,track,direction);
+ return {track,gpx:gpxFromTrack(track,key),regionalEvidence:raw,baseProfile:'bn_big_general',connectorProfile:'bn_big_general (fixed E28)',audited};
+}
+const api={queryE76Crossing,queryAkashiNarutoCrossing,querySetoCrossing,SERVER,LIVE_REQUEST_SPACING_MS,createPacer,createPublicCoordinator,errorFromResponse,profileName,digProfileName,trackFromGeoJSON,gpxFromTrack,validateNogos,query,queryCarFallback,osrmTrack,longGeneralProfile,kanmon125Potential,kanmon125Profile,auditKanmon125,queryKanmonPush,auditPushRoad,auditRegionalRoad,kanmonHighwayProfile,auditKanmonHighway,queryKanmonHighwayPreview,highwayReference,regionalConnectionProfile,regionalFasttravelProfile};root.BNaviPublicBrouter=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

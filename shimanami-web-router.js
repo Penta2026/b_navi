@@ -3,10 +3,11 @@
  * shapes are reference overlays and must not be exported as a rideable GPX.
  */
 (function(root,factory){
- const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;
+ const api=factory(root);if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BNaviShimanamiWebRouter=api;
-})(typeof globalThis!=='undefined'?globalThis:this,function(){
+})(typeof globalThis!=='undefined'?globalThis:this,function(root){
 'use strict';
+const mainland=root.BNaviRegionalShikoku||(typeof require==='function'?require('./regional-shikoku.js'):null);
 const ISLANDS=[[34.389,133.200],[34.320,133.170],[34.290,133.095],[34.239,133.033],[34.205,133.070],[34.157,133.060],[34.064,132.995]];
 const ISLAND_NAMES=['向島','因島','生口島','大三島','伯方島','大島','今治側'];
 // A user's point may lie off the mapped road (station forecourt / car park).
@@ -60,11 +61,17 @@ function journeyRegion(p){
  if(p[0]<=34.0)return 7; // south gateway candidate (Imabari side)
  return null; // ambiguous: no invented island classification
 }
+function mainlandGroups(a,b){
+ const x=journeyRegion(a),y=journeyRegion(b);
+ // Preserve working local island legs; only supplement the wide/unknown pairs.
+ if(x!==null&&y!==null&&(corridorRegion(x)||corridorRegion(y)))return null;
+ return mainland?.smallGroups(a,b)||null;
+}
 function corridorRegion(r){return Number.isInteger(r)&&r>=0&&r<=6;}
 function needsSpecialJourney(points,vehicle){
  if(![0,1].includes(Number(vehicle))||!Array.isArray(points)||points.length<2||!points.every(validJourneyPoint))return false;
  const groups=points.map(journeyRegion);
- return groups.some((r,i)=>i>0&&r!==groups[i-1]&&(corridorRegion(r)||corridorRegion(groups[i-1])));
+ return groups.some((r,i)=>i>0&&(mainlandGroups(points[i-1],points[i])!==null||r!==groups[i-1]&&(corridorRegion(r)||corridorRegion(groups[i-1]))));
 }
 function referenceData(geometry,refs){
  if(!geometry||geometry.schema_version!==1||geometry.bridges?.length!==6||refs?.length!==6)throw Error('しまなみ海道の6橋データが揃っていません');
@@ -83,9 +90,11 @@ function plan(points,vehicle,geometry,refs,{originRegion}={}){
  referenceData(geometry,refs);
  const stages=[];
  for(let leg=0;leg<points.length-1;leg++){
-   const a=leg===0&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5?originRegion:journeyRegion(points[leg]),b=journeyRegion(points[leg+1]);
+   const explicitOrigin=leg===0&&Number.isInteger(originRegion)&&originRegion>=0&&originRegion<=5;
+   const pair=explicitOrigin?null:mainlandGroups(points[leg],points[leg+1]);
+   const a=explicitOrigin?originRegion:pair?pair[0]:journeyRegion(points[leg]),b=pair?pair[1]:journeyRegion(points[leg+1]);
    // Ordinary legs outside the island chain remain ordinary BRouter roads.
-   if(!corridorRegion(a)&&!corridorRegion(b)){
+   if(!pair&&!corridorRegion(a)&&!corridorRegion(b)){
      stages.push({type:'road',from:points[leg],to:points[leg+1],fromRole:'user',toRole:'user',island:null,wide:true,checkpoint:leg+1,checkpointEnd:true});
      continue;
    }
@@ -246,6 +255,14 @@ function verifyPlan(result,points){
  if(secs.length&&meters(secs.at(-1).points.at(-1),points.at(-1))>MAX_USER_WAYPOINT_SNAP_METERS)errors.push('目的地が道路の許容位置と一致しません');
  return {ok:errors.length===0,errors,bridges:bridges.length,islandRoads:roadmap.length,checkpoints:points.length};
 }
+// Planning GPX only: export audited composer road sections separately.
+// Bridge references remain display-only, not fabricated riding tracks.
+function planningGpx(result,points){
+ const report=verifyPlan(result,points);if(!report.ok)throw Error('しまなみGPX計画不一致：'+report.errors.join('／'));
+ const roads=result.sections.filter(s=>s.type==='road'&&!s.anchorOnly);
+ if(!roads.length||roads.some(s=>typeof s.gpx!=='string'||!s.gpx||!s.points.every(validJourneyPoint)))throw Error('計画GPX用の道路資料がありません');
+ return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>しまなみ道路区間別計画。橋参考線・区間間の隙間を含みません。橋では現地標識に従うこと。</desc></metadata>'+roads.map((s,i)=>'<trk><name>道路区間 '+(i+1)+'</name><trkseg>'+s.points.map(p=>'<trkpt lat="'+p[0]+'" lon="'+p[1]+'"/>').join('')+'</trkseg></trk>').join('')+'</gpx>';
+}
 // Offline desk validation: feeds conceptual bridge entrance/exit states without
 // registering browser GPS or claiming to simulate real-world accuracy.
 function deskCheck(result,points){
@@ -259,5 +276,5 @@ function deskCheck(result,points){
  steps.push('最終目的地：到着案内');
  return {...plan,steps};
 }
-return Object.freeze({ISLANDS,ISLAND_NAMES,MAX_USER_WAYPOINT_SNAP_METERS,MAX_BRIDGE_SEAM_METERS,ONOMICHI_STATION,ONOMICHI_BRIDGE_ROAD_ANCHOR,MAX_ONOMICHI_BRIDGE_ANCHOR_METERS,onomichiMainlandPoint,isOnomichiMainland,isWesternMainlandApproach,region,journeyRegion,meters,inArea,island,needsSpecialJourney,plan,validateRoad,compose,verifyPlan,deskCheck});
+return Object.freeze({ISLANDS,ISLAND_NAMES,MAX_USER_WAYPOINT_SNAP_METERS,MAX_BRIDGE_SEAM_METERS,ONOMICHI_STATION,ONOMICHI_BRIDGE_ROAD_ANCHOR,MAX_ONOMICHI_BRIDGE_ANCHOR_METERS,onomichiMainlandPoint,isOnomichiMainland,isWesternMainlandApproach,region,journeyRegion,meters,inArea,island,needsSpecialJourney,plan,validateRoad,compose,verifyPlan,planningGpx,deskCheck});
 });

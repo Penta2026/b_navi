@@ -2,9 +2,10 @@
 (function(root){'use strict';
 const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require('./regional-stage-runner.js'):null);
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
+const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
 const cache=runner.createCache();
-function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now()}={}){
+function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,onRepairProgress=()=>{}}={}){
  const ctx=compiled.context;
  if(!compiled.executable||compiled.stages.some(s=>s.crossingId&&!['kanmon-walk','kanmon-road','kanmon-highway'].includes(s.crossingId)))throw Error('関門以外の未監査横断は対象外');
  if(ctx.vehicle===0&&compiled.stages.some(s=>s.kind==='road-tunnel')||ctx.vehicle!==0&&compiled.stages.some(s=>s.kind==='push-walk'))throw Error('車種と横断条件が不一致');
@@ -28,7 +29,15 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(context.journey==='dig')opts.digStyle=context.style;else delete opts.digStyle;
   let points=[stage.from,stage.to];
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway'){const ref=ic.reference(stage.direction);if(JSON.stringify(points)!==JSON.stringify([ref.entry,ref.exit])||stage.referenceRevision!==ic.revision)throw Error('関門IC区間不一致');points=[ref.entry,ref.mid,ref.exit];opts.regionalIC=stage.direction;}
-  const r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts);
+  const repairEnabled=endpointRepair&&context.journey==='dig'&&stage.kind==='road'&&!!repair;
+  if(repairEnabled)opts.captureEndpointEvidence=true;
+  let r;
+  try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
+  catch(e){
+   if(signal.aborted)throw Object.assign(Error('計算中止'),{code:'CANCELLED'});
+   if(!repairEnabled||e?.code!=='BROUTER_ENDPOINT_MISMATCH')throw e;
+   return repair.repair(compiled,stage,e,{query,netFetch,onRequest,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  }
   if(signal.aborted)throw Error('CANCELLED');
   if(r.baseProfile!==expected||!r.track)throw Error('BRF識別不一致');
   return {kind:stage.kind,profile:expected,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,pushRoadAudited:r.pushRoadAudited===true,kanmonAudit:r.kanmonAudit||null,requestedProfile:r.profile,...(r.connectorProfile?{connectorProfile:r.connectorProfile}:{}),evidence:r.regionalEvidence};
@@ -38,6 +47,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  // independent verification before UI adoption.
  const verify=(stage,result)=>{
   if(stage.kind==='push-walk')return result.referenceOnly===true&&result.gpx===null&&result.meters===780&&JSON.stringify(result.points)===JSON.stringify([stage.from,stage.to]);
+  if(repair?.isComposite(result.evidence)){repair.track(compiled,stage,result);return true}
   const track=client.trackFromGeoJSON(result.evidence);
   if(JSON.stringify(track.points)!==JSON.stringify(result.points)||track.meters!==result.meters||JSON.stringify(track.cues)!==JSON.stringify(result.cues))return false;
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway')return ic.audit(result.evidence,track,stage.direction).revision===ctx.icRevision;

@@ -1,0 +1,189 @@
+{
+  "schema": 1,
+  "ports": [
+    {
+      "id": "akashi",
+      "center": [
+        34.64520048,
+        134.9902592
+      ],
+      "radius": 0.004,
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "terminalWay": 742784915,
+      "accessNote": "公式バイク置き場案内。乗船桟橋ではなく陸上待機地点まで。"
+    },
+    {
+      "id": "iwaya",
+      "center": [
+        34.5904449,
+        135.0206914
+      ],
+      "radius": 0.005,
+      "source": "https://www.jenova-line.co.jp/noriba.php",
+      "terminalWay": 693537253,
+      "accessNote": "公式バイク置き場案内。乗船桟橋ではなく陸上待機地点まで。"
+    },
+    {
+      "id": "hiroshima",
+      "center": [
+        34.35245,
+        132.45505
+      ],
+      "radius": 0.006,
+      "source": "https://www.city.hiroshima.lg.jp/facility/port/1026902/1026903/1014519.html",
+      "terminalWay": 170724700,
+      "accessNote": "東側10番のりば、車両はイから進入し窓口F。旅客ターミナル・西側入口を使わない。"
+    },
+    {
+      "id": "matsuyama",
+      "center": [
+        33.89107,
+        132.70648
+      ],
+      "radius": 0.006,
+      "source": "https://www.kankoko.com/contents/timetable.html",
+      "terminalWay": 988708956,
+      "accessNote": "車両切符売場・フェリー駐車場。旅客Cゲートとは区別。"
+    },
+    {
+      "id": "kure",
+      "center": [
+        34.2405,
+        132.5567
+      ],
+      "radius": 0.004,
+      "source": "https://www.setonaikaikisen.co.jp/kouro/cruise/index.php",
+      "accessNote": "松山行4番のりば。大型車待機場側。"
+    },
+    {
+      "id": "yanai",
+      "center": [
+        33.9569,
+        132.1335
+      ],
+      "radius": 0.005,
+      "source": "https://www.boyoferry.co.jp/c_port-yanai.html",
+      "accessNote": "防予フェリー車両入口。平郡航路と区別。"
+    },
+    {
+      "id": "mitsuhama",
+      "center": [
+        33.865,
+        132.7095
+      ],
+      "radius": 0.004,
+      "source": "https://www.boyoferry.co.jp/smp/port-mitsuhama.html",
+      "accessNote": "防予フェリー側の車両入口。"
+    },
+    {
+      "id": "kobe",
+      "center": [
+        34.681,
+        135.197
+      ],
+      "radius": 0.009,
+      "source": "https://ferry.co.jp/home/ports-all/kobe/",
+      "accessNote": "新港第3突堤、宮崎行と共用の車両ターミナル。"
+    },
+    {
+      "id": "takamatsu-east",
+      "center": [
+        34.35418,
+        134.07399
+      ],
+      "radius": 0.005,
+      "source": "https://ferry.co.jp/home/ports-all/takamatsu/",
+      "accessNote": "朝日町5-12-1、ジャンボフェリー。"
+    },
+    {
+      "id": "uno",
+      "center": [
+        34.49298,
+        133.95222
+      ],
+      "radius": 0.004,
+      "source": "https://shikokukisen.com/routes/",
+      "accessNote": "宮浦行車両フェリー、旅客船のりばと区別。"
+    },
+    {
+      "id": "miyanoura",
+      "center": [
+        34.45694,
+        133.97462
+      ],
+      "radius": 0.004,
+      "source": "https://shikokukisen.com/routes/",
+      "accessNote": "直島宮浦の車両フェリー、同一港乗継。"
+    },
+    {
+      "id": "takamatsu-sunport",
+      "center": [
+        34.35408,
+        134.04866
+      ],
+      "radius": 0.005,
+      "source": "https://www.pref.kagawa.lg.jp/takamatsukokanri/port_takamatsu/kaisou1st1.html",
+      "accessNote": "直島行1・2番のりば、高松東港と区別。"
+    },
+    {
+      "id": "misaki",
+      "center": [
+        33.390338,
+        132.117527
+      ],
+      "radius": 0.005,
+      "source": "https://www.koku94.jp/access/",
+      "accessNote": "国道197号から車両乗船待機場へ。"
+    },
+    {
+      "id": "saganoseki",
+      "center": [
+        33.24997,
+        131.86496
+      ],
+      "radius": 0.005,
+      "source": "https://www.koku94.jp/access/",
+      "accessNote": "国道197号側車両受付・待機場。"
+    },
+    {
+      "id": "aomori-seikan",
+      "center": [
+        40.843918,
+        140.715663
+      ],
+      "radius": 0.005,
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "accessNote": "沖館2-11-1、青函フェリー受付。津軽海峡とは別。"
+    },
+    {
+      "id": "hakodate-seikan",
+      "center": [
+        41.7953167,
+        140.7199639
+      ],
+      "radius": 0.006,
+      "source": "https://www.seikan-ferry.co.jp/access/",
+      "accessNote": "浅野町5-11、青函フェリー受付。津軽海峡とは別。"
+    },
+    {
+      "id": "yokosuka",
+      "center": [
+        35.2834593,
+        139.6781981
+      ],
+      "radius": 0.008,
+      "source": "https://tqf.co.jp/embark/",
+      "accessNote": "新港町11-4。新港町側の公道接続を調査。猿島のりばとは別。"
+    },
+    {
+      "id": "izumiotsu",
+      "center": [
+        34.51836061,
+        135.39614593
+      ],
+      "radius": 0.008,
+      "source": "https://www.han9f.co.jp/izumiotsu/access/izumiotsu/",
+      "accessNote": "阪九フェリー泉大津港。港湾部の公道側接続。"
+    }
+  ]
+}

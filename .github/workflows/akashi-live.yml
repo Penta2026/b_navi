@@ -1,0 +1,25 @@
+name: Akashi Naruto phase 4.3 live connector
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['data/akashi_ic_reference.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  connector:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-akashi.js && node --check public-brouter-client.js
+      - run: node tools/probe_akashi_live.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: akashi-live-evidence
+          path: akashi-live-evidence/
+          retention-days: 14

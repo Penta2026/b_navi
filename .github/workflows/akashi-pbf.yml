@@ -1,0 +1,42 @@
+name: E28 PBF reference extraction
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/akashi-pbf.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install extraction tool
+        run: sudo apt-get update -qq && sudo apt-get install -y osmium-tool
+      - name: Download published extracts and clip only E28 region
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p akashi-evidence /tmp/e28
+          for region in kansai shikoku; do
+            url="https://download.openstreetmap.fr/extracts/asia/japan/${region}-latest.osm.pbf"
+            curl -fL --connect-timeout 20 --max-time 180 --max-filesize 800000000 "$url" -o "/tmp/e28/$region.pbf"
+            sha256sum "/tmp/e28/$region.pbf" >> akashi-evidence/pbf-sha256.txt
+            echo "$url" >> akashi-evidence/pbf-sources.txt
+            osmium fileinfo "/tmp/e28/$region.pbf" >> akashi-evidence/pbf-info.txt
+            osmium extract -b 134.54,34.15,135.10,34.69 -s complete_ways "/tmp/e28/$region.pbf" -o "/tmp/e28/$region-area.pbf"
+            osmium tags-filter "/tmp/e28/$region-area.pbf" w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified,residential -o "/tmp/e28/$region-roads.pbf"
+            osmium cat "/tmp/e28/$region-roads.pbf" -o "/tmp/e28/$region-roads.osm"
+          done
+          python tools/normalize_akashi_pbf.py /tmp/e28/kansai-roads.osm /tmp/e28/shikoku-roads.osm
+          node tools/derive_akashi_pbf.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: akashi-pbf-evidence
+          path: akashi-evidence/
+          retention-days: 14

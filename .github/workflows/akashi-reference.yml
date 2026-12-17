@@ -1,0 +1,29 @@
+name: Akashi Naruto IC reference collection
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/akashi-reference.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-akashi-reference.js && node --check tools/collect_akashi_osm_api.cjs
+      - run: node tools/collect_akashi_osm_api.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: akashi-osm-reference-evidence
+          path: akashi-evidence/
+          retention-days: 14
+
+# Second bounded collection after primary endpoint HTTP 502.
+
+# Split collection after 502/504 failures, stop at first failed part.

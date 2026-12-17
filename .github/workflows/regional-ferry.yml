@@ -1,0 +1,20 @@
+name: Phase 5 ferry catalogue regression
+on:
+  push:
+    branches: [regional-phase5-ferry]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check regional-ferry-national-region.js && node --check regional-ferry-journey.js && node --check regional-stage-runner.js && node --check regional-ferry-port-road.js && node --check regional-ferry.js && node --check regional-ferry-choice.js && node --check app.js && node --check sw.js
+      - run: node --test tests/regional-ferry.test.cjs tests/regional-ferry-national.test.cjs tests/regional-ferry-port-road.test.cjs tests/regional-ferry-journey.test.cjs tests/regional-ferry-choice.test.cjs tests/regional-crossing-choice.test.cjs tests/regional-phase4-preview.test.cjs tests/regional-shikoku.test.cjs tests/regional-seto.test.cjs tests/regional-akashi.test.cjs tests/regional-e76.test.cjs tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs tests/test_regional_preview_resume.cjs tests/dig-shimanami.test.cjs tests/dig-island-ride.test.cjs tests/dig-big.test.cjs
+
+      - run: node tools/ferry_national_coverage.cjs --require-complete

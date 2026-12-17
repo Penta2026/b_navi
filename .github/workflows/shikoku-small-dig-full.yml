@@ -1,0 +1,31 @@
+name: Shikoku 125cc full Dig baseline and restore
+on:
+  push:
+    branches: [regional-phase4-shikoku]
+    paths: ['.github/workflows/shikoku-small-dig-full.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: shikoku-small-live-evidence
+          run-id: 49975894079
+          github-token: ${{ github.token }}
+          path: prior-small
+      - run: node tools/probe_shikoku_small_dig_full.cjs prior-small
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shikoku-small-dig-evidence
+          path: shikoku-dig-evidence/
+          retention-days: 14

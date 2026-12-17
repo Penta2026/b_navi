@@ -25,7 +25,10 @@ test('app suppresses misleading road-connection advice for watchdog only and ass
  assert.match(read('app.js'),/e\?\.code!=='BROUTER_WATCHDOG'&&\/no track found\|HTTP 400/);
  const versions=[...read('index.html').matchAll(/public-brouter-client\.js\?v=([\w.-]+)"/g)];
  assert.equal(versions.length,1);
- assert.match(versions[0][1],/^20261217-(?:regional-phase3-preview-v\d+|56-dev15\.6\.\d+)$/);
+ const running=read('app.js').match(/const BNAVI_RUNNING_VERSION='v(56-dev15\.\d+\.\d+)'/);
+ assert.ok(running,'runtime build must be present');
+ assert.equal(versions[0][1],'20261217-'+running[1]);
+ assert.ok(read('index.html').includes('v'+running[1]+' 読込中'));
  assert.ok(read('sw.js').includes('public-brouter-client.js?v='+versions[0][1]+"'"));
 
 });
