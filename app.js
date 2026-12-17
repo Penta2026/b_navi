@@ -678,7 +678,8 @@ function bindFullRouteClear(){
 }
 const API_CONFIG_KEY='bnavi.routeApiBase.v1';
 function hostedOnPages(){return location.hostname.endsWith('.github.io')}
-function usePublicBrouter(){return hostedOnPages()&&!(localStorage.getItem(API_CONFIG_KEY)||'').trim()}
+function usePrivateBrouter(){return typeof BNaviPublicBrouter!=='undefined'&&BNaviPublicBrouter.PRIVATE_ENGINE===true}
+function usePublicBrouter(){return usePrivateBrouter()||hostedOnPages()&&!(localStorage.getItem(API_CONFIG_KEY)||'').trim()}
 let biwakoDecisionResolver=null;
 function settleBiwakoDecision(value){
  const fn=biwakoDecisionResolver;if(!fn)return;
@@ -823,7 +824,7 @@ function apiRoot(){
  return new URL('./',location.href).href;
 }
 function apiUrl(path){return new URL('api/'+path,apiRoot()).href}
-function updateApiSettings(){const u=localStorage.getItem(API_CONFIG_KEY)||'';$('route-api-base').value=u;$('route-api-status').textContent=u?'接続先：'+u:(hostedOnPages()?'通常経路は公開BRouterを使用。しまなみ7島内では島内道路を分割計算し、6橋の原付通路参考線とつなぎます。橋の通行可否は現地標識を優先。関門専用処理には別のAPIが必要です。':'この端末のローカルJavaサーバーを利用します。')}
+function updateApiSettings(){if(usePrivateBrouter()){$('route-api-base').value=location.origin;$('route-api-base').disabled=true;$('route-api-save').disabled=true;$('route-api-clear').disabled=true;$('route-api-status').textContent='専用BRouter：このPC内で経路を計算。公開サーバーへの自動切替なし。';return;}const u=localStorage.getItem(API_CONFIG_KEY)||'';$('route-api-base').value=u;$('route-api-status').textContent=u?'接続先：'+u:(hostedOnPages()?'通常経路は公開BRouterを使用。しまなみ7島内では島内道路を分割計算し、6橋の原付通路参考線とつなぎます。橋の通行可否は現地標識を優先。関門専用処理には別のAPIが必要です。':'この端末のローカルJavaサーバーを利用します。')}
 $('route-api-save').addEventListener('click',()=>{try{const raw=$('route-api-base').value.trim();if(!raw)throw Error('URLを入力してください');const url=new URL(raw);if(url.protocol!=='https:'&&!(url.hostname==='localhost'&&url.protocol==='http:'))throw Error('HTTPSのURLを指定してください');localStorage.setItem(API_CONFIG_KEY,url.href);updateApiSettings();refreshServer()}catch(e){$('route-api-status').textContent='設定エラー：'+e.message}});
 $('route-api-clear').addEventListener('click',()=>{localStorage.removeItem(API_CONFIG_KEY);updateApiSettings();refreshServer()});
 updateApiSettings();
@@ -1148,7 +1149,7 @@ function setExample(which){clearResult();state.via=[];if(which==='hiroshima'){$(
  if(which==='shimanami'){$('vehicle').value='1';updateModes();$('mode').value='1';updatePolicy();$('start').value='34.389000,133.200000';$('goal').value='34.064000,132.995000';}
  if(which==='kanmon'){$('vehicle').value='0';updateModes();$('mode').value='1';updatePolicy();$('start').value='33.975115,130.947556';$('goal').value='33.951385,130.968889';}
  renderVia();refreshMap();fitMarkers();persist();setPick('start');setMessage('ルート例の地点を設定したよ。「ルート検索」で経路を計算できるよ。');}
-async function refreshServer(){if(usePublicBrouter()){$('server-status').textContent='● 公開BRouter';$('server-status').classList.remove('bad');return;}try{const r=await fetch(apiUrl('status'),{cache:'no-store'});if(!r.ok)throw Error(`HTTP ${r.status}`);const d=await r.json();$('server-status').textContent=d.routeReady?`● BRouter準備OK / RD5 ${d.segments}件`:'● 道路データがありません';$('server-status').classList.toggle('bad',!d.routeReady);}catch(e){$('server-status').textContent='● サーバーに接続できません';$('server-status').classList.add('bad');setMessage(hostedOnPages()?'オンライン経路サーバーは未接続です。GPXの読み込みとオフライン案内は使えます。':'BRouterサーバーへ接続できません。',true);}}
+async function refreshServer(){if(usePrivateBrouter()){try{const r=await fetch('/engine-health',{cache:'no-store'}),d=await r.json();if(!r.ok||!d.ready)throw Error('未接続');$('server-status').textContent='● 専用BRouter / RD5 '+d.segments+'件';$('server-status').classList.remove('bad');}catch{$('server-status').textContent='● 専用BRouter 未接続';$('server-status').classList.add('bad');}return;}if(usePublicBrouter()){$('server-status').textContent='● 公開BRouter';$('server-status').classList.remove('bad');return;}try{const r=await fetch(apiUrl('status'),{cache:'no-store'});if(!r.ok)throw Error(`HTTP ${r.status}`);const d=await r.json();$('server-status').textContent=d.routeReady?`● BRouter準備OK / RD5 ${d.segments}件`:'● 道路データがありません';$('server-status').classList.toggle('bad',!d.routeReady);}catch(e){$('server-status').textContent='● サーバーに接続できません';$('server-status').classList.add('bad');setMessage(hostedOnPages()?'オンライン経路サーバーは未接続です。GPXの読み込みとオフライン案内は使えます。':'BRouterサーバーへ接続できません。',true);}}
 // Settings are persisted per device; no GPS or destination data are stored here.
 const VOICE=window.BNaviVoiceSettings;
 let voiceOptions=VOICE.load(localStorage);
@@ -1920,7 +1921,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.16';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.17';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
