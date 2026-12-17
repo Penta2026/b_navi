@@ -156,3 +156,7 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 ### 最終通信の確定結果
 - run 49951751665: 125 Luxury短めの別旅程47,058m、6/6、帰着0m、HTTP200×8。大型高速優先21,571m、3/3、HTTP200×5。125一般BRF48,207m、6/6、HTTP200×8。大型一般は5/6、8要求すべてHTTP200、試験上限のため停止（watchdogではない）。artifact 17070601198。
 - 大型基準の最後の区間のみ、元checkpointの30分期限を守り再監査後に再通信する。UI正常復元は上記125の実応答（現行UI対応設定）を使用し、実Chromium/模擬GPSで検証する。機能追加・本番変更なし。
+
+- 大型一般BRF基準も確定：run 49952493918 baseline job成功、5区間再監査復元、s6のみPOST/GET各1回HTTP200/CORS*、6/6、72,008m。大型Smart70,718mは距離上限内。artifact https://github.com/Penta2026/b_navi/actions/runs/49952493918/artifacts/17070031972 。全3車種の代表周遊と一般基準実通信が揃った（全19BRFの全条件実通信ではない）。元の長距離125周遊は未完了のまま。
+- 最新回帰49952493806成功、重点51/51、全487件中449合格・既存38不合格・新規0。試験変更 e50aed93758ba21390f4a3eec6ede2b6b4868d73。
+- 125実応答を使う正常UI復元試験: failure。2026-12-17T01:40:21.1097508Z playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 30000ms exceeded.
