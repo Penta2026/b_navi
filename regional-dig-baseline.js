@@ -7,7 +7,8 @@ function plan(item,deps){
  const v=records.create(item,deps),p=v.record.snapshot.regionalPlan,c=p.context,points=p.points,phase4=phase4For(p,deps),regions=points.map(x=>phase4?get('BNaviRegionalShikoku','./regional-shikoku.js').mainland(x)||deps.hint(x).region:deps.hint(x).region);
  const spec={points,regions,vehicle:c.vehicle,journey:'guide',style:'general',options:{custom:null,request:{}},ferryPolicy:c.ferryPolicy,highwayPolicy:c.highwayPolicy,catalogue:deps.catalogue,profileRevision:c.profileRevision,adapterRevision:c.adapterRevision,enableKanmonIC:item.crossing==='kanmon-highway'};
  const q=policy.plan(spec),selection=Object.fromEntries(q.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id===item.crossing)]));
- const compiled=phase4?phase4.api.compile({...spec,data:phase4.data}):runner.compile({...spec,selection,approvals:[item.crossing]});
+ let compiled=phase4?phase4.api.compile({...spec,data:phase4.data}):runner.compile({...spec,selection,approvals:[item.crossing]});
+ if(p.endpointBindings)compiled=runner.bindEndpoints(compiled,p.endpointBindings,(a,b)=>!!deps.hint(a).region&&deps.hint(a).region===deps.hint(b).region);
  if(!compiled.executable||runner.planKey(compiled.stages)!==runner.planKey(p.stages))throw Error('一般基準の横断・区間不一致');
  return compiled;
 }
@@ -27,6 +28,7 @@ function audit(item,deps,snapshot){
   }
   meters+=r.meters;previous=x;
  }
+ if(p.endpointBindings&&runner.planKey(runner.sharedPoints(p,snapshot.results,{complete:true}))!==runner.planKey(item.sharedRoadPoints))throw Error('一般BRFとディグの実道路接続点が異なります');
  if(loop.meters(snapshot.results[0].result.points[0],previous.result.points.at(-1))>30)throw Error('一般基準帰着不一致');
  return {identity:item.identity,meters,roadMeters:meters-walking,walkingMeters:walking,profile:p.context.profile,snapshot:JSON.parse(JSON.stringify(snapshot)),navigable:false};
 }

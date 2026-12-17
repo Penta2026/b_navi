@@ -80,6 +80,7 @@ function checkResult(stage,result,context){
  const icRoad=stage.kind==='road'&&['seto-highway','akashi-naruto','shimanami-highway'].includes(stage.crossingId);
  const startLimit=stage.portFrom?15:stage.bridgeFrom?25:icRoad&&stage.gateRole==='approach'?300:limit,endLimit=stage.portTo?15:stage.bridgeTo?25:icRoad&&stage.gateRole==='departure'?300:limit;
  const startGap=meters(result.points[0],stage.from),endGap=meters(result.points.at(-1),stage.to);
+ if(stage.sharedFrom!==undefined&&startGap>SHARED_LIMIT||stage.sharedTo!==undefined&&endGap>SHARED_LIMIT)throw issue('UNVERIFIED','共通道路接続点から30mを超えています');
  if(startGap>startLimit||endGap>endLimit)throw Error('指定区間の端点と経路が一致しません（始点 '+Math.round(startGap)+'m／'+startLimit+'m、終点 '+Math.round(endGap)+'m／'+endLimit+'m）');
  if(road){
   if(result.profile!==context.profile||typeof result.gpx!=='string'||!result.gpx||!Array.isArray(result.cues)||result.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=result.points.length||!eq(c.point,result.points[c.offset])))throw Error('道路BRF・GPX・案内指示の整合性が不正です');
@@ -107,6 +108,48 @@ function key(context,stage){
  return canonical({context,stage:rest});
 }
 function planKey(compiled){return canonical(compiled)}
+// 6.1d. Original pins remain in plan.points; only eligible user road ends change.
+// Same coordinate request in both directions; actual returned points must match.
+const SHARED_LIMIT=30, BIND_LIMIT=600;
+function fixedEnd(s,side){return s.kind!=='road'||(side==='from'?s.portFrom||s.bridgeFrom||s.gateRole==='departure':s.portTo||s.bridgeTo||s.gateRole==='approach');}
+function bindEndpoints(plan,bindings,sameRegion){
+ if(!Array.isArray(bindings)||!bindings.length)return plan;
+ if(!plan?.executable||!['dig','guide'].includes(plan.context?.journey)||!Array.isArray(plan.points)||plan.points.length<3||!eq(plan.points[0],plan.points.at(-1))||plan.endpointBindings||typeof sameRegion!=='function'||bindings.length>plan.points.length-1)throw Error('共通道路接続の計画条件不正');
+ const p=clone(plan),map=new Map(),fixed=p.stages.flatMap(s=>['from','to'].filter(side=>fixedEnd(s,side)).map(side=>s[side]));
+ for(const b of bindings){
+  if(!b||!Number.isInteger(b.index)||b.index<0||b.index>=p.points.length-1||map.has(b.index)||!valid(b.requested)||!valid(b.road)||!eq(b.requested,p.points[b.index])||!Number.isSafeInteger(b.wayId)||b.wayId<=0||!sameRegion(b.requested,b.road)||meters(b.requested,b.road)>BIND_LIMIT||Math.round(meters(b.requested,b.road))!==b.meters)throw Error('共通道路接続の座標・距離不正');
+  if(fixed.some(q=>eq(q,b.requested)||eq(q,b.road))||p.points.some((q,i)=>i!==b.index&&!(b.index===0&&i===p.points.length-1)&& (eq(q,b.requested)||meters(q,b.road)<1)))throw Error('固定接続・重複地点は共通化できません');
+  if([...map.values()].some(x=>meters(x.road,b.road)<1))throw Error('共通道路接続の重複');
+  map.set(b.index,{index:b.index,requested:b.requested.slice(),road:b.road.slice(),meters:b.meters,wayId:b.wayId});
+ }
+ const counts=new Map();
+ for(const s of p.stages)for(const side of ['from','to']){
+  if(fixedEnd(s,side))continue;
+  const index=p.points.findIndex(q=>eq(q,s[side])),b=map.get(index);
+  if(!b)continue;
+  s[side]=b.road.slice();s[side==='from'?'sharedFrom':'sharedTo']=index;
+  const n=counts.get(index)||{from:0,to:0};n[side]++;counts.set(index,n);
+ }
+ for(const [i] of map){const n=counts.get(i);if(!n||n.from!==1||n.to!==1)throw Error('往復の道路接続点を共通化できません');}
+ if(p.stages.some(s=>eq(s.from,s.to)))throw Error('共通道路接続で区間が消失します');
+ p.endpointBindings=[...map.values()].sort((a,b)=>a.index-b.index);
+ return p;
+}
+function sharedPoints(plan,results,{complete=false}={}){
+ const found=new Map(),counts=new Map();
+ for(const x of results){
+  const s=x.stage,r=x.result;
+  for(const side of ['from','to']){
+   const id=s[side==='from'?'sharedFrom':'sharedTo'];if(id===undefined)continue;
+   const b=plan.endpointBindings?.find(x=>x.index===id),point=side==='from'?r.points[0]:r.points.at(-1);
+   if(!b||!eq(s[side],b.road)||!valid(point)||meters(point,b.road)>SHARED_LIMIT)throw issue('UNVERIFIED','共通道路接続点から30mを超えています');
+   if(found.has(id)&&!eq(found.get(id),point))throw issue('UNVERIFIED','往路・復路の道路接続点が一致しません。別道路への吸着を拒否しました');
+   found.set(id,point.slice());counts.set(id,(counts.get(id)||0)+1);
+  }
+ }
+ if(complete)for(const b of plan.endpointBindings||[])if(counts.get(b.index)!==2)throw issue('UNVERIFIED','共通道路接続の往復監査が未完了');
+ return [...found].sort((a,b)=>a[0]-b[0]).map(([index,road])=>({index,road}));
+}
 // Offer a user-stop candidate only, never alter an audited crossing seam.
 // This is a proposal, not a verified facility entrance or a route adoption.
 function endpointCandidate(plan,stage,offsets){
@@ -164,6 +207,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
       if(i)join(pending[i-1].stage,pending[i-1].result,x.stage,x.result);
      }
      if(!current())throw issue('CANCELLED','計算を中止しました');
+     sharedPoints(p,pending);
      for(const x of pending){results.set(x.stage.id,clone(x.result));cache.put(key(p.context,x.stage),x.result,createdAt)}
      pending=null;notify();
     }catch(e){if(!current())throw issue('CANCELLED','計算を中止しました');throw issue('UNVERIFIED','保存区間を復元できません：'+String(e?.message||e));}
@@ -183,6 +227,7 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
      if(!current())throw issue('CANCELLED','計算を中止しました');
      const previous=p.stages[p.stages.indexOf(stage)-1],prev=previous&&results.get(previous.id);
      join(previous,prev,stage,result);
+     if(p.endpointBindings)sharedPoints(p,[...p.stages.filter(s=>results.has(s.id)).map(s=>({stage:s,result:results.get(s.id)})),{stage,result}]);
      // Never cache invalid or cancelled output.
      if(!cached)cache.put(k,result);
      results.set(stage.id,clone(result));notify();
@@ -196,11 +241,12 @@ function createSession(compiled,{execute,verify,cache=createCache(),onProgress=(
      notify();return snapshot();
     }
    }
+   if(p.endpointBindings)sharedPoints(p,p.stages.map(stage=>({stage,result:results.get(stage.id)})),{complete:true});
    status='complete';notify();return snapshot();
   }catch(e){status=errorKind(e);failure={kind:status,message:String(e?.message||e)};notify();return snapshot()}
   finally{busy=false;controller=null}
  }
  return Object.freeze({resume,cancel,snapshot,checkpoint:()=>({version:1,planKey:identity,createdAt,results:snapshot().results})});
 }
-const api={compile,createCache,createSession,key,errorKind,checkResult,planKey,endpointCandidate};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+const api={compile,createCache,createSession,key,errorKind,checkResult,planKey,endpointCandidate,bindEndpoints,sharedPoints};root.BNaviRegionalStageRunner=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

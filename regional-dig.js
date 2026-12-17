@@ -49,13 +49,15 @@ function candidate(snapshot,deps={}){
   meters+=r.meters;sections.push({kind:st.kind,type:st.kind==='push-walk'?'walk':'road',points:clone(r.points),meters:r.meters,referenceOnly:true,navigable:false,gpx:null,color:st.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(st.kind==='push-walk'?{dash:'6 6',label:'人道参考線・押し歩き'}:{label:'道路試験候補'})});
  }
  if(crossings.size!==1)throw Error('横断候補の条件不一致');
+ const sharedRoadPoints=p.endpointBindings?runner.sharedPoints(p,snapshot.results,{complete:true}):null;
  const closure=loop.meters(sections[0].points[0],sections.at(-1).points.at(-1));if(closure>30)throw Error('周遊の帰着位置不一致');
  const {regionalDigAlternative,regionalDigAlternativeLeg,...request}=c.options.request??{};
  const identity=runner.planKey({...p,context:{...c,options:{...c.options,request}}});
- return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
+ return {identity,alternative:regionalDigAlternative??0,crossing:[...crossings][0],meters,roadMeters:meters-walking,walkingMeters:walking,...(sharedRoadPoints?{sharedRoadPoints}:{}),endpointRepaired:snapshot.results.some(x=>repair?.isComposite(x.result.evidence)),closureMeters:closure,overlap:overlapSections(sections),sections,navigable:false,sourceSnapshot:clone(snapshot)};
 }
 function add(previous,item){
  if(previous&&previous.identity!==item.identity)throw Error('異なる計画の候補は比較できません');
+ if(previous&&item.sharedRoadPoints&&!eq(previous.baseline.sharedRoadPoints,item.sharedRoadPoints))throw Error('候補間の実道路接続点が一致しません');
  const baseline=previous?.baseline??item,items=[...(previous?.pool??previous?.candidates??[])],attempted=[...new Set([...(previous?.attempted??[]),item.alternative])];
  const duplicate=items.some(x=>eq(x.sections.map(s=>s.points),item.sections.map(s=>s.points)));
  // This is the initial Dig candidate, NOT the ordinary-road baseline.

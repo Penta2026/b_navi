@@ -48,9 +48,9 @@ async function lookup(points,netFetch){
  const data=JSON.parse(body);if(data.remark||!Array.isArray(data.elements)||data.elements.length>25000)throw Error('道路データ不完全');
  return data.elements;
 }
-async function inspect(plan,{netFetch=fetch,isCurrent=()=>true,onProgress=()=>{},sameRegion=()=>true}={}){
+async function inspect(plan,{netFetch=fetch,isCurrent=()=>true,onProgress=()=>{},sameRegion=()=>true,collectBindings=false}={}){
  const vehicle=plan?.context?.vehicle;if(![0,1,2].includes(vehicle))throw Error('車種不正');
- const entries=stops(plan),checked=[];
+ const entries=stops(plan),checked=[],bindings=[];
  const guard=()=>{if(!isCurrent())throw Error('計算条件が変更されました')};
  guard();
  for(let i=0;i<entries.length;i+=BATCH){
@@ -62,7 +62,11 @@ async function inspect(plan,{netFetch=fetch,isCurrent=()=>true,onProgress=()=>{}
    const best=nearest(p,ways,vehicle);
    if(!best||!sameRegion(p,best.road)){return {status:'unavailable',checked,reason:(index?'経由地'+index:'拠点')+'の600m以内に同地域の道路候補を確認できません'}}
    const d=Math.round(best.distance);
-   if(d>NEAR){
+   if(collectBindings){
+    const repeated=plan.points.filter(q=>eq(q,p)).length;
+    if(repeated!==(index===0?2:1)||plan.points.some(q=>!eq(q,p)&&meters(q,best.road)<1))return {status:'unavailable',checked,reason:'重複地点のため道路候補を共通化できません'};
+    bindings.push({index,requested:p.slice(),road:best.road,meters:d,wayId:best.wayId});
+   }else if(d>NEAR){
     const repeated=plan.points.filter(q=>eq(q,p)).length;
     if(repeated!==(index===0?2:1)||plan.points.some(q=>!eq(q,p)&&meters(q,best.road)<1))return {status:'unavailable',checked,reason:'重複地点のため道路候補を安全に置換できません'};
     return {status:'review',checked,candidate:{index,requested:p.slice(),road:best.road,meters:d,source:'osm-preflight',wayId:best.wayId}};
@@ -71,7 +75,7 @@ async function inspect(plan,{netFetch=fetch,isCurrent=()=>true,onProgress=()=>{}
   }
  }
  guard();onProgress('道路事前照合 '+entries.length+'/'+entries.length+' 地点（近接確認・経路未監査）');
- return {status:'near',checked};
+ return collectBindings?{status:'bindings',checked,bindings}:{status:'near',checked};
 }
 const api={RADIUS,NEAR,BATCH,allowed,nearest,stops,queryText,inspect};root.BNaviRegionalEndpointPreflight=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

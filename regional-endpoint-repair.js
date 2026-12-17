@@ -7,6 +7,7 @@ const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const dist=(a,b)=>{const r=Math.PI/180,x=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)))};
 const isComposite=e=>e?.kind===KIND;
 function eligible(plan,stage,side,road){
+ if(stage[side==='from'?'sharedFrom':'sharedTo']!==undefined)return false;
  const requested=stage[side],meters=Math.round(dist(requested,road));
  return meters>300&&meters<=1500&&!!runner.endpointCandidate(plan,stage,[{side,requested,road,meters}]);
 }

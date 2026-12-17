@@ -31,7 +31,12 @@ function validate(record,deps){
  // Both policies are allowed for tunnel only; preserve exact approved plan.
  if(c.vehicle===2&&crossing==='kanmon-road'&&c.highwayPolicy==='avoid')spec.highwayPolicy='avoid';
  const plan=policy.plan(spec),selection=Object.fromEntries(plan.legs.filter(l=>l.type==='crossing').map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id===crossing)]));
- const rebuilt=phase4?connector.compile({...spec,data:connectorData}):runner.compile({...spec,selection,approvals:[crossing]});
+ let rebuilt=phase4?connector.compile({...spec,data:connectorData}):runner.compile({...spec,selection,approvals:[crossing]});
+ if(p.endpointBindings){
+  if(phase4)throw Error('橋梁共通道路接続は未対応');
+  const region=q=>hint(q).region;
+  rebuilt=runner.bindEndpoints(rebuilt,p.endpointBindings,(a,b)=>!!region(a)&&region(a)===region(b));
+ }
  if(!rebuilt.executable||!same(p,rebuilt))throw Error('保存計画と現行横断条件が一致しません');
  const candidate=dig.candidate({...snapshot,regionalPlan:rebuilt},deps);
  if(candidate.crossing!==crossing)throw Error('横断不一致');

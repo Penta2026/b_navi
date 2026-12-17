@@ -81,26 +81,45 @@ function saveCheckpoint(journey,c){
 function clearCheckpoint(journey,compiled){
  try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&JSON.parse(raw).planKey===root.BNaviRegionalStageRunner.planKey(compiled))root.localStorage.removeItem(key)}catch{}
 }
-async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null}={}){
- const compiled=await prepare(spec);if(!compiled)return null;
+async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null}={}){
+ let compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
  const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':phase4[0]==='e76'?'しまなみ高速':'明石・鳴門'):'関門';
- let checkpoint=readCheckpoint(journey,compiled);
- if(!isCurrent())throw Error('計算条件が変更されました');
- // A valid same-plan checkpoint retains the existing resume semantics.
- // Preflight is only invoked by the initial interactive Dig calculation.
- if(!checkpoint&&journey==='dig'&&typeof preflight==='function'){
-  const {hint}=await data();
-  const region=p=>root.BNaviRegionalShikoku?.mainland?.(p)||hint(p).region;
-  await preflight(compiled,{isCurrent,onProgress,sameRegion:(a,b)=>!!region(a)&&region(a)===region(b)});
-  if(!isCurrent())throw Error('計算条件が変更されました');
+ const runner=root.BNaviRegionalStageRunner,{hint}=await data();
+ const canBind=!phase4&&journey==='dig';
+ const region=p=>canBind?hint(p).region:root.BNaviRegionalShikoku?.mainland?.(p)||hint(p).region;
+ const sameRegion=(a,b)=>!!region(a)&&region(a)===region(b);
+ const original=compiled;
+ // Recover only a matching, unexpired binding from the same checkpoint.
+ // A different plan or vehicle cannot silently reuse it.
+ let recovered=false;
+ if(canBind&&!endpointBindings){
+  try{
+   const raw=root.localStorage.getItem(STORE+journey);
+   if(raw&&raw.length<=MAX){const c=JSON.parse(raw);
+    if(c.originalPlanKey===runner.planKey(original)&&c.createdAt<=Date.now()&&Date.now()-c.createdAt<TTL&&Array.isArray(c.endpointBindings)){endpointBindings=c.endpointBindings;recovered=true;}
+   }
+  }catch{}
  }
+ if(endpointBindings?.length){
+  if(!canBind)throw Error('この横断では共通接続未対応');
+  compiled=runner.bindEndpoints(original,endpointBindings,sameRegion);
+ }
+ let checkpoint=readCheckpoint(journey,compiled);
+ if(recovered&&!checkpoint){compiled=original;endpointBindings=null;}
+ if(!isCurrent())throw Error('計算条件が変更されました');
+ if(!checkpoint&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings){
+  const bindings=await preflight(compiled,{isCurrent,onProgress,sameRegion,collectBindings:canBind});
+  if(!isCurrent())throw Error('計算条件が変更されました');
+  if(canBind&&bindings?.length)compiled=runner.bindEndpoints(original,bindings,sameRegion);
+ }
+ const checkpointWithBindings=()=>({...session.checkpoint(),...(compiled.endpointBindings?{originalPlanKey:runner.planKey(original),endpointBindings:compiled.endpointBindings}:{})});
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
  const handlers={checkpoint,onProgress:s=>{
   if(!isCurrent()){if(!cancelled){cancelled=true;session.cancel()}return}
   if(s.completed>lastSaved&&s.completed<s.total){
-   stored=saveCheckpoint(journey,session.checkpoint());lastSaved=s.completed;
+   stored=saveCheckpoint(journey,checkpointWithBindings());lastSaved=s.completed;
   }
   onProgress(title+'試験計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
@@ -109,7 +128,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
  if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
- if(result.completed>0){stored=saveCheckpoint(journey,session.checkpoint());}
+ if(result.completed>0){stored=saveCheckpoint(journey,checkpointWithBindings());}
  const error=Error(title+'試験計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
  if(result.failure?.endpointCandidate)error.endpointCandidate=result.failure.endpointCandidate;
  throw error;
@@ -121,6 +140,7 @@ function planningGpx(snapshot){
  if(snapshot?.status!=='complete'||snapshot.diagnosticOnly||!p?.executable||snapshot.completed!==p.stages.length||snapshot.total!==p.stages.length||snapshot.results?.length!==p.stages.length)throw Error('全区間の計算完了後にGPX保存できます');
  const names={road:'一般道','road-tunnel':'関門トンネル車道',highway:'関門橋・IC','push-walk':'関門人道（押し歩き・参考線）'};
  const runner=root.BNaviRegionalStageRunner;
+ if(p.endpointBindings)runner.sharedPoints(p,snapshot.results,{complete:true});
  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="B_Navi" xmlns="http://www.topografix.com/GPX/1/1"><metadata><desc>区間別計画。押し歩きは参考線・エンジン停止。区間の隙間は接続しない。現地規制を確認。</desc></metadata>'+snapshot.results.map(({stage,result:r},i)=>{
   if(runner.planKey(stage)!==runner.planKey(p.stages[i])||!Object.hasOwn(names,stage.kind))throw Error('GPX区間不一致');
   runner.checkResult(stage,r,p.context);
