@@ -51,10 +51,20 @@ try:
    page.wait_for_function("document.getElementById('dig-adopt-status').textContent.includes('再監査して復元しました')")
    assert page.locator('#dig-vehicle').input_value()=='1'
    assert page.locator('#dig-style').input_value()=='luxury'
+   # Record the real controller transition, not transient Japanese HUD text.
+   page.evaluate("""()=>{
+    const api=window.BNaviRegionalDigAdoption,create=api.createSession;
+    window.__regionalStates=[];
+    api.createSession=(record,deps,opts)=>create(record,deps,{...opts,onState:s=>{window.__regionalStates.push({status:s.status,notice:s.notice,fixReady:s.fixReady,active:s.active});opts.onState?.(s)}});
+   }""")
    page.get_by_role('button',name='走行ルート採用・実GPS試験',exact=True).evaluate('(e)=>e.click()')
    page.wait_for_function("window.BNaviRegionalRideSession?.active?.() && !document.getElementById('dig-regional-ride-next').disabled")
    page.locator('#dig-regional-ride-next').evaluate('(e)=>e.click()')
-   page.wait_for_function("document.getElementById('dig-regional-ride-status').textContent.includes('道路区間試験開始')")
+   try:
+    page.wait_for_function("window.__regionalStates.some(s=>s.status==='road'&&s.active)",timeout=5000)
+   except Exception:
+    print('START_DIAGNOSTIC='+json.dumps(page.evaluate("""()=>({states:window.__regionalStates.slice(-20),hud:document.getElementById('dig-regional-ride-status').textContent,location:state.location,accuracy:state.gpsAccuracy,watch:state.watchId})""")),flush=True)
+    raise
    page.locator('#dig-regional-ride-stop').evaluate('(e)=>e.click()')
    page.wait_for_function("!window.BNaviRegionalRideSession?.active?.() && state.watchId==null")
    page.locator('#dig-name').fill('広域125保存再試験')
