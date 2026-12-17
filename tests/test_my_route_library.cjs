@@ -23,3 +23,14 @@ test('my-route library rejects >12MB serialized routes and trims long names',()=
  assert.equal(library.cleanName('x'.repeat(80)).length,50);
  assert.throws(()=>library.normalize({name:'large',vehicle:1,route:{...road,mainGpx:'x'.repeat(13*1024*1024)}}),/12MB/);
 });
+
+test('regional Dig stays separate and rejects wrong vehicle, reference paths and legacy records',()=>{
+ const record={version:5,kind:'regional-dig-adopted',navigable:false,plan:{snapshot:{regionalPlan:{context:{vehicle:0}}}}};
+ const route={type:'dig-regional',sections:road.sections,regionalRecord:record};
+ const entry={name:'広域周遊',vehicle:0,route};
+ assert.equal(library.normalize(entry).route.type,'dig-regional');
+ assert.throws(()=>library.normalize({...entry,vehicle:1}),/広域/);
+ assert.throws(()=>library.normalize({...entry,route:{...route,sections:[{type:'walk',points:road.sections[0].points}]}}),/広域/);
+ assert.throws(()=>library.normalize({...entry,route:{...route,regionalRecord:{...record,version:4}}}),/広域/);
+ assert.throws(()=>library.normalize({...entry,route:{...route,regionalRecord:{...record,navigable:true}}}),/広域/);
+});

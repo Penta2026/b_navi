@@ -47,3 +47,22 @@ for(const name of ['dig-50-adventure-resume-alt0','dig-50-adventure-resume-alt1'
  summaries.push({name,roads,walks,voiceRequests:spoken.length,cancelRequests:cancel,baselineMeters:v.baseline.meters,recordChars:ad.encode(v.record,deps).length,navigable:false});
 }
 console.log('ADOPTION_REPLAY='+JSON.stringify(summaries));
+
+/* Test actual library transaction code with an in-memory IndexedDB interface.
+ * No claim of physical browser or native IndexedDB verification. */
+async function libraryReplay(){
+ const lib=require('../my-route-library.js'),table=new Map();let created=false;
+ global.indexedDB={open(){const req={};queueMicrotask(()=>{req.result={objectStoreNames:{contains:()=>created},createObjectStore(){created=true},close(){},transaction(){const tx={};const operation=fn=>{const request={};queueMicrotask(()=>{try{request.result=fn();request.onsuccess?.();queueMicrotask(()=>tx.oncomplete?.())}catch(e){request.error=e;request.onerror?.()}});return request};tx.objectStore=()=>({getAll:()=>operation(()=>[...table.values()].map(x=>structuredClone(x))),get:id=>operation(()=>{const v=table.get(id);return v&&structuredClone(v)}),put:v=>operation(()=>table.set(v.id,structuredClone(v))),delete:id=>operation(()=>table.delete(id))});return tx}};if(!created)req.onupgradeneeded?.();req.onsuccess?.()});return req}};
+ for(const name of ['dig-50-adventure-resume-alt0','dig-50-adventure-resume-alt1']){
+  const record=JSON.parse(fs.readFileSync(path.join(process.argv[2],name+'.json'),'utf8')),v=ad.adopt(record,b.snapshot,deps);
+  const entry={name,vehicle:v.plan.vehicle,start:v.plan.stops[0].join(','),goal:v.plan.stops[0].join(','),via:v.plan.stops.slice(1,-1).map(p=>p.join(',')),route:{type:'dig-regional',sections:v.plan.sections.filter(s=>s.type==='road').map(s=>({type:'road',points:s.points})),regionalRecord:v.record}};
+  const saved=await lib.save(entry),reopened=await lib.get(saved.id);assert.deepEqual(reopened.route.regionalRecord,v.record);
+  assert.equal(ad.validate(reopened.route.regionalRecord,deps).plan.meters,v.plan.meters);assert.equal(reopened.route.sections.length,4);
+  assert.ok((await lib.list()).some(x=>x.id===saved.id&&x.type==='dig-regional'));
+  await assert.rejects(lib.save({...entry,route:{type:'normal',sections:entry.route.sections}},saved.id),/異なるモード/);
+  const replaced=await lib.save({...entry,name:name+' updated'},saved.id);assert.equal(replaced.id,saved.id);assert.equal(replaced.replaced,true);
+  await lib.drop(saved.id);assert.equal(await lib.get(saved.id),undefined);
+ }
+ assert.equal((await lib.list()).length,0);console.log('REGIONAL_LIBRARY_REPLAY=2/2 save/read/re-audit/overwrite/delete; mock IndexedDB');
+}
+libraryReplay().catch(e=>{console.error(e);process.exitCode=1});
