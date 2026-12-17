@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "revision": "phase5-port-audit-20261217-2",
+  "revision": "phase5-port-audit-20261217-3",
   "sourceRun": 49984186708,
   "sourceJob": 154072231302,
   "reviewed": "2026-12-17",
@@ -269,10 +269,35 @@
       "sourceSha256": "0448dd6a1090776fe9e031f114364c1f765d0e11dbe9477e38c572ef2147b588",
       "roadOnly": true,
       "navigable": false
+    },
+    {
+      "port": "takamatsu-east",
+      "vehicle": 1,
+      "direction": "approach",
+      "meters": 531,
+      "points": 16,
+      "firstGap": 0.02223900025988712,
+      "lastGap": 0.02146436820299127,
+      "sourceSha256": "38c870ac0f37fb7b703ffdf4e9750bc8e099af276b1eca51e32ccffaf25f66aa",
+      "roadOnly": true,
+      "navigable": false
+    },
+    {
+      "port": "takamatsu-east",
+      "vehicle": 1,
+      "direction": "departure",
+      "meters": 236,
+      "points": 7,
+      "firstGap": 0.02146436820299127,
+      "lastGap": 0.02223900025988712,
+      "sourceSha256": "38c870ac0f37fb7b703ffdf4e9750bc8e099af276b1eca51e32ccffaf25f66aa",
+      "roadOnly": true,
+      "navigable": false
     }
   ],
   "sourceRuns": [
     49984186708,
-    49985139298
+    49985139298,
+    49985808131
   ]
 }
