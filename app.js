@@ -842,6 +842,12 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
  if(biwakoBridgeSelected&&state.activeRoutingMode!==3)
   state.activeRouteTuning=BNaviRouteTuning.normalize({...state.activeRouteTuning,biwakoBridgeToll:true},state.activeRoutingVehicle);
  persist();
+ if(usePublicBrouter()&&window.BNaviFerryChoice){
+  const f=await BNaviFerryChoice.request({points,vehicle:state.activeRoutingVehicle,journey:'guide',style:['beginner','general','explore','fasttravel_priority'][state.activeRoutingMode]},{isCurrent:()=>version===routePlanVersion});
+  if(version!==routePlanVersion)return;
+  if(!f){setMessage('フェリー選択を閉じたので検索を中止したよ。');return;}
+  if(f.kind==='ferry-pending'){setMessage('フェリー候補：'+f.choices.map(c=>'区間'+c.index+' '+c.name).join(' ／ ')+'。港接続・運航確認が未実装のため計算は保留。予約・走行案内は行いません。');return;}
+ }
  // Mainland Shikoku selection precedes the legacy local-island dialog.
  const phase4=usePublicBrouter()&&window.BNaviRegionalPreview?.enabled()&&window.BNaviRegionalPreview?.phase4Potential?.(points);
  if(phase4){
@@ -1880,7 +1886,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.28';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.29';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2016,7 +2022,12 @@ async function addRegionalAlternative(alt,previous,sig){
  }catch(e){if(current())$('dig-candidate-status').textContent='追加候補は未完了。取得済み候補 '+previous.candidates.length+'件を保持：'+String(e.message||e)}
  finally{digBusy=false;calc.disabled=false;$('journey-mode-toggle').disabled=false}
 }
-const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy||journeyMode!=='dig'||state.navActive||freeRideInProgress()||window.BNaviRegionalRideSession?.active?.()||window.BNaviExplore?.isBrowsing())return;let points,profile,islandTrip=false;try{points=digPoints();profile=window.BNaviJourneyMode.getProfile();islandTrip=profile.vehicle===2?BNaviShimanamiBigRouter.potential(points,2):BNaviShimanamiWebRouter.needsSpecialJourney(points,profile.vehicle);if(!islandTrip&&!(window.BNaviRegionalPreview?.enabled()&&usePublicBrouter()))BNaviDigAccess.check(points,profile.vehicle,BNaviShimanamiWebRouter,BNaviShimanamiBigRouter)}catch(e){$('dig-candidate-status').textContent=e.message;return}clearDigResult();const token=digToken,sig=signature();digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;refreshMap();try{const options=prefs();if(window.BNaviRegionalPreview?.enabled()&&usePublicBrouter()){
+const calc=$('dig-calculate');calc.addEventListener('click',async()=>{if(digBusy||journeyMode!=='dig'||state.navActive||freeRideInProgress()||window.BNaviRegionalRideSession?.active?.()||window.BNaviExplore?.isBrowsing())return;let points,profile,islandTrip=false;try{points=digPoints();profile=window.BNaviJourneyMode.getProfile();islandTrip=profile.vehicle===2?BNaviShimanamiBigRouter.potential(points,2):BNaviShimanamiWebRouter.needsSpecialJourney(points,profile.vehicle);if(!islandTrip&&!(window.BNaviRegionalPreview?.enabled()&&usePublicBrouter()))BNaviDigAccess.check(points,profile.vehicle,BNaviShimanamiWebRouter,BNaviShimanamiBigRouter)}catch(e){$('dig-candidate-status').textContent=e.message;return}clearDigResult();const token=digToken,sig=signature();digBusy=true;calc.disabled=true;$('journey-mode-toggle').disabled=true;refreshMap();try{const options=prefs();if(usePublicBrouter()&&window.BNaviFerryChoice){
+ const f=await BNaviFerryChoice.request({points,...profile,journey:'dig'},{isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig'});
+ if(token!==digToken||sig!==signature())return;
+ if(!f){$('dig-candidate-status').textContent='フェリー選択を閉じたので検索を中止したよ。';return;}
+ if(f.kind==='ferry-pending'){$('dig-candidate-status').textContent='フェリー候補：'+f.choices.map(c=>'区間'+c.index+' '+c.name).join(' ／ ')+'。港接続・運航確認が未実装のため計算は保留。予約・走行案内は行いません。';return;}
+ }if(window.BNaviRegionalPreview?.enabled()&&usePublicBrouter()){
  const result=await BNaviRegionalPreview.preview({points,...profile,journey:'dig',custom:{preferences:options}},{isCurrent:()=>token===digToken&&sig===signature()&&journeyMode==='dig',onProgress:msg=>{$('dig-candidate-status').textContent=msg}});
  if(token!==digToken||sig!==signature())return;
  if(result){comparison.reset();renderCompare();digResult=BNaviRegionalDig.add(null,BNaviRegionalDig.candidate(result,await BNaviRegionalPreview.recordData()));digSignature=sig;digSelected=0;renderRegionalCandidates();refreshMap();if(digResult.candidates.length)map.fit(sampled(digResult.candidates[0].sections.flatMap(s=>s.points),4000));return;}
