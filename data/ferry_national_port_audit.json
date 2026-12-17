@@ -15,7 +15,11 @@
       "lastGap": 0.028971465572489207,
       "sourceSha256": "dc243b119575df593f1a4badfcaed5aed35aad49b69b5df632e855a4ed50ae90",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 3778878686,
+      "probeNode": 12709588298,
+      "gateWay": 134096486,
+      "probeWay": 134096151
     },
     {
       "port": "misaki",
@@ -27,7 +31,11 @@
       "lastGap": 0.034626351299930955,
       "sourceSha256": "dc243b119575df593f1a4badfcaed5aed35aad49b69b5df632e855a4ed50ae90",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 3778878686,
+      "probeNode": 12709588298,
+      "gateWay": 134096486,
+      "probeWay": 134096151
     },
     {
       "port": "saganoseki",
@@ -39,7 +47,11 @@
       "lastGap": 0.030031721506769558,
       "sourceSha256": "8d009b3aa16c7309011d0a6f640140a1116e19170d3654c68e1e5cbc4a36632a",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 12598539384,
+      "probeNode": 1415742259,
+      "gateWay": 128030343,
+      "probeWay": 128029923
     },
     {
       "port": "saganoseki",
@@ -51,7 +63,11 @@
       "lastGap": 0.05798156007327953,
       "sourceSha256": "8d009b3aa16c7309011d0a6f640140a1116e19170d3654c68e1e5cbc4a36632a",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 12598539384,
+      "probeNode": 1415742259,
+      "gateWay": 128030343,
+      "probeWay": 128029923
     },
     {
       "port": "aomori-seikan",
@@ -63,7 +79,11 @@
       "lastGap": 0.05113819288072726,
       "sourceSha256": "4418333a64dfd7aeaa831221ce1cc88603052dfc2b2cb65f444362ce829c46bb",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 291957123,
+      "probeNode": 768592049,
+      "gateWay": 104675814,
+      "probeWay": 104675799
     },
     {
       "port": "aomori-seikan",
@@ -75,7 +95,11 @@
       "lastGap": 0.045266479315038174,
       "sourceSha256": "4418333a64dfd7aeaa831221ce1cc88603052dfc2b2cb65f444362ce829c46bb",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 291957123,
+      "probeNode": 768592049,
+      "gateWay": 104675814,
+      "probeWay": 104675799
     },
     {
       "port": "hakodate-seikan",
@@ -87,7 +111,11 @@
       "lastGap": 0.041608965648214355,
       "sourceSha256": "712b9bdb46fb10346d98beb5da90db95096fc68b212115a50a8cf03e4d89cf57",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 8347115397,
+      "probeNode": 1204472779,
+      "gateWay": 104396989,
+      "probeWay": 104396989
     },
     {
       "port": "hakodate-seikan",
@@ -99,7 +127,11 @@
       "lastGap": 0.033358499599742686,
       "sourceSha256": "712b9bdb46fb10346d98beb5da90db95096fc68b212115a50a8cf03e4d89cf57",
       "roadOnly": true,
-      "navigable": false
+      "navigable": false,
+      "gateNode": 8347115397,
+      "probeNode": 1204472779,
+      "gateWay": 104396989,
+      "probeWay": 104396989
     }
   ]
 }
