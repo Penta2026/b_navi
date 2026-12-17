@@ -81,13 +81,21 @@ function saveCheckpoint(journey,c){
 function clearCheckpoint(journey,compiled){
  try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&JSON.parse(raw).planKey===root.BNaviRegionalStageRunner.planKey(compiled))root.localStorage.removeItem(key)}catch{}
 }
-async function preview(spec,{onProgress=()=>{},isCurrent=()=>true}={}){
+async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null}={}){
  const compiled=await prepare(spec);if(!compiled)return null;
  if(!isCurrent())throw Error('計算条件が変更されました');
  const journey=compiled.context.journey,phase4=phase4Adapter(compiled),connectorData=phase4?(await phase4Data())[phase4[0]]:null;
  const title=phase4?(phase4[0]==='seto'?'瀬戸大橋':phase4[0]==='e76'?'しまなみ高速':'明石・鳴門'):'関門';
  let checkpoint=readCheckpoint(journey,compiled);
  if(!isCurrent())throw Error('計算条件が変更されました');
+ // A valid same-plan checkpoint retains the existing resume semantics.
+ // Preflight is only invoked by the initial interactive Dig calculation.
+ if(!checkpoint&&journey==='dig'&&typeof preflight==='function'){
+  const {hint}=await data();
+  const region=p=>root.BNaviRegionalShikoku?.mainland?.(p)||hint(p).region;
+  await preflight(compiled,{isCurrent,onProgress,sameRegion:(a,b)=>!!region(a)&&region(a)===region(b)});
+  if(!isCurrent())throw Error('計算条件が変更されました');
+ }
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
  const handlers={checkpoint,onProgress:s=>{
   if(!isCurrent()){if(!cancelled){cancelled=true;session.cancel()}return}
