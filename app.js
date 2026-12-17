@@ -500,7 +500,7 @@ function routeView(type,sections,mainGpx,msg,options={}){state.biwakoBridgeActiv
  refreshMap();if(!options.keepView)fitResult();setMessage(msg);syncNavigationButtons();if(!options.keepView)window.BNaviCloseRouteSheet?.();if(!options.skipOfflineSave&&(type==='normal'||type==='imported'))queueOfflineSave();}
 // The guide result is a preview, not a normal navigable route.
 function showRegionalGuidePreview(result){
- const regionalName=result.regionalPlan?.context?.adapterRevision==='phase4-seto-dev1'?'瀬戸大橋':result.regionalPlan?.context?.adapterRevision==='phase4-akashi-dev1'?'明石・鳴門':'関門';
+ const regionalName=result.regionalPlan?.context?.adapterRevision==='phase4-seto-dev1'?'瀬戸大橋':result.regionalPlan?.context?.adapterRevision==='phase4-akashi-dev1'?'明石・鳴門':result.regionalPlan?.context?.adapterRevision==='phase4-e76-dev1'?'しまなみ高速':'関門';
  const sections=result.results.map(({stage,result:r})=>({type:stage.kind==='push-walk'?'walk':'road',points:r.points,meters:r.meters,gpx:null,referenceOnly:true,color:stage.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(stage.kind==='push-walk'?{dash:'6 6'}:{}),label:stage.id+' '+(stage.kind==='push-walk'?'関門人道・押し歩き参考':stage.kind==='road-tunnel'?'関門トンネル車道':stage.kind==='highway'?regionalName+'・IC':'一般道')+' '+(r.meters/1000).toFixed(3)+'km'}));
  const gpx=result.diagnosticOnly?null:BNaviRegionalPreview.planningGpx(result);
  routeView('regional-preview',sections,gpx,regionalName+'経路計算完了：'+result.completed+'/'+result.total+'区間。区間別計画GPXを保存できます。',{skipOfflineSave:true});
@@ -1880,7 +1880,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.6.27';
+const BNAVI_RUNNING_VERSION='v56-dev15.6.28';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1994,7 +1994,7 @@ const renderRegionalCandidates=()=>{
   action('道路区間別GPX（試験）',async()=>{if(!current())return;const record=result.confirmed;try{const deps=await BNaviRegionalPreview.recordData();if(!current()||record!==result.confirmed)return;if(!window.confirm('道路区間別の計画GPXです。押し歩き・接続の隙間は含めません。連続走行案内には使用しないでください。'))return;downloadGpx(BNaviRegionalDigRecord.roadGpx(record,deps),'B_Navi_DIG_regional_planning.gpx')}catch(e){$('dig-adopt-status').textContent=e.message}});
  }
  $('dig-adopt').disabled=true;for(const id of ['dig-export','dig-save'])$(id).disabled=true;$('dig-named-save').disabled=!(result.confirmed&&result.distanceBaseline);
- $('dig-candidate-status').textContent=(result.baseline.crossing==='seto-highway'?'瀬戸大橋':result.baseline.crossing==='akashi-naruto'?'明石・鳴門':'関門')+'ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.distanceBaseline?'一般BRF基準 '+(result.distanceBaseline.meters/1000).toFixed(3)+' km／上限 '+(result.distanceBaseline.meters*1.7/1000).toFixed(3)+' km。':result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可。一般基準合格後に区間別実GPS試験が可能（本番未採用）。'+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
+ $('dig-candidate-status').textContent=(result.baseline.crossing==='seto-highway'?'瀬戸大橋':result.baseline.crossing==='akashi-naruto'?'明石・鳴門':result.baseline.crossing==='shimanami-highway'?'しまなみ高速':'関門')+'ディグ試験：候補 '+result.candidates.length+'件。一般道のみ重複評価、横断・押し歩きは別管理。'+(result.distanceBaseline?'一般BRF基準 '+(result.distanceBaseline.meters/1000).toFixed(3)+' km／上限 '+(result.distanceBaseline.meters*1.7/1000).toFixed(3)+' km。':result.restoredPlan?'保存した単一候補（初回比なし）。':'初回候補比最大+70%の暫定上限（一般BRF基準未計算）。')+'計画確定・区間別GPX可。一般基準合格後に区間別実GPS試験が可能（本番未採用）。'+(result.duplicate?'／同一形状の候補は除外':'')+(result.rejected.length?'／暫定上限超過 '+result.rejected.length+'件':'');
 };
 async function calculateRegionalBaseline(previous,sig){
  if(!compareIdle()||signature()!==sig||digResult!==previous||previous.distanceBaseline)return;
