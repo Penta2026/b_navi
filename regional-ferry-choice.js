@@ -77,7 +77,9 @@ async function request(spec,{isCurrent=()=>true,netFetch=fetch,doc=document}={})
  const base=await catPromise;
  if(national&&!nationalPromise)nationalPromise=json(netFetch,'ferry_national_catalogue').catch(e=>{nationalPromise=null;throw e});
  const cat=national?root.BNaviFerryCatalogue.extend(base,await nationalPromise):root.BNaviFerryCatalogue.createCatalogue(base),bridgeData=await root.BNaviRegionalPreview.recordData();
- const audits=national?await json(netFetch,'ferry_port_road_audit'):null,ready=national?new Set(cat.ports().filter(p=>['approach','departure'].every(dir=>audits.checks.some(c=>c.port===p.id&&c.vehicle===1&&c.direction===dir&&c.roadOnly===true))).map(p=>p.id)):null;
+ let ready=null;
+ if(national){const [ref,audits,nref,naudit]=await Promise.all(['ferry_port_road_reference','ferry_port_road_audit','ferry_national_port_reference','ferry_national_port_audit'].map(n=>json(netFetch,n)));
+ const api=root.BNaviFerryPortRoad,ports=api.catalogue({...nref,ports:[...ref.ports,...nref.ports]},cat),records={...naudit,checks:[...audits.checks,...naudit.checks]};ready=new Set(ports.ports().filter(p=>api.readiness(ports,records,p.id,1).status==='road-handoff-tested').map(p=>p.id));}
  if(!isCurrent())return null;
  const p=prepare(spec,cat,root.BNaviRegionalCrossingChoice,bridgeData,root.BNaviRegionalShikoku,ready);
  if(!p){if(national&&!geo.slice(1).every((r,i)=>r===geo[i]||kanmon(geo[i],r)))throw Error('対応するフェリー航路が未登録です。海を道路として検索しません。');return {kind:'road'};}
