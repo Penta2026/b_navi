@@ -70,13 +70,15 @@ function compile({points,regions,vehicle,journey,style,options={},data}){
 function create(compiled,data,{queryRoad=client.query,queryCrossing=client.querySetoCrossing,netFetch=fetch,onProgress=()=>{},checkpoint=null}={}){
  if(typeof queryCrossing!=='function'||compiled.context.vehicle!==2||compiled.context.catalogueRevision!==data.sourceSha256)throw Error('瀬戸大橋計算資料不一致');
  const ctx=compiled.context,mode=ctx.journey==='dig'?1:['beginner','general','explore','fasttravel_priority'].indexOf(ctx.style),custom=ctx.options.custom??null;
+ const req=ctx.options.request??{},alt=req.regionalDigAlternative??0;
+ if(![0,1,2].includes(alt)||alt&&(ctx.journey!=='dig'||req.regionalDigAlternativeLeg!==compiled.points.length-1))throw Error('追加候補の条件不正');
  const execute=async(s,c,{signal})=>{
   if(signal.aborted)throw Error('CANCELLED');
   let r;
   if(s.kind==='highway'){const ref=reference(data,s.direction);if(!same(ref.entry,s.from)||!same(ref.exit,s.to)||s.referenceRevision!==data.sourceSha256)throw Error('IC区間不一致');r=await queryCrossing(data,s.direction,netFetch)}
-  else r=await queryRoad([s.from,s.to],2,mode,netFetch,null,custom,{regionalRoad:true,allowCarFallback:false,...(ctx.journey==='dig'?{digStyle:ctx.style}:{})});
+  else r=await queryRoad([s.from,s.to],2,mode,netFetch,null,custom,{regionalRoad:true,allowCarFallback:false,...(ctx.journey==='dig'?{digStyle:ctx.style,alternativeIndex:alt&&s.leg===req.regionalDigAlternativeLeg?alt:0}:{})});
   if(signal.aborted)throw Error('CANCELLED');
-  if(!r.track||s.kind==='road'&&r.baseProfile!==c.profile)throw Error('道路BRF不一致');
+  if(!r.track||r.baseProfile!==(s.kind==='road'?c.profile:'bn_big_general'))throw Error('道路BRF不一致');
   return {kind:s.kind,points:r.track.points,meters:r.track.meters,cues:r.track.cues,gpx:r.gpx,profile:c.profile,evidence:r.regionalEvidence,...(s.kind==='highway'?{connectorProfile:'bn_big_general (fixed E30)'}:{})};
  };
  const verify=(s,r)=>{const t=client.trackFromGeoJSON(r.evidence);
