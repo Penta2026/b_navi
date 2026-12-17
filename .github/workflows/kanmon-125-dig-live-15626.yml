@@ -1,0 +1,29 @@
+name: Kanmon 125cc Dig live 15.6.26
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kanmon-125-dig-live-15626.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kanmon-regression-live
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check public-brouter-client.js && node --check regional-kanmon.js && node --check tools/probe_regional_full_trip_live.cjs && node --check app.js
+      - run: node --test tests/test_regional_route_plan.cjs tests/test_regional_stage_runner.cjs
+      - run: node tools/probe_regional_full_trip_live.cjs --125-dig-full-live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kanmon-125-dig-15626-evidence
+          path: regional-trip-evidence/
+          retention-days: 14
