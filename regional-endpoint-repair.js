@@ -5,11 +5,136 @@ const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require
 const KIND='regional-endpoint-composite-v1',MAX_LOCAL=2500,PIN_LIMIT=30;
 const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const dist=(a,b)=>{const r=Math.PI/180,x=Math.sin((a[0]-b[0])*r/2)**2+Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin((a[1]-b[1])*r/2)**2;return 12742000*Math.asin(Math.sqrt(Math.min(1,x)))};
-const SPLIT='regional-road-split-v1',GENERAL='regional-general-fallback-v1',isComposite=e=>[KIND,SPLIT,GENERAL].includes(e?.kind);
+const SPLIT='regional-road-split-v1',GENERAL='regional-general-fallback-v1',BASE_SPLIT='regional-general-corridor-v1',CORRIDOR_DIG='regional-dig-corridor-v1',isComposite=e=>[KIND,SPLIT,GENERAL,BASE_SPLIT,CORRIDOR_DIG].includes(e?.kind);
+// Public, audited 125cc general-BRF vertices; these are search targets only.
+// Every vehicle and direction is calculated anew and independently audited.
+// © OpenStreetMap contributors; routing evidence from BRouter. Source run 50016069813, artifact 17097023686, 2.txt.
+const CORRIDOR={"sourceRun":50016069813,"sourceArtifact":17097023686,"sourceFile":"2.txt","sourceSha256":"04e07ab951637466a3decda2815f0af098b6587b9fa54b0301e3e9fa57a19476","sourceProfile":"bn_125_general","meters":207628,"anchors":[{"point":[34.397417,132.459158],"along":0},{"point":[34.400566,132.435644],"along":3033},{"point":[34.378082,132.415838],"along":6404},{"point":[34.367719,132.390433],"along":9067},{"point":[34.355673,132.36166],"along":12037},{"point":[34.344487,132.333465],"along":15056},{"point":[34.345365,132.306537],"along":18039},{"point":[34.325355,132.289933],"along":21002},{"point":[34.302894,132.279293],"along":24004},{"point":[34.282783,132.26219],"along":27021},{"point":[34.265009,132.239885],"along":30061},{"point":[34.24895,132.218797],"along":33115},{"point":[34.226484,132.219638],"along":36018},{"point":[34.20468,132.210251],"along":39023},{"point":[34.203262,132.189426],"along":42059},{"point":[34.184727,132.174074],"along":45014},{"point":[34.169015,132.152591],"along":48003},{"point":[34.148714,132.154474],"along":51004},{"point":[34.126949,132.139333],"along":54029},{"point":[34.111679,132.115805],"along":57002},{"point":[34.101218,132.095146],"along":60023},{"point":[34.091865,132.06541],"along":63057},{"point":[34.089885,132.034991],"along":66013},{"point":[34.073405,132.012661],"along":69008},{"point":[34.060715,131.984888],"along":72072},{"point":[34.052795,131.959266],"along":75007},{"point":[34.051673,131.93454],"along":78036},{"point":[34.040305,131.915051],"along":81005},{"point":[34.041999,131.886419],"along":84019},{"point":[34.042463,131.861597],"along":87030},{"point":[34.04613,131.835574],"along":90056},{"point":[34.048855,131.811108],"along":93043},{"point":[34.065991,131.791055],"along":96143},{"point":[34.073724,131.763762],"along":99070},{"point":[34.072148,131.734883],"along":102001},{"point":[34.077136,131.708455],"along":105066},{"point":[34.075722,131.679806],"along":108066},{"point":[34.060584,131.658685],"along":111030},{"point":[34.047351,131.633785],"along":114111},{"point":[34.039791,131.609498],"along":117047},{"point":[34.053533,131.58694],"along":120067},{"point":[34.058087,131.558177],"along":123003},{"point":[34.050288,131.528642],"along":126027},{"point":[34.050861,131.501478],"along":129008},{"point":[34.045958,131.480381],"along":132003},{"point":[34.028702,131.460202],"along":135017},{"point":[34.031501,131.428891],"along":138058},{"point":[34.031973,131.400049],"along":141048},{"point":[34.032829,131.370828],"along":144009},{"point":[34.031568,131.346212],"along":147019},{"point":[34.016714,131.325718],"along":150046},{"point":[34.016982,131.293089],"along":153185},{"point":[34.026471,131.268571],"along":156014},{"point":[34.027086,131.249738],"along":159023},{"point":[34.005342,131.232694],"along":162016},{"point":[34.003616,131.204404],"along":165112},{"point":[34.014714,131.18828],"along":168025},{"point":[34.035919,131.175391],"along":171013},{"point":[34.045491,131.154205],"along":174003},{"point":[34.055236,131.133394],"along":177030},{"point":[34.064401,131.1081],"along":180034},{"point":[34.050598,131.090484],"along":183065},{"point":[34.061538,131.072523],"along":186038},{"point":[34.061552,131.046243],"along":189020},{"point":[34.050156,131.022227],"along":192022},{"point":[34.034718,131.009778],"along":195008},{"point":[34.011234,130.995157],"along":198027},{"point":[33.997885,130.976278],"along":201004},{"point":[33.995976,130.94764],"along":204019},{"point":[33.977908,130.945074],"along":207001},{"point":[33.975243,130.947809],"along":207523}],"attribution":"© OpenStreetMap contributors; routing evidence from BRouter"};
+const corridorTarget=v=>[18000,24000,30000][v];
+function corridorPlan(plan,stage){
+ const c=plan.context,target=corridorTarget(c.vehicle),refs=CORRIDOR.anchors,last=refs.length-1;
+ if(!target||stage.kind!=='road'||!['kanmon-road','kanmon-walk'].includes(stage.crossingId)||!['approach','departure'].includes(stage.gateRole)||stage.mopedStage||stage.portFrom||stage.portTo||c.options?.request?.nogos?.length||dist(stage.from,stage.to)<60000)return null;
+ const forward=stage.gateRole==='approach',gate=forward?stage.to:stage.from,user=forward?stage.from:stage.to;
+ if(dist(gate,refs[last].point)>1500)return null;
+ let nearest=0;
+ for(let i=1;i<last;i++)if(dist(user,refs[i].point)<dist(user,refs[nearest].point))nearest=i;
+ const access=dist(user,refs[nearest].point),remaining=refs[last].along-refs[nearest].along;
+ if(access>25000||remaining<target*2)return null;
+ const count=Math.ceil((remaining+access)/target),indexes=[];
+ for(let i=1;i<count;i++){
+  const goal=refs[nearest].along+remaining*i/count;
+  let k=nearest+1;while(k<last-1&&Math.abs(refs[k+1].along-goal)<Math.abs(refs[k].along-goal))k++;
+  if(k>=last||k<=nearest||indexes.length&&k<=indexes.at(-1)||dist(refs[k].point,user)<1000||dist(refs[k].point,gate)<1000)return null;
+  indexes.push(k);
+ }
+ if(!indexes.length||indexes.length>15)return null;
+ return {forward,indexes:forward?indexes:indexes.reverse(),target};
+}
+function corridorAnchors(plan,stage,e){
+ const p=corridorPlan(plan,stage);
+ if(!p||e?.reference!==CORRIDOR.sourceSha256||!Array.isArray(e.indexes)||e.indexes.length!==p.indexes.length)throw Error('一般道路中継資料不一致');
+ let changed=0;
+ for(const [i,k] of e.indexes.entries()){
+  if(!Number.isInteger(k)||k<=0||k>=CORRIDOR.anchors.length-1||Math.abs(k-p.indexes[i])>1||i&&(p.forward?k<=e.indexes[i-1]:k>=e.indexes[i-1]))throw Error('一般道路中継点の範囲・順序不正');
+  if(k!==p.indexes[i])changed++;
+ }
+ if(changed>3)throw Error('一般道路中継点変更上限');
+ return [stage.from,...e.indexes.map(k=>CORRIDOR.anchors[k].point),stage.to];
+}
+function corridorCheck(plan,stage,anchors,i,t,prev){
+ const label=stage.id+' 基本道路 '+(i+1)+'/'+(anchors.length-1)+'：';
+ if(prev&&!eq(prev.points.at(-1),t.points[0]))throw Error(label+'実道路接続不一致');
+ if(prev&&eq(prev.points.at(-2),t.points[1]))throw Object.assign(Error(label+'中継点で即時折返し'),{code:'SPLIT_REVERSAL'});
+ if(i<anchors.length-2&&dist(t.points.at(-1),anchors[i+1])>30)throw Error(label+'中継点から30m超過');
+ if((i===0&&dist(t.points[0],stage.from)>120)||(i===anchors.length-2&&dist(t.points.at(-1),stage.to)>120))throw Error(label+'外側端点から120m超過');
+ if(t.meters>corridorTarget(plan.context.vehicle)*3)throw Error(label+'小区間迂回上限超過');
+}
+function corridorTrack(plan,stage,e){
+ const c=plan.context,isBase=e?.kind===BASE_SPLIT;
+ if(stage.kind!=='road'||(isBase?(c.journey!=='guide'||c.style!=='general'||c.profile!==client.profileName(c.vehicle,1)):(e?.kind!==CORRIDOR_DIG||c.journey!=='dig')))throw Error('中継経路のBRF条件不正');
+ const anchors=corridorAnchors(plan,stage,e);
+ if(!Array.isArray(e.parts)||e.parts.length!==anchors.length-1)throw Error('中継経路の原典数不正');
+ const points=[],cues=[];let meters=0,prev=null;
+ for(const [i,part] of e.parts.entries()){
+  if(part.profile!==c.profile)throw Error('中継経路のBRF不一致');
+  const t=rawTrack(part.raw,c.vehicle);corridorCheck(plan,stage,anchors,i,t,prev);
+  const offset=points.length-(i?1:0);
+  for(const cue of t.cues){if(i&&cue.offset===0||i<e.parts.length-1&&cue.offset===t.points.length-1)continue;cues.push({...cue,offset:cue.offset+offset});}
+  for(const q of (i?t.points.slice(1):t.points))points.push(q);
+  meters+=t.meters;prev=t;
+ }
+ if(points.length>100000)throw Error('中継経路の容量超過');
+ return {points,cues,meters};
+}
+function corridorResult(plan,stage,e){
+ const t=corridorTrack(plan,stage,e),r={kind:stage.kind,profile:plan.context.profile,...t,gpx:client.gpxFromTrack(t,e.kind===BASE_SPLIT?'regional general corridor (planning only)':'regional dig corridor (planning only)'),evidence:e};
+ runner.checkResult(stage,r,plan.context);return r;
+}
+async function baseCorridor(plan,stage,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{},opts={}}={}){
+ const p=corridorPlan(plan,stage),c=plan.context;
+ if(!p||c.journey!=='guide'||c.style!=='general')throw Error('基本道路分割の対象外');
+ const e={kind:BASE_SPLIT,reference:CORRIDOR.sourceSha256,indexes:p.indexes.slice(),parts:[]};
+ const anchors=corridorAnchors(plan,stage,e);
+ const guard=()=>{if(!isCurrent())throw Object.assign(Error('計算条件が変更されました'),{code:'CANCELLED'})};
+ const request=async(from,to,label)=>{
+  guard();onProgress(stage.id+' 基本道路 '+label);guard();
+  let r;try{r=await query([from,to],c.vehicle,1,netFetch,onRequest,null,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,alternativeIndex:0});}
+  catch(err){throw Object.assign(Error(stage.id+' 基本道路 '+label+'：'+String(err?.message||err)),{code:err?.code});}
+  guard();if(r?.baseProfile!==c.profile||!r.regionalEvidence)throw Error('基本道路の原典なし');
+  return {profile:c.profile,raw:r.regionalEvidence,t:rawTrack(r.regionalEvidence,c.vehicle)};
+ };
+ const part=x=>({profile:x.profile,raw:x.raw});
+ let prev=null,changes=0;
+ for(let i=0;i<anchors.length-1;i++){
+  const from=prev?prev.points.at(-1):anchors[i],r=await request(from,anchors[i+1],(i+1)+'/'+(anchors.length-1));
+  try{corridorCheck(plan,stage,anchors,i,r.t,prev)}
+  catch(err){
+   if(err.code!=='SPLIT_REVERSAL'||!i||changes>=3)throw err;
+   const before=i>1?rawTrack(e.parts[i-2].raw,c.vehicle):null,start=before?before.points.at(-1):anchors[i-1];
+   let recovered=false;
+   for(const side of [p.forward?1:-1,p.forward?-1:1]){
+    const k=p.indexes[i-1]+side,trial={...e,indexes:e.indexes.slice()};trial.indexes[i-1]=k;
+    let aa;try{aa=corridorAnchors(plan,stage,trial)}catch{continue}
+    const a=await request(start,aa[i],i+'/'+(anchors.length-1)+' 中継点変更');
+    try{corridorCheck(plan,stage,aa,i-1,a.t,before)}catch(x){if(x.code==='SPLIT_REVERSAL')continue;throw x}
+    const b=await request(a.t.points.at(-1),aa[i+1],(i+1)+'/'+(anchors.length-1)+' 中継点変更');
+    try{corridorCheck(plan,stage,aa,i,b.t,a.t)}catch(x){if(x.code==='SPLIT_REVERSAL')continue;throw x}
+    e.indexes=trial.indexes;anchors[i]=aa[i];e.parts.pop();e.parts.push(part(a),part(b));prev=b.t;changes++;recovered=true;break;
+   }
+   if(!recovered)throw err;
+   continue;
+  }
+  e.parts.push(part(r));prev=r.t;
+ }
+ return corridorResult(plan,stage,e);
+}
+async function refineCorridor(plan,stage,base,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{},custom=null,opts={}}={}){
+ const c=plan.context,guide={...plan,context:{...c,journey:'guide',style:'general',profile:client.profileName(c.vehicle,1)}};
+ track(guide,stage,base);
+ const e={kind:CORRIDOR_DIG,reference:base.evidence.reference,indexes:base.evidence.indexes.slice(),parts:[]},anchors=corridorAnchors(plan,stage,e);
+ const guard=()=>{if(!isCurrent())throw Object.assign(Error('計算条件が変更されました'),{code:'CANCELLED'})};
+ let prev=null;
+ for(const [i,b] of base.evidence.parts.entries()){
+  const t=rawTrack(b.raw,c.vehicle),pair=[t.points[0],t.points.at(-1)],label=stage.id+' ディグ短区間 '+(i+1)+'/'+base.evidence.parts.length;
+  guard();onProgress(label);guard();
+  let r;try{r=await query(pair,c.vehicle,1,netFetch,onRequest,custom,{...opts,regionalRoad:true,allowCarFallback:false,reviewArrival:false,digStyle:c.style});}
+  catch(err){throw Object.assign(Error(label+'：'+String(err?.message||err)),{code:err?.code});}
+  guard();if(r?.baseProfile!==c.profile||!r.regionalEvidence)throw Error('ディグ短区間の原典なし');
+  const actual=rawTrack(r.regionalEvidence,c.vehicle);
+  if(!eq(pair[0],actual.points[0])||!eq(pair[1],actual.points.at(-1)))throw Error(label+'：一般道路との端点不一致');
+  corridorCheck(plan,stage,anchors,i,actual,prev);
+  e.parts.push({profile:c.profile,raw:r.regionalEvidence});prev=actual;
+ }
+ return corridorResult(plan,stage,e);
+}
 const generalReasons=['service-paused','dig-incomplete','endpoint-join','distance-budget','fixed-crossing'];
 function generalTrack(plan,stage,e){
  const c=plan.context;
  if(c.journey!=='dig'||!['road','road-tunnel'].includes(stage.kind)||e?.kind!==GENERAL||e.sourceProfile!==client.profileName(c.vehicle,1)||!generalReasons.includes(e.reason)||(stage.kind==='road-tunnel')!==(e.reason==='fixed-crossing'))throw Error('一般道路補完の原典不一致');
+ if(e.raw?.kind===BASE_SPLIT){
+  if(stage.kind!=='road')throw Error('横断区間の一般道路分割は不可');
+  return corridorTrack({...plan,context:{...c,journey:'guide',style:'general',profile:e.sourceProfile}},stage,e.raw);
+ }
  const t=client.trackFromGeoJSON(e.raw);
  if(stage.kind==='road-tunnel')client.auditKanmon125(e.raw,t,[stage.from,stage.to]);else client.auditRegionalRoad(e.raw,t,c.vehicle);
  return t;
@@ -245,8 +370,8 @@ function validate(plan,stage,evidence){
  return {points,cues,meters};
 }
 function track(plan,stage,result){
- const split=result.evidence?.kind===SPLIT,general=result.evidence?.kind===GENERAL,t=general?generalTrack(plan,stage,result.evidence):split?splitTrack(plan,stage,result.evidence):validate(plan,stage,result.evidence);
- if(!eq(t.points,result.points)||!eq(t.cues,result.cues)||t.meters!==result.meters||result.profile!==plan.context.profile||result.gpx!==client.gpxFromTrack(t,general?'regional general fallback (planning only)':split?'regional road split (planning only)':'regional endpoint repair (planning only)'))throw Error('端点補正経路と原典が一致しません');
+ const kind=result.evidence?.kind,split=kind===SPLIT,general=kind===GENERAL,corridor=[BASE_SPLIT,CORRIDOR_DIG].includes(kind),t=general?generalTrack(plan,stage,result.evidence):corridor?corridorTrack(plan,stage,result.evidence):split?splitTrack(plan,stage,result.evidence):validate(plan,stage,result.evidence);
+ if(!eq(t.points,result.points)||!eq(t.cues,result.cues)||t.meters!==result.meters||result.profile!==plan.context.profile||result.gpx!==client.gpxFromTrack(t,general?'regional general fallback (planning only)':kind===BASE_SPLIT?'regional general corridor (planning only)':kind===CORRIDOR_DIG?'regional dig corridor (planning only)':split?'regional road split (planning only)':'regional endpoint repair (planning only)'))throw Error('端点補正経路と原典が一致しません');
  return t;
 }
 async function repair(plan,stage,error,{query=client.query,netFetch=fetch,onRequest=()=>{},isCurrent=()=>true,onProgress=()=>{}}={}){
@@ -279,5 +404,5 @@ async function repair(plan,stage,error,{query=client.query,netFetch=fetch,onRequ
  try{t=validate(plan,stage,evidence)}catch{throw error}
  return {kind:stage.kind,profile:c.profile,points:t.points,meters:t.meters,cues:t.cues,gpx:client.gpxFromTrack(t,'regional endpoint repair (planning only)'),evidence};
 }
-const api={KIND,SPLIT,GENERAL,isComposite,validate,track,repair,shouldSplit,splitAnchors,split,generalFallback};root.BNaviRegionalEndpointRepair=api;if(typeof module==='object'&&module.exports)module.exports=api;
+const api={KIND,SPLIT,GENERAL,BASE_SPLIT,CORRIDOR_DIG,isComposite,validate,track,repair,shouldSplit,splitAnchors,split,generalFallback,corridorPlan,baseCorridor,refineCorridor};root.BNaviRegionalEndpointRepair=api;if(typeof module==='object'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -4,8 +4,8 @@ const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
 const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
-const cache=runner.createCache();
-function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,splitLongRoad=false,onRepairProgress=()=>{}}={}){
+const cache=runner.createCache(),stableBaseCache=runner.createCache(),stableDigCache=runner.createCache();
+function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},query=client.query,checkpoint=null,clock=()=>Date.now(),endpointRepair=false,splitLongRoad=false,stableBaseline=false,stableBase=null,onRepairProgress=()=>{}}={}){
  const ctx=compiled.context;
  if(!compiled.executable||compiled.stages.some(s=>s.crossingId&&!['kanmon-walk','kanmon-road','kanmon-highway'].includes(s.crossingId)))throw Error('関門以外の未監査横断は対象外');
  if(ctx.vehicle===0&&compiled.stages.some(s=>s.kind==='road-tunnel')||ctx.vehicle!==0&&compiled.stages.some(s=>s.kind==='push-walk'))throw Error('車種と横断条件が不一致');
@@ -18,7 +18,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  if(alt!==0&&(![1,2].includes(alt)||ctx.journey!=='dig'||altLeg!==compiled.points.length-1||request.alternativeIndex!==undefined))throw Error('ディグ代替条件不正');
  const expected=ctx.journey==='dig'?client.digProfileName(ctx.vehicle,ctx.style):client.profileName(ctx.vehicle,mode);
  if(expected!==ctx.profile)throw Error('BRF不一致');
- const verifiedSeeds=new Map(),seedKey=(a,b)=>JSON.stringify([a,b]);
+ const verifiedSeeds=new Map(),seedKey=(a,b)=>JSON.stringify([a,b]),baseRows=new Map((stableBase?.results??[]).map(x=>[x.stage.id,x.result]));
  const execute=async(stage,context,{signal})=>{
   if(signal.aborted)throw Error('CANCELLED');
   if(stage.kind==='push-walk')return {kind:stage.kind,points:[stage.from,stage.to],meters:780,cues:[],gpx:null,referenceOnly:true};
@@ -32,6 +32,9 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway'){const ref=ic.reference(stage.direction);if(JSON.stringify(points)!==JSON.stringify([ref.entry,ref.exit])||stage.referenceRevision!==ic.revision)throw Error('関門IC区間不一致');points=[ref.entry,ref.mid,ref.exit];opts.regionalIC=stage.direction;}
   const repairEnabled=endpointRepair&&context.journey==='dig'&&stage.kind==='road'&&!!repair;
   if(repairEnabled)opts.captureEndpointEvidence=true;
+  if(stableBaseline&&repair?.corridorPlan(compiled,stage))return repair.baseCorridor(compiled,stage,{query,netFetch,onRequest,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  const base=baseRows.get(stage.id);
+  if(context.journey==='dig'&&stage.kind==='road'&&base?.evidence?.kind===repair?.BASE_SPLIT)return repair.refineCorridor(compiled,stage,base,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   let r;
   try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
@@ -60,7 +63,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(stage.kind==='road-tunnel')return client.auditKanmon125(result.evidence,track,[stage.from,stage.to]).tunnelRows===1;
   return client.auditRegionalRoad(result.evidence,track,ctx.vehicle).roadOnly===true;
  };
- return runner.createSession(compiled,{execute,verify,cache,onProgress,checkpoint,clock});
+ return runner.createSession(compiled,{execute,verify,cache:stableBaseline?stableBaseCache:stableBase?stableDigCache:cache,onProgress,checkpoint,clock});
 }
 // Stable Dig: obtain a directional general-road loop before optional Dig.
 // No general result is inserted into the Dig session cache.

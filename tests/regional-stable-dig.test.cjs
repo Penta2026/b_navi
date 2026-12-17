@@ -70,3 +70,38 @@ test('production preview builds baseline before optional search; GPX marks fallb
  assert.match(s,/baseKey='dig-stable-base'/);assert.match(s,/adapter.composeStable\(compiled,stableBase,result\)/);
  assert.match(s,/一般BRF補完・ディグ条件未反映/);assert.match(a,/灰青色は一般BRF補完/);
 });
+
+test('long Kanmon baseline splits into real reference vertices, fresh directional general requests and no long Dig seed',async()=>{
+ const H=[34.397,132.459],points=[H,K,H],v=1,id='kanmon-road',spec={points,regions:['honshu','kyushu','honshu'],vehicle:v,journey:'dig',style:'luxury',options:{custom:{preferences:{view:'distance',ride:'efficient'}},request:{}},ferryPolicy:'avoid',highwayPolicy:'avoid',profileRevision:'phase6-20261217-v1',adapterRevision:'phase3-ic-preview-v3',catalogue};
+ const pol=P.plan(spec),selection=Object.fromEntries(pol.legs.map(l=>[l.index,l.candidates.findIndex(x=>x.crossings.length===1&&x.crossings[0].id===id)]));
+ const p=S.compile({...spec,selection,approvals:[id]}),bp=A.stableBaselinePlan(p),calls=[];
+ const geo=(a,b)=>Math.hypot((a[0]-b[0])*111195,(a[1]-b[1])*111195*Math.cos(a[0]*Math.PI/180));
+ const query=async(q,v,m,net,progress,custom,opts)=>{
+  calls.push({q,style:opts.digStyle??null});
+  assert.ok(geo(q[0],q.at(-1))<40000,'no long request in covered corridor');
+  return reply(q,v,opts,Math.max(1000,Math.round(geo(q[0],q.at(-1))*1.2)));
+ };
+ const baseline=await A.create(bp,{query,stableBaseline:true}).resume();
+ assert.equal(baseline.status,'complete',baseline.failure?.message);
+ for(const i of [0,5]){
+  const x=baseline.results[i];assert.equal(x.result.evidence.kind,R.BASE_SPLIT);assert.ok(x.result.evidence.parts.length>=5);
+  assert.deepEqual(R.track(bp,x.stage,x.result).points,x.result.points);
+ }
+ assert.deepEqual(baseline.results[0].result.evidence.indexes,baseline.results[5].result.evidence.indexes.slice().reverse());
+ const baseCalls=calls.length;
+ const dig=await A.create(p,{query,stableBase:baseline,splitLongRoad:true}).resume();
+ assert.equal(dig.status,'complete',dig.failure?.message);assert.ok(calls.slice(baseCalls).every(x=>x.style==='luxury'));
+ assert.equal(dig.results[0].result.evidence.kind,R.CORRIDOR_DIG);
+ assert.deepEqual(A.composeStable(p,baseline,dig).results,dig.results);
+ const fallback=A.composeStable(p,baseline,{status:'service-paused',results:[]});
+ const item=D.candidate({...fallback,regionalPlan:p},deps);assert.deepEqual(item.generalFallbackStages,['s1','s3','s4','s6']);
+ const rec=Rec.create(item,deps);assert.deepEqual(Rec.decode(Rec.encode(rec.record,deps),deps).candidate.generalFallbackStages,item.generalFallbackStages);
+ const forged=structuredClone(rec.record);forged.snapshot.results[0].result.evidence.raw.indexes[0]+=3;assert.throws(()=>Rec.validate(forged,deps));
+ const bad=structuredClone(rec.record);bad.snapshot.results[0].result.evidence.raw.parts[0].raw.features[0].properties.messages[1][2]='highway=motorway';assert.throws(()=>Rec.validate(bad,deps));
+});
+test('baseline short search watchdog stops immediately without requesting next subsegment',async()=>{
+ const h=[34.397,132.459],p=plan(1),bp=A.stableBaselinePlan(p),s={...bp.stages[0],from:h};let calls=0;
+ assert.ok(R.corridorPlan(bp,s));
+ await assert.rejects(R.baseCorridor(bp,s,{query:async()=>{calls++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),e=>e.code==='BROUTER_WATCHDOG'&&/基本道路 1\//.test(e.message));
+ assert.equal(calls,1);
+});

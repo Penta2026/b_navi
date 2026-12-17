@@ -141,7 +141,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   basePlan=adapter.stableBaselinePlan(compiled);
   const baseKey='dig-stable-base',baseCheckpoint=await readCheckpoint(baseKey,basePlan);
   let baseSession,baseSaved=!!baseCheckpoint,baseLast=baseCheckpoint?.results.length??0;
-  baseSession=adapter.create(basePlan,{checkpoint:baseCheckpoint,onProgress:s=>{
+  baseSession=adapter.create(basePlan,{stableBaseline:true,checkpoint:baseCheckpoint,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else baseSession.cancel()},onProgress:s=>{
    if(!isCurrent()){baseSession.cancel();return}
    if(s.completed>baseLast&&s.completed<s.total){baseSaved=saveCheckpoint(baseKey,baseSession.checkpoint());baseLast=s.completed;}
    onProgress('基本経路を確保 '+s.completed+'/'+s.total+' 区間'+(baseSaved?'（途中保存）':''));
@@ -156,6 +156,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   // Verify complete return closure before any optional exploration.
   adapter.composeStable(compiled,stableBase,{status:'ready',results:[]});
   await clearCheckpoint(baseKey,basePlan);
+  if(!isCurrent())throw Error('計算条件が変更されました');
   onProgress('基本周遊を確保済み／ディグ経路を探索（失敗時は一般道路を保持）');
  }
  const checkpointWithBindings=()=>({...session.checkpoint(),...(compiled.endpointBindings?{originalPlanKey:runner.planKey(original),endpointBindings:compiled.endpointBindings}:{})});
@@ -167,7 +168,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   }
   onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)await clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',stableBase,onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)await clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
  if(stableBase){
