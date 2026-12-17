@@ -49,5 +49,11 @@ function audit(spec,result,client){
   if(found.length!==2)return {status:'unverified',navigable:false};
   return {status:'road-handoff-tested',port:id,vehicle,gate:clone(p.gate.point),sourceSha256:p.sourceSha256,finalBoarding:'follow-local-instructions',navigable:false};
  }
- const api={catalogue,pair,audit,readiness};root.BNaviFerryPortRoad=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
+ function coverage(ferry,cat,records){
+  const facilities=ferry.ports().map(p=>({id:p.id,status:readiness(cat,records,p.id,1).status}));
+  const ready=new Set(facilities.filter(p=>p.status==='road-handoff-tested').map(p=>p.id));
+  const routes=ferry.routes().map(r=>({id:r.id,ready:r.ports.every(id=>ready.has(id)),pendingPorts:r.ports.filter(id=>!ready.has(id))}));
+  return {facilityCount:facilities.length,referenceCount:cat.ports().length,readyFacilities:ready.size,routeCount:routes.length,readyRoutes:routes.filter(r=>r.ready).length,facilities,routes,navigable:false};
+ }
+ const api={catalogue,pair,audit,readiness,coverage};root.BNaviFerryPortRoad=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);
