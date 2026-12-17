@@ -25,6 +25,9 @@ function createSession(record,deps,{clock=()=>Date.now(),speak=()=>false,cancelS
  function observe(pos){
   if(!active)return emit();if(!isCurrent())return stop();
   const f={point:[pos?.coords?.latitude,pos?.coords?.longitude],accuracy:pos?.coords?.accuracy,time:pos?.timestamp,speed:pos?.coords?.speed};
+  // Identical cached callbacks do not invalidate a still-fresh fix.
+  // Never extend its lifetime or advance/speak twice.
+  if(fresh(f)&&fresh(latest)&&f.time===lastReceived&&f.time===latest.time&&f.point.every((x,i)=>x===latest.point[i])&&f.accuracy===latest.accuracy&&Object.is(f.speed,latest.speed))return emit();
   if(!fresh(f)||f.time<=lastReceived){latest=null;quiet();g.suspend('GPS精度・時刻未確認。案内保留');return emit()}
   lastReceived=f.time;latest=f;
   if(g.snapshot().status!=='road')return emit();

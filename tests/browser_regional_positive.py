@@ -54,8 +54,8 @@ try:
    # Record the real controller transition, not transient Japanese HUD text.
    page.evaluate("""()=>{
     const api=window.BNaviRegionalDigAdoption,create=api.createSession;
-    window.__regionalStates=[];
-    api.createSession=(record,deps,opts)=>create(record,deps,{...opts,onState:s=>{window.__regionalStates.push({status:s.status,notice:s.notice,fixReady:s.fixReady,active:s.active});opts.onState?.(s)}});
+    window.__regionalStates=[];window.__regionalFixes=[];
+    api.createSession=(record,deps,opts)=>{const s=create(record,deps,{...opts,onState:s=>{window.__regionalStates.push({status:s.status,notice:s.notice,fixReady:s.fixReady,active:s.active});opts.onState?.(s)}});const observe=s.observe;s.observe=p=>{window.__regionalFixes.push({timestamp:p.timestamp,latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,speed:p.coords.speed,now:Date.now()});return observe(p)};return s};
    }""")
    page.get_by_role('button',name='走行ルート採用・実GPS試験',exact=True).evaluate('(e)=>e.click()')
    page.wait_for_function("window.BNaviRegionalRideSession?.active?.() && !document.getElementById('dig-regional-ride-next').disabled")
@@ -63,7 +63,7 @@ try:
    try:
     page.wait_for_function("window.__regionalStates.some(s=>s.status==='road'&&s.active)",timeout=5000)
    except Exception:
-    print('START_DIAGNOSTIC='+json.dumps(page.evaluate("""()=>({states:window.__regionalStates.slice(-20),hud:document.getElementById('dig-regional-ride-status').textContent,location:state.location,accuracy:state.gpsAccuracy,watch:state.watchId})""")),flush=True)
+    print('START_DIAGNOSTIC='+json.dumps(page.evaluate("""()=>({states:window.__regionalStates.slice(-20),fixes:window.__regionalFixes.slice(-20),hud:document.getElementById('dig-regional-ride-status').textContent,location:state.location,accuracy:state.gpsAccuracy,watch:state.watchId})""")),flush=True)
     raise
    page.locator('#dig-regional-ride-stop').evaluate('(e)=>e.click()')
    page.wait_for_function("!window.BNaviRegionalRideSession?.active?.() && state.watchId==null")

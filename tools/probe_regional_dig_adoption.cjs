@@ -14,6 +14,19 @@ for(const name of ['dig-50-adventure-resume-alt0','dig-50-adventure-resume-alt1'
  const s=ad.createSession(v.record,deps,{clock:()=>now,isCurrent:()=>current,speak:(cue,immediate)=>{spoken.push({cue,immediate,section:s.snapshot().sectionId});return true},cancelSpeech:()=>cancel++});
  const pos=(p,accuracy=5,speed=0,age=0)=>{now+=1000;return {coords:{latitude:p[0],longitude:p[1],accuracy,speed},timestamp:now-age}};
  assert.throws(()=>s.action(true),/GPS/);
+ const dup=ad.createSession(v.record,deps,{clock:()=>now});
+ const first=pos(v.plan.sections[0].points[0]);dup.observe(first);
+ assert.equal(dup.observe(structuredClone(first)).fixReady,true);
+ const conflict=structuredClone(first);conflict.coords.latitude+=.001;
+ assert.equal(dup.observe(conflict).fixReady,false);
+ assert.equal(dup.observe(first).fixReady,false);
+ const freshFix=pos(v.plan.sections[0].points[0]);dup.observe(freshFix);
+ assert.equal(dup.observe(first).fixReady,false);
+ const next=pos(v.plan.sections[0].points[0]);dup.observe(next);now+=4900;
+ assert.equal(dup.observe(next).fixReady,true);now+=101;
+ assert.equal(dup.observe(next).fixReady,false);assert.throws(()=>dup.action(true),/GPS/);
+ const startFix=pos(v.plan.sections[0].points[0]);dup.observe(startFix);dup.observe(startFix);dup.action(true);
+ const dupBefore=dup.snapshot();dup.observe(startFix);assert.equal(dup.snapshot().progress,dupBefore.progress);assert.deepEqual(dup.snapshot().cue,dupBefore.cue);dup.stop();
  let roads=0,walks=0;
  for(const sec of v.plan.sections){
   assert.equal(s.snapshot().status,'awaiting-start');

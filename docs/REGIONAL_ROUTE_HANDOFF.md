@@ -160,3 +160,6 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - 大型一般BRF基準も確定：run 49952493918 baseline job成功、5区間再監査復元、s6のみPOST/GET各1回HTTP200/CORS*、6/6、72,008m。大型Smart70,718mは距離上限内。artifact https://github.com/Penta2026/b_navi/actions/runs/49952493918/artifacts/17070031972 。全3車種の代表周遊と一般基準実通信が揃った（全19BRFの全条件実通信ではない）。元の長距離125周遊は未完了のまま。
 - 最新回帰49952493806成功、重点51/51、全487件中449合格・既存38不合格・新規0。試験変更 e50aed93758ba21390f4a3eec6ede2b6b4868d73。
 - 125実応答を使う正常UI復元試験: failure。2026-12-17T01:40:21.1097508Z playwright._impl._errors.TimeoutError: Page.wait_for_function: Timeout 30000ms exceeded.
+
+### GPS同一時刻の再通知対策（v15）
+- run 49952765775でGPS取得成功後に精度・時刻判定で案内開始不可を確認。原因候補の同一fix再通知について、座標・精度・速度・時刻が同一かつ有効期限内のものだけ無視する。期限延長なし、時刻逆行・同時刻の内容違い・無効化済みfixの復活は禁止。新規通信なし。回帰・保存実応答再現・実Chromium画面の再試験で確認する。
