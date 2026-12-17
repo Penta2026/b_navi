@@ -15,7 +15,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tools/probe_ferry_port_roads.cjs --remaining
+      - run: node tools/probe_ferry_port_roads.cjs --east
       - uses: actions/upload-artifact@v4
         if: always()
         with:
