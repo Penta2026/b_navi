@@ -1,0 +1,54 @@
+name: Regional final acceptance remainder
+on:
+  push:
+    branches: [feature/regional-route-planner-phase3]
+    paths: ['.github/workflows/regional-final-acceptance.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency:
+      group: regional-public-trip-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49951751665
+          name: regional-remaining-acceptance
+          path: acceptance
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49947719961
+          name: regional-record-evidence
+          path: records
+      - run: node tools/probe_regional_dig_baseline_live.cjs records dig-big-smart-road-fixture-alt0 acceptance/regional-baseline-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-large-baseline
+          path: regional-baseline-evidence/
+          retention-days: 14
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49951751665
+          name: regional-remaining-acceptance
+          path: acceptance
+      - run: |
+          python -m pip install --disable-pip-version-check playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - run: python tests/browser_regional_positive.py acceptance/regional-trip-evidence

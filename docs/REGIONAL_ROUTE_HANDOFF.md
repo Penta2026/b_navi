@@ -152,3 +152,7 @@ IC資料の生成 tools/export_kanmon_ic_reference.cjs / tools/reanalyse_kanmon_
 - run 49951899916: completed/success
 - 2026-12-17T01:35:54.4413981Z BROWSER_ACCEPTANCE={"viewport": "desktop", "nativeIndexedDB": true, "reload": true, "emulatedGPS": true, "unsupportedSettingsRejected": true, "deleted": true, "meters": 66610, "localMeters": 66610, "sections": 4, "baseline": 68586, "ready": true, "started": "road", "stopped": true}
 - 2026-12-17T01:35:55.9209847Z BROWSER_ACCEPTANCE={"viewport": "mobile", "nativeIndexedDB": true, "reload": true, "emulatedGPS": true, "unsupportedSettingsRejected": true, "deleted": true, "meters": 66610, "localMeters": 66610, "sections": 4, "baseline": 68586, "ready": true, "started": "road", "stopped": true}
+
+### 最終通信の確定結果
+- run 49951751665: 125 Luxury短めの別旅程47,058m、6/6、帰着0m、HTTP200×8。大型高速優先21,571m、3/3、HTTP200×5。125一般BRF48,207m、6/6、HTTP200×8。大型一般は5/6、8要求すべてHTTP200、試験上限のため停止（watchdogではない）。artifact 17070601198。
+- 大型基準の最後の区間のみ、元checkpointの30分期限を守り再監査後に再通信する。UI正常復元は上記125の実応答（現行UI対応設定）を使用し、実Chromium/模擬GPSで検証する。機能追加・本番変更なし。
