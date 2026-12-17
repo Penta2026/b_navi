@@ -116,3 +116,22 @@ test('merge does not allow another immediate reversal, excessive distance, or re
   return result(raw(n===3?[p[0],H,p[1]]:p,40000),'bn_125_dig_luxury');
  }}),/watchdog/);assert.equal(n,4);
 });
+
+test('125 return reuses verified outbound general vertices, but requests new directional Dig roads',async()=>{
+ const back={...stage,id:'s6',leg:2,from:G,to:H,gateRole:'departure'},p={...plan,version:1,executable:true,navigable:false,unresolved:[],stages:[stage,back]};
+ const calls=[];
+ const session=A.create(p,{splitLongRoad:true,query:async(q,v,m,net,progress,custom,opts)=>{
+  calls.push({q,opts});if(!opts.digStyle)return result(seed,'bn_125_general');
+  return result(raw(q,40000),'bn_125_dig_luxury');
+ }});
+ const snap=await session.resume();assert.equal(snap.status,'complete');
+ assert.equal(calls.filter(c=>!c.opts.digStyle).length,1);
+ const r=snap.results[1].result;assert.equal(r.evidence.seedDirection,'reverse');
+ assert.deepEqual(r.points[0],G);assert.deepEqual(r.points.at(-1),H);assert.deepEqual(R.track(p,back,r).points,r.points);
+ const bad=structuredClone(r);delete bad.evidence.seedDirection;assert.throws(()=>R.track(p,back,bad));
+});
+test('return request watchdog identifies substage and does not retry',async()=>{
+ const back={...stage,id:'s6',from:G,to:H};let n=0;
+ await assert.rejects(R.split(plan,back,{reverseSeed:seed,query:async()=>{n++;throw Object.assign(Error('watchdog'),{code:'BROUTER_WATCHDOG'})}}),e=>e.code==='BROUTER_WATCHDOG'&&/s6 1\/\d+ 小区間/.test(e.message));
+ assert.equal(n,1);
+});

@@ -64,13 +64,34 @@ async function prepare({points,vehicle,journey,mode,style,custom,request,require
  return compiled;
 }
 // One short-lived local checkpoint per journey. No server upload, no auto-resume.
-const STORE='bnavi.regional-preview.checkpoint.v1.',TTL=30*60*1000,MAX=1500000;
-function readCheckpoint(journey,compiled){
+const STORE='bnavi.regional-preview.checkpoint.v1.',TTL=30*60*1000,MAX=1500000,MAX_RAW=16000000;
+const ZIP='gzip:';
+async function unpack(raw){
+ if(typeof raw!=='string'||raw.length>MAX)throw Error('途中保存容量超過');
+ if(!raw.startsWith(ZIP))return JSON.parse(raw);
+ const bytes=Uint8Array.from(atob(raw.slice(ZIP.length)),c=>c.charCodeAt(0));
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(),decoder=new TextDecoder();
+ let size=0,out='';
+ try{while(true){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_RAW)throw Error('途中保存展開容量超過');out+=decoder.decode(value,{stream:true});}}
+ finally{await reader.cancel().catch(()=>{});}
+ return JSON.parse(out+decoder.decode());
+}
+async function saveLargeCheckpoint(journey,c){
+ try{
+  const raw=JSON.stringify(c);if(typeof CompressionStream!=='function')return false;
+  const blob=new Blob([raw]);if(blob.size>MAX_RAW)return false;
+  const bytes=new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const packed=ZIP+btoa(binary);if(packed.length>MAX)return false;
+  root.localStorage.setItem(STORE+journey,packed);return true;
+ }catch{return false}
+}
+async function readCheckpoint(journey,compiled){
  try{
   const key=STORE+journey,raw=root.localStorage.getItem(key);
   if(!raw)return null;
   if(raw.length>MAX){root.localStorage.removeItem(key);return null}
-  const c=JSON.parse(raw);
+  const c=await unpack(raw);
   if(c.version!==1||!Number.isFinite(c.createdAt)||Date.now()<c.createdAt||Date.now()-c.createdAt>=TTL||!Array.isArray(c.results)||!c.results.length||c.planKey!==root.BNaviRegionalStageRunner.planKey(compiled)||c.results.length>=compiled.stages.length){root.localStorage.removeItem(key);return null}
   return c;
  }catch{try{root.localStorage.removeItem(STORE+journey)}catch{}return null}
@@ -78,8 +99,8 @@ function readCheckpoint(journey,compiled){
 function saveCheckpoint(journey,c){
  try{const raw=JSON.stringify(c);if(raw.length>MAX)return false;root.localStorage.setItem(STORE+journey,raw);return true}catch{return false}
 }
-function clearCheckpoint(journey,compiled){
- try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&JSON.parse(raw).planKey===root.BNaviRegionalStageRunner.planKey(compiled))root.localStorage.removeItem(key)}catch{}
+async function clearCheckpoint(journey,compiled){
+ try{const key=STORE+journey,raw=root.localStorage.getItem(key);if(raw&&(await unpack(raw)).planKey===root.BNaviRegionalStageRunner.planKey(compiled)&&root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key)}catch{}
 }
 async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null,endpointBindings=null,endpointRepair=false,forcePreflight=false}={}){
  let compiled=await prepare(spec);if(!compiled)return null;
@@ -97,7 +118,7 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
  if(canBind&&!endpointBindings){
   try{
    const raw=root.localStorage.getItem(STORE+journey);
-   if(raw&&raw.length<=MAX){const c=JSON.parse(raw);
+   if(raw&&raw.length<=MAX){const c=await unpack(raw);
     if(c.originalPlanKey===runner.planKey(original)&&c.createdAt<=Date.now()&&Date.now()-c.createdAt<TTL&&Array.isArray(c.endpointBindings)){endpointBindings=c.endpointBindings;recovered=true;}
    }
   }catch{}
@@ -106,13 +127,13 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   if(!canBind)throw Error('この横断では共通接続未対応');
   compiled=runner.bindEndpoints(original,endpointBindings,sameRegion);
  }
- let checkpoint=readCheckpoint(journey,compiled);
+ let checkpoint=await readCheckpoint(journey,compiled);
  if(recovered&&!checkpoint){compiled=original;endpointBindings=null;}
  if(!isCurrent())throw Error('計算条件が変更されました');
  if((!checkpoint||forcePreflight)&&journey==='dig'&&typeof preflight==='function'&&!compiled.endpointBindings){
   const bindings=await preflight(compiled,{isCurrent,onProgress,sameRegion,collectBindings:canBind});
   if(!isCurrent())throw Error('計算条件が変更されました');
-  if(canBind&&bindings?.length){compiled=runner.bindEndpoints(original,bindings,sameRegion);checkpoint=readCheckpoint(journey,compiled);}
+  if(canBind&&bindings?.length){compiled=runner.bindEndpoints(original,bindings,sameRegion);checkpoint=await readCheckpoint(journey,compiled);}
  }
  const checkpointWithBindings=()=>({...session.checkpoint(),...(compiled.endpointBindings?{originalPlanKey:runner.planKey(original),endpointBindings:compiled.endpointBindings}:{})});
  let cancelled=false,stored=!!checkpoint,lastSaved=checkpoint?.results.length??0,session;
@@ -123,13 +144,13 @@ async function preview(spec,{onProgress=()=>{},isCurrent=()=>true,preflight=null
   }
   onProgress(title+'区間計算 '+s.completed+'/'+s.total+' 区間 '+s.status+(stored?'（端末に途中保存）':''));
  }};
- try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)clearCheckpoint(journey,compiled);throw e}
+ try{session=phase4?phase4[1].create(compiled,connectorData,handlers):root.BNaviRegionalKanmon.create(compiled,{...handlers,endpointRepair:endpointRepair||typeof preflight==='function',splitLongRoad:journey==='dig',onRepairProgress:msg=>{if(isCurrent())onProgress(msg);else session.cancel()}})}catch(e){if(checkpoint)await clearCheckpoint(journey,compiled);throw e}
  const result=await session.resume();
  if(!isCurrent())throw Error('計算条件が変更されました');
- if(result.status==='complete'){clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
- if(result.status==='needs-verification'&&checkpoint&&result.completed===0){clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
- if(result.completed>0){stored=saveCheckpoint(journey,checkpointWithBindings());}
- const error=Error(title+'区間計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':result.completed===0?'／完了済みの親区間なし。同じページでは成功した小区間を再利用できる場合があります':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
+ if(result.status==='complete'){await clearCheckpoint(journey,compiled);return {...result,regionalPlan:compiled}}
+ if(result.status==='needs-verification'&&checkpoint&&result.completed===0){await clearCheckpoint(journey,compiled);throw Error('保存区間の再監査に失敗しました。再計算してください：'+(result.failure?.message||''))}
+ if(result.completed>0){const c=checkpointWithBindings();stored=saveCheckpoint(journey,c)||await saveLargeCheckpoint(journey,c);}
+ const error=Error(title+'区間計算 '+result.completed+'/'+result.total+' 区間保持：'+(result.failure?.stageId?'停止 '+result.failure.stageId+'／':'')+(result.failure?.message||result.status)+(stored?'／30分以内に同じ条件で再計算すると途中から再開できます':result.completed===0?'／完了済みの親区間なし。同じページでは成功した小区間を再利用できる場合があります':'／端末保存不可または上限超過。同じページの区間キャッシュのみ'));
  if(result.failure?.endpointCandidate)error.endpointCandidate=result.failure.endpointCandidate;
  throw error;
 }

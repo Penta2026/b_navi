@@ -18,6 +18,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  if(alt!==0&&(![1,2].includes(alt)||ctx.journey!=='dig'||altLeg!==compiled.points.length-1||request.alternativeIndex!==undefined))throw Error('ディグ代替条件不正');
  const expected=ctx.journey==='dig'?client.digProfileName(ctx.vehicle,ctx.style):client.profileName(ctx.vehicle,mode);
  if(expected!==ctx.profile)throw Error('BRF不一致');
+ const verifiedSeeds=new Map(),seedKey=(a,b)=>JSON.stringify([a,b]);
  const execute=async(stage,context,{signal})=>{
   if(signal.aborted)throw Error('CANCELLED');
   if(stage.kind==='push-walk')return {kind:stage.kind,points:[stage.from,stage.to],meters:780,cues:[],gpx:null,referenceOnly:true};
@@ -31,7 +32,7 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway'){const ref=ic.reference(stage.direction);if(JSON.stringify(points)!==JSON.stringify([ref.entry,ref.exit])||stage.referenceRevision!==ic.revision)throw Error('関門IC区間不一致');points=[ref.entry,ref.mid,ref.exit];opts.regionalIC=stage.direction;}
   const repairEnabled=endpointRepair&&context.journey==='dig'&&stage.kind==='road'&&!!repair;
   if(repairEnabled)opts.captureEndpointEvidence=true;
-  if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
+  if(splitLongRoad&&repair?.shouldSplit(compiled,stage))return repair.split(compiled,stage,{query,netFetch,onRequest,custom,opts,reverseSeed:context.vehicle===1?verifiedSeeds.get(seedKey(stage.to,stage.from))??null:null,isCurrent:()=>!signal.aborted,onProgress:onRepairProgress});
   let r;
   try{r=await query(points,context.vehicle,mode,netFetch,onRequest,custom,opts)}
   catch(e){
@@ -48,7 +49,11 @@ function create(compiled,{netFetch=fetch,onProgress=()=>{},onRequest=()=>{},quer
  // independent verification before UI adoption.
  const verify=(stage,result)=>{
   if(stage.kind==='push-walk')return result.referenceOnly===true&&result.gpx===null&&result.meters===780&&JSON.stringify(result.points)===JSON.stringify([stage.from,stage.to]);
-  if(repair?.isComposite(result.evidence)){repair.track(compiled,stage,result);return true}
+  if(repair?.isComposite(result.evidence)){
+   repair.track(compiled,stage,result);
+   if(result.evidence.kind===repair.SPLIT&&!result.evidence.seedDirection)verifiedSeeds.set(seedKey(stage.from,stage.to),result.evidence.seed);
+   return true;
+  }
   const track=client.trackFromGeoJSON(result.evidence);
   if(JSON.stringify(track.points)!==JSON.stringify(result.points)||track.meters!==result.meters||JSON.stringify(track.cues)!==JSON.stringify(result.cues))return false;
   if(stage.kind==='highway'&&stage.crossingId==='kanmon-highway')return ic.audit(result.evidence,track,stage.direction).revision===ctx.icRevision;
