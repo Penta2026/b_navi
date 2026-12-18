@@ -43,6 +43,7 @@ updateOrientationButton();
 function userRouteError(message){
  const raw=String(message||'');
  const retry=/30分以内/.test(raw)?' 30分以内に同じ条件で再計算できます。':'';
+ if(/ディグ未検証です/.test(raw))return raw.replace(/ディグ未検証です/g,'ディグでは計算できません');
  if(/計算起終点が指定位置と一致しません/.test(raw))return '指定した地点と道路が離れています。地図で道路上の地点を選び直してください。'+retry;
  if(/watchdog|HTTP (?:403|429|502|503)|通信を一時停止中|通信エラー|Failed to fetch|network error|timeout/i.test(raw))return 'ルート計算サービスに一時的に接続できません。少し時間を空けて再計算してください。'+retry;
  if(/一般BRF|BRF不一致|BRF識別|HTTP \d{3}|Overpass/i.test(raw))return 'ルート計算を完了できませんでした。少し時間を空けて再計算してください。'+retry;
@@ -1934,7 +1935,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.22';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.23';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';

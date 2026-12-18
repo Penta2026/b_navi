@@ -9,8 +9,8 @@ function check(points,vehicle,shimanami,big,{track=false}={}){
  if(!track&&(vehicle<2?shimanami.needsSpecialJourney(points,vehicle):big.potential(points,vehicle)))throw Error('しまなみ島渡りはディグ未対応です。案内モードの専用計算を利用してね。');
  // Screen actual returned geometry conservatively for both corridors.
  // This can reject legal local roads; do not claim precise bridge detection.
- if(track){for(let i=1;i<points.length;i++){if(intersects(points[i-1],points[i],SHIMANAMI))throw Error('しまなみ周辺の道路はディグでは計算できません。案内モードを利用してね。');if(intersects(points[i-1],points[i],KANMON))throw Error('関門周辺の道路はディグでは計算できません。案内モードを利用してね。')}}
- else if(points.some(p=>inside(p,SHIMANAMI)||inside(p,KANMON)))throw Error('しまなみ・関門周辺はディグでは計算できません。案内モードを利用してね。');
+ if(track){for(let i=1;i<points.length;i++){if(intersects(points[i-1],points[i],SHIMANAMI))throw Error('しまなみ周辺の道路はディグ未検証です。案内モードを利用してね。');if(intersects(points[i-1],points[i],KANMON))throw Error('関門周辺の道路はディグ未検証です。案内モードを利用してね。')}}
+ else if(points.some(p=>inside(p,SHIMANAMI)||inside(p,KANMON)))throw Error('しまなみ・関門周辺はディグ未検証です。案内モードを利用してね。');
  return true;
 }
 const api={check,intersects};root.BNaviDigAccess=api;if(typeof module!=='undefined'&&module.exports)module.exports=api;

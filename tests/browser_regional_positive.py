@@ -1,7 +1,7 @@
 """Real Chromium + native IndexedDB, with archived routing and emulated GPS.
 No public routing or map tile requests; no claim of physical device testing."""
 from pathlib import Path
-import json, threading, http.server, functools, sys
+import json, threading, http.server, functools, sys, re
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 folder=Path(sys.argv[1])
@@ -26,7 +26,19 @@ try:
    page.goto(origin+'/index.html',wait_until='domcontentloaded')
    page.wait_for_function("window.BNaviJourneyMode && window.BNaviRegionalDigAdoption && window.BNaviMyRouteLibrary")
    assert page.evaluate('BNaviRegionalPreview.enabled()')
-   assert page.locator('#bnavi-runtime-build').inner_text()=='v56-dev15.6.20'
+   version=re.search(r"const BNAVI_RUNNING_VERSION='([^']+)'",(ROOT/'app.js').read_text()).group(1)
+   assert page.locator('#bnavi-runtime-build').inner_text()==version
+   # Verify the public DIG help in the same real desktop/mobile browser.
+   page.locator('#journey-mode-toggle').click()
+   help_icon=page.locator('#dig-development-note')
+   assert help_icon.is_visible() and page.locator('#dig-help-dialog').is_hidden()
+   help_icon.click()
+   assert page.locator('#dig-help-dialog').is_visible()
+   page.locator('#dig-help-close').click()
+   assert page.locator('#dig-help-dialog').is_hidden()
+   page.locator('#journey-mode-toggle').click()
+   assert help_icon.is_hidden()
+   print('DIG_INFO_PASS='+str(mobile),flush=True)
    payload={'plan':record,'baseline':baseline['snapshot']}
    saved=page.evaluate("""async x=>{
     const deps=await BNaviRegionalPreview.recordData(),v=BNaviRegionalDigAdoption.adopt(x.plan,x.baseline,deps);
@@ -50,7 +62,7 @@ try:
    page.wait_for_function("(id)=>Array.from(document.querySelector('#dig-named-select').options).some(o=>o.value===id)",arg=saved)
    page.locator('#dig-named-select').select_option(saved)
    page.locator('#dig-named-load').evaluate('(e)=>e.click()')
-   page.wait_for_function("document.getElementById('dig-adopt-status').textContent.includes('再監査して復元しました')")
+   page.wait_for_function("document.getElementById('dig-adopt-status').textContent.includes('広域ルートを復元しました')")
    assert page.locator('#dig-vehicle').input_value()=='1'
    assert page.locator('#dig-style').input_value()=='luxury'
    # Record the real controller transition, not transient Japanese HUD text.
