@@ -1931,7 +1931,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.24';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.25';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -1999,7 +1999,18 @@ const rainDigApply=(ctx,route)=>{
  adopt(r);return rainDigContext();
 };
 const rainDigRestore=ctx=>{if(journeyMode!=='dig'||!ctx?.record||state.navActive||digBusy||freeRideInProgress()||ctx.signature!==signature())throw Error('元の周遊条件が変更されました。');adopt(ctx.record)};
-window.BNaviJourneyMode={rainLiveRecord:()=>adopted,rainLiveDigInfo:()=>{if(!adopted||adoptedSig!==signature()||sessionChanged||digBusy||reversing)throw Error('ディグ確定経路または一時変更状態を確認できません。');return {record:adopted,access}},rainDigContext,rainDigCurrent,rainDigApply,rainDigRestore,getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getAdoptedStops:()=>adopted?.stops?.map(p=>p.slice()),previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
+function applyMichiDigItinerary(itinerary){
+ if(journeyMode!=='dig'||digBusy||reversing||state.navActive||state.navPaused||state.finishing||state.rerouting||state.demoTimer||state.digDemo||freeRideInProgress()||restoringOffline||window.BNaviRegionalRideSession?.active?.()||window.BNaviExplore?.isBrowsing())throw Error('走行・計算を終了してディグモードで読み込んでください。');
+ const {base,via}=window.BNaviGpxItinerary.toDig(itinerary);
+ const start=fmt(base.coords),stops=via.map(p=>fmt(p.coords));
+ clearDigResult();comparison.reset();sessionChanged=false;
+ if($('dig-candidate-status-detail'))$('dig-candidate-status-detail').hidden=true;
+ $('start').value=start;$('goal').value=start;state.via=stops;
+ for(const p of [base,...via])if(p.name)rememberPlaceLabel(fmt(p.coords),p.name);
+ renderVia();updatePointSummaries();saveDraft();refreshMap();fitMarkers();syncNavigationButtons();setPick('start');
+ return via.length;
+}
+window.BNaviJourneyMode={applyMichiDigItinerary,rainLiveRecord:()=>adopted,rainLiveDigInfo:()=>{if(!adopted||adoptedSig!==signature()||sessionChanged||digBusy||reversing)throw Error('ディグ確定経路または一時変更状態を確認できません。');return {record:adopted,access}},rainDigContext,rainDigCurrent,rainDigApply,rainDigRestore,getMode:()=>journeyMode,isDig:()=>journeyMode==='dig',saveDraft,updateInputStatus,getPoints:digPoints,getAdoptedStops:()=>adopted?.stops?.map(p=>p.slice()),previewPaths,hasAdopted:()=>Boolean(adopted&&adoptedSig===signature()),isBusy:()=>digBusy,getPreferences:prefs,syncReverse,detourReason,detour,restoreSession:()=>{if(sessionChanged&&adopted)adopt(adopted)},getProfile:()=>({vehicle:Number($('dig-vehicle').value),style:$('dig-style').value})};
 button.addEventListener('click',()=>{if(window.BNaviExplore?.isBrowsing())window.BNaviExplore.setBrowsing?.(false);if(digBusy||state.navActive||freeRideInProgress()||state.demoTimer||$('calculate').disabled||restoringOffline||window.BNaviExplore?.isBrowsing()){setMessage('走行・計算・踏破マップ閲覧を終了してから切り替えてね。',true);return;}
 if(journeyMode==='guide'){persist();if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null;}guideRoute=snapshot();blankRoute();guideDraft={start:$('start').value,goal:$('goal').value,via:state.via.slice()};const d=readDigDraft();journeyMode='dig';$('start').value=d.start;$('goal').value=d.start;state.via=d.via;}
 else{saveDraft();comparison.reset();renderCompare();adopted=null;adoptedSig='';digResult=null;$('dig-candidate-list').replaceChildren();$('dig-candidate-status').textContent='';if($('dig-candidate-status-detail'))$('dig-candidate-status-detail').hidden=true;$('dig-adopt-status').textContent='';$('dig-adopt').disabled=true;$('dig-export').disabled=true;$('dig-save').disabled=true;$('dig-named-save').disabled=true;Object.assign(state,guideRoute);guideRoute=null;journeyMode='guide';$('start').value=guideDraft.start;$('goal').value=guideDraft.goal;state.via=guideDraft.via.slice();guideDraft=null;}

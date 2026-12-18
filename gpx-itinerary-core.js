@@ -36,6 +36,19 @@ function parse(doc){
  const points=nodes.map(point);
  return {kind,points,via:points.slice(1,-1),start:points[0],goal:points.at(-1)};
 }
-const api={parse};root.BNaviGpxItinerary=api;
+// A MichiNoTochu one-way itinerary becomes a DIG round trip:
+// start -> original goal -> original vias (their order unchanged) -> start.
+function toDig(itinerary){
+ if(!itinerary||!itinerary.start||!itinerary.goal||!Array.isArray(itinerary.via))throw Error('出発地・目的地が必要です。');
+ const base=itinerary.start,via=[itinerary.goal,...itinerary.via];
+ if(via.length>50)throw Error('ディグの経由地は50件までです。道の途中。で地点数を減らしてください。');
+ const valid=p=>Array.isArray(p?.coords)&&p.coords.length===2&&p.coords.every(Number.isFinite)&&p.coords[0]>=20&&p.coords[0]<=46&&p.coords[1]>=122&&p.coords[1]<=154;
+ if(![base,...via].every(valid))throw Error('拠点・経由地の座標が不正です。');
+ // DIG disallows the base as an intermediate stop; avoid rounding-related invalidity too.
+ const key=p=>p.coords.map(n=>n.toFixed(6)).join(',');
+ if(via.some(p=>key(p)===key(base)))throw Error('拠点と同じ地点は経由地にできません。道の途中。で地点を確認してください。');
+ return {base,via};
+}
+const api={parse,toDig};root.BNaviGpxItinerary=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window==='undefined'?globalThis:window);

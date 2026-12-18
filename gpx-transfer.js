@@ -39,7 +39,7 @@ function applyItinerary(itinerary,fileName){
  itineraryImport=true;itineraryBox.hidden=false;routePointList(itinerary);
  el('gpx-import-status').textContent=`${fileName}：S・経由地${itinerary.via.length}件・Gを読み込んだよ。排気量・走り方を確認してから「ルート検索」を押してね。自動では計算しないよ。`;
 }
-async function ingestFile(file,orderedOnly=false){
+async function ingestFile(file,orderedOnly=false,digTarget=false){
  if(!file) return;
  if(file.size>MAX_BYTES)throw Error('GPXは12MB以下のファイルを選んでね。');
  const xml=await file.text();
@@ -54,6 +54,12 @@ async function ingestFile(file,orderedOnly=false){
   if(!designated||!itinerary)throw Error('道の途中。で「B_Naviに送る」を押してから読み込んでね。');
   if(state.navActive||state.navPaused||state.finishing)throw Error('案内を終了してからルートを読み込んでね。');
  }
+ if(digTarget){
+  if(!orderedOnly||!itinerary||!window.BNaviJourneyMode?.isDig())throw Error('ディグモードで道の途中。の地点GPXを読み込んでください。');
+  return window.BNaviJourneyMode.applyMichiDigItinerary(itinerary);
+ }
+ // The guide-only import may finish after the user switches modes.
+ if(window.BNaviJourneyMode?.isDig())throw Error('案内モードで読み込んでください。ディグ周遊には「道の途中。から」を使ってね。');
  if(itinerary){applyItinerary(itinerary,file.name||'GPX');return;}
  itineraryImport=false;itineraryBox.hidden=true;
  let track=[];
@@ -127,5 +133,34 @@ el('gpx-paste-auto').addEventListener('click',async()=>{
    await ingestClipboardText(xml,michinoPaste);michinoPaste=false;
  }catch(e){gpxPasteStatus.textContent='自動読み取りができなかったよ。入力欄を長押しして「ペースト」すれば読み込めるよ。';}
 });
+// Dedicated DIG clipboard receiver: uses the same MichiNoTochu GPX as guide.
+const digButton=el('dig-import-michinotochu'),digPaste=el('dig-gpx-paste-panel'),digField=el('dig-gpx-paste-text'),digStatus=el('dig-gpx-import-status'),digPasteButton=el('dig-gpx-paste-import');
+if(digButton&&digPaste&&digField&&digStatus&&digPasteButton){
+ let digImportBusy=false;
+ async function readDigText(text){
+  const xml=String(text||'').trim();
+  if(!xml)throw Error('道の途中。のGPXを貼り付けてね。');
+  const file=new File([xml],'MichiNoTochu_GPX.gpx',{type:'application/gpx+xml;charset=utf-8'});
+  const count=await ingestFile(file,true,true);
+  digStatus.textContent='拠点と経由地'+count+'件を読み込みました。拠点へ帰着する周遊です。排気量・走り方を確認してから「ディグ周遊候補を計算」を押してね。';
+  digField.value='';digPaste.open=false;
+ }
+ async function withDigImport(action){
+  if(digImportBusy)return;
+  digImportBusy=true;digButton.disabled=true;digPasteButton.disabled=true;
+  try{await action();}finally{digImportBusy=false;digButton.disabled=false;digPasteButton.disabled=false;}
+ }
+ function digFallback(message){digStatus.textContent=message+' 下の入力欄にGPXをペーストして読み込んでね。';digPaste.open=true;digPaste.scrollIntoView?.({block:'nearest'});}
+ digButton.addEventListener('click',()=>withDigImport(async()=>{
+  try{
+   if(!navigator.clipboard?.readText)throw Error('Clipboard unavailable');
+   const xml=await navigator.clipboard.readText();
+   await readDigText(xml);
+  }catch(e){digFallback('読み込みできませんでした：'+String(e.message||e));}
+ }));
+ digPasteButton.addEventListener('click',()=>withDigImport(async()=>{
+  try{await readDigText(digField.value);}catch(e){digFallback('読み込みできませんでした：'+String(e.message||e));}
+ }));
+}
 receiveShare();
 })();

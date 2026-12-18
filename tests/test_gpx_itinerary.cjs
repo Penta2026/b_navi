@@ -17,8 +17,8 @@ test('GPX named stops render and keep retry option; true tracks remain separate'
  const ui=read('index.html'),sw=read('sw.js');
  assert.match(ui,/id="gpx-itinerary-list"/);
  assert.match(ui,/id="gpx-itinerary-calculate"/);
- assert.ok(ui.indexOf('src="./gpx-itinerary-core.js"')<ui.indexOf('src="./gpx-transfer.js?v='));
- assert.match(sw,/'.\/gpx-itinerary-core\.js'/);
+ assert.ok(ui.indexOf('src="./gpx-itinerary-core.js?v=')<ui.indexOf('src="./gpx-transfer.js?v='));
+ assert.match(sw,/'.\/gpx-itinerary-core\.js\?v=20261218-dig-import-v1'/);
  assert.match(read('gpx-transfer.js'),/if\(trks\.length\)/);
 });
 test('BRouter initial and reroute result is checked for bypassed intermediate stops',()=>{
