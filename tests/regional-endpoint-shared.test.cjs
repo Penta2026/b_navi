@@ -51,7 +51,7 @@ test('planning record, baseline and alternative comparisons retain the same actu
  const b=await R.createSession(baseline,{verify:()=>true,execute:async(s,c)=>result(s,c)}).resume();
  assert.ok(Base.audit(item,deps,b).meters>0);
  assert.throws(()=>D.add(D.add(null,item),{...item,sharedRoadPoints:[{index:0,road:H},{index:1,road:k}]}),/実道路接続点/);
- assert.throws(()=>A.adopt(rec.record,b,deps),/実走行検証待ち/);
+ assert.throws(()=>A.adopt(rec.record,b,deps),/走行案内には対応していません/);
  const forged=structuredClone(rec.record);forged.snapshot.regionalPlan.endpointBindings[0].meters++;
  assert.throws(()=>Rec.validate(forged,deps));
 });

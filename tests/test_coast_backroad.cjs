@@ -59,7 +59,7 @@ test('the UI exposes two separately toggleable checkboxes and explicitly does no
  assert.equal((html.match(/id="route-coast"/g)||[]).length,1);
  assert.equal((html.match(/id="route-signal-ultra"/g)||[]).length,1);
  assert.match(html,/id="route-special-options"|class="route-special-options"/);
- assert.match(html,/概略海岸線を使って沿岸近接区間を評価/);
+ assert.match(html,/海に近い道路を重視します/);
  assert.match(app,/\$\('route-backroad'\)\.checked=p\.backroad/);
  assert.match(app,/\$\('route-coast'\)\.checked=p\.coast/);
  assert.match(app,/coast:\$\('route-coast'\)\.checked/);

@@ -49,7 +49,7 @@ function anchorsForStage(stage,elements,router,nearest,vehicle,style,terrain=nul
  return candidates.length?[candidates[0].point]:[];
 }
 async function generate({points,vehicle,style,router,geometry,refs,query,bridgePreview,onProgress=()=>{},isCurrent=()=>true,perimeterElements=[],nearestCoast=null,terrain=null,preferences=null,autoMix=false}){
- const stops=C.validateLoop(points);if(![0,1].includes(vehicle))throw Error('しまなみディグは原付・125cc以下の試験対応です。大型の島渡りは案内モードを利用してね。');
+ const stops=C.validateLoop(points);if(![0,1].includes(vehicle))throw Error('しまなみディグは原付・125cc以下に対応しています。大型の島渡りは案内モードを利用してね。');
  if(!router.needsSpecialJourney(stops,vehicle))throw Error('島渡りを含む拠点・経由地を指定してね。');
  const stages=router.plan(stops,vehicle,geometry,refs),roadCount=stages.filter(s=>s.type==='road').length;
  if(roadCount>18)throw Error('島内道路区間が多すぎます。経由地を減らして試してね。');

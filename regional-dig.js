@@ -47,7 +47,7 @@ function candidate(snapshot,deps={}){
    else throw Error('未対応横断');
   }
   const generalFallback=st.kind==='road'&&r.evidence?.kind===repair?.GENERAL;
-  meters+=r.meters;sections.push({id:st.id,generalFallback,kind:st.kind,type:st.kind==='push-walk'?'walk':'road',points:clone(r.points),meters:r.meters,referenceOnly:true,navigable:false,gpx:null,color:st.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(st.kind==='push-walk'?{dash:'6 6',label:'人道参考線・押し歩き'}:{label:generalFallback?'一般道路補完（ディグ条件未反映）':'道路試験候補'})});
+  meters+=r.meters;sections.push({id:st.id,generalFallback,kind:st.kind,type:st.kind==='push-walk'?'walk':'road',points:clone(r.points),meters:r.meters,referenceOnly:true,navigable:false,gpx:null,color:st.kind==='push-walk'?'#b87925':'#7957b5',width:5,...(st.kind==='push-walk'?{dash:'6 6',label:'人道参考線・押し歩き'}:{label:generalFallback?'通常の道路ルート（好みの条件は未反映）':'道路候補（計画用）'})});
  }
  if(crossings.size!==1)throw Error('横断候補の条件不一致');
  const sharedRoadPoints=p.endpointBindings?runner.sharedPoints(p,snapshot.results,{complete:true}):null;

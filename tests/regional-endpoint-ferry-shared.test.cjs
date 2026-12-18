@@ -26,7 +26,7 @@ test('ferry Dig uses approved bindings before routing; pins and all port directi
  assert.deepEqual(out.baselinePlan.endpointBindings,bindings);assert.equal(item.closureMeters,0);assert.ok(item.events.every(x=>x.kind==='ferry'));
  const record=J.record(out,item,deps).record,restored=J.decode(J.encode(record,deps),deps);
  assert.deepEqual(restored.record.plan.points,s.points);assert.deepEqual(restored.item.sharedRoadPoints,item.sharedRoadPoints);
- assert.throws(()=>Guidance.create(record,deps),/実走行検証待ち/);
+ assert.throws(()=>Guidance.create(record,deps),/走行案内には対応していません/);
  const tampered=structuredClone(record);tampered.plan.endpointBindings[0].meters++;assert.throws(()=>J.validateRecord(tampered,deps));
  const extra=await J.additional(out,deps,1,{query:mockQuery});assert.deepEqual(extra.plan.endpointBindings,bindings);assert.ok(extra.attempted.includes(1));
 });

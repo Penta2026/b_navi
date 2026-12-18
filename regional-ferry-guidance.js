@@ -5,7 +5,7 @@ const get=(n,p)=>root[n]||(typeof require==='function'?require(p):null);
 const J=get('BNaviFerryJourney','./regional-ferry-journey.js'),L=get('BNaviDigLoop','./dig-loop-core.js'),D=get('BNaviDigRide','./dig-ride.js');
 function create(record,deps,{clock=()=>Date.now(),speak=()=>false,cancelSpeech=()=>{},onState=()=>{},isCurrent=()=>true}={}){
  const v=J.validateRecord(record,deps);
- if(v.record.plan.endpointBindings||v.record.plan.stages.some(s=>['kanmon-walk','kanmon-road'].includes(s.crossingId)))throw Error('共通道路接続・関門混合フェリー計画は実走行検証待ちです。GPS試験案内はまだ利用できません');
+ if(v.record.plan.endpointBindings||v.record.plan.stages.some(s=>['kanmon-walk','kanmon-road'].includes(s.crossingId)))throw Error('このフェリー計画は走行案内には対応していません。');
  const parts=v.record.snapshot.results.map(({stage,result})=>{
   if(['ferry','moped-bridge-reference'].includes(stage.kind))return {stage,manual:true};
   const track=D.densify({points:result.points,cues:result.cues},20),cum=[0];for(let i=1;i<track.points.length;i++)cum.push(cum[i-1]+L.meters(track.points[i-1],track.points[i])/1000);

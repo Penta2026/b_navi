@@ -59,7 +59,7 @@ try:
     window.__regionalStates=[];window.__regionalFixes=[];
     api.createSession=(record,deps,opts)=>{const s=create(record,deps,{...opts,onState:s=>{window.__regionalStates.push({status:s.status,notice:s.notice,fixReady:s.fixReady,active:s.active});opts.onState?.(s)}});const observe=s.observe;s.observe=p=>{window.__regionalFixes.push({timestamp:p.timestamp,latitude:p.coords.latitude,longitude:p.coords.longitude,accuracy:p.coords.accuracy,speed:p.coords.speed,now:Date.now()});return observe(p)};return s};
    }""")
-   page.get_by_role('button',name='走行ルート採用・実GPS試験',exact=True).evaluate('(e)=>e.click()')
+   page.get_by_role('button',name='区間別案内を開始',exact=True).evaluate('(e)=>e.click()')
    page.wait_for_function("window.BNaviRegionalRideSession?.active?.() && !document.getElementById('dig-regional-ride-next').disabled")
    page.locator('#dig-regional-ride-next').evaluate('(e)=>e.click()')
    try:

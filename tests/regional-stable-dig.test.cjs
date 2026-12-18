@@ -40,7 +40,7 @@ test('125cc last return watchdog retains complete base, verified prefix, real ra
  assert.equal(D.paths(D.add(null,item)).at(-1).color,'#667788');
  const v=Rec.create(item,deps),restored=Rec.decode(Rec.encode(v.record,deps),deps);
  assert.deepEqual(restored.candidate.generalFallbackStages,['s6']);assert.match(Rec.roadGpx(v.record,deps),/general fallback/);
- assert.throws(()=>Adopt.adopt(v.record,base,deps),/実走行検証待ち/);
+ assert.throws(()=>Adopt.adopt(v.record,base,deps),/走行案内には対応していません/);
  const forged=structuredClone(v.record);forged.snapshot.results[5].result.evidence.raw.features[0].properties.messages[1][2]='highway=motorway';assert.throws(()=>Rec.validate(forged,deps));
 });
 test('first Dig request watchdog completes all three vehicle classes using their own directional baseline',async()=>{
@@ -68,7 +68,7 @@ test('production preview builds baseline before optional search; GPX marks fallb
  const s=fs.readFileSync('regional-preview.js','utf8'),a=fs.readFileSync('app.js','utf8');
  assert.ok(s.indexOf('stableBase=await baseSession.resume()')<s.indexOf('const result=await session.resume()'));
  assert.match(s,/baseKey='dig-stable-base'/);assert.match(s,/adapter.composeStable\(compiled,stableBase,result\)/);
- assert.match(s,/一般BRF補完・ディグ条件未反映/);assert.match(a,/灰青色は一般BRF補完/);
+ assert.match(s,/一般BRF補完・ディグ条件未反映/);assert.match(a,/灰青色の区間は通常の道路ルート/);
 });
 
 test('long Kanmon baseline splits into real reference vertices, fresh directional general requests and no long Dig seed',async()=>{

@@ -6,10 +6,10 @@ const clone=x=>JSON.parse(JSON.stringify(x)),MAX=4000000;
 function validate(record,deps){
  if(record?.version!==5||record.kind!=='regional-dig-adopted'||record.navigable!==false)throw Error('広域走行選択形式不正');
  const v=records.validate(record.plan,deps);
- if(v.candidate.endpointRepaired)throw Error('端点補正を含む計画は区間接続の実走行検証待ちです。走行採用できません');
- if(v.record.snapshot.regionalPlan.endpointBindings)throw Error('共通道路接続を含む計画は実走行検証待ちです。走行採用できません');
+ if(v.candidate.endpointRepaired)throw Error('地点付近の道路を補った計画は、走行案内には対応していません。');
+ if(v.record.snapshot.regionalPlan.endpointBindings)throw Error('往復で道路を補った計画は、走行案内には対応していません。');
  const b=baseline.audit(v.candidate,deps,record.baselineEvidence);
- if(v.meters>b.meters*1.7)throw Error('一般BRF基準の距離上限超過');
+ if(v.meters>b.meters*1.7)throw Error('一般ルートと比べて距離が長すぎます。');
  return {record:clone(record),plan:v,baseline:b,navigable:false};
 }
 function adopt(plan,baselineEvidence,deps){return validate({version:5,kind:'regional-dig-adopted',navigable:false,plan:clone(plan),baselineEvidence:clone(baselineEvidence)},deps)}
@@ -23,7 +23,7 @@ function createSession(record,deps,{clock=()=>Date.now(),speak=()=>false,cancelS
  function quiet(){if(audio){cancelSpeech();audio=false}}
  function emit(){const s={...g.snapshot(),active,fixReady:fresh(latest)};onState(s);return s}
  function fresh(f){const now=clock();return !!f&&Array.isArray(f.point)&&f.point.length===2&&f.point.every(Number.isFinite)&&Number.isFinite(f.accuracy)&&f.accuracy>=0&&f.accuracy<=30&&Number.isFinite(f.time)&&f.time<=now+1000&&now-f.time<=5000}
- function stop(){if(!active)return {...g.snapshot(),active:false,fixReady:false};active=false;latest=null;quiet();if(g.snapshot().status!=='complete')g.suspend('広域試験案内を停止しました');return emit()}
+ function stop(){if(!active)return {...g.snapshot(),active:false,fixReady:false};active=false;latest=null;quiet();if(g.snapshot().status!=='complete')g.suspend('区間案内を停止しました');return emit()}
  function check(){if(!active)throw Error('案内停止中');if(!isCurrent()){stop();throw Error('計画条件が変わりました')}}
  function observe(pos){
   if(!active)return emit();if(!isCurrent())return stop();
