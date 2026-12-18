@@ -1931,7 +1931,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.26';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.27';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';
@@ -2351,7 +2351,7 @@ function rainIslandSearch(ctx,options){
   if(v===2)return BNaviShimanamiWebRouter.verifyPlan({sections:r.sections,guidance:r.guidance,bridges:r.sections.filter(s=>s.type==='bridge').length},ctx.stops).ok;
   return r.sections.every((s,i)=>BNaviShimanamiWebRouter.meters(s.points[0],ctx.stops[i])<=80&&BNaviShimanamiWebRouter.meters(s.points.at(-1),ctx.stops[i+1])<=80&&(i===0||BNaviShimanamiWebRouter.meters(r.sections[i-1].points.at(-1),s.points[0])<=BNaviShimanamiBigRouter.JOIN_GAP_METERS));
  };
- return BNaviRainIsland.searchIsland({...ctx,...options,maxDistanceKm:dig?ctx.record.baselineMeters*1.7/1000:Infinity,validateRoad:(stage,track)=>{if(v===3&&!dig){if(BNaviShimanamiWebRouter.meters(track.points[0],stage.from)>80||BNaviShimanamiWebRouter.meters(track.points.at(-1),stage.to)>80)throw Error('大型道路の接続不正');BNaviDigBig.verifyDetour(track,stage,BNaviShimanamiWebRouter)}else rainIslandRoad(stage,track,v)},buildCandidate,validateCandidate});
+ return BNaviRainIsland.searchIsland({...ctx,...options,maxDistanceKm:dig?ctx.record.baselineMeters*BNaviDigLoop.DISTANCE_POLICY.max/1000:Infinity,validateRoad:(stage,track)=>{if(v===3&&!dig){if(BNaviShimanamiWebRouter.meters(track.points[0],stage.from)>80||BNaviShimanamiWebRouter.meters(track.points.at(-1),stage.to)>80)throw Error('大型道路の接続不正');BNaviDigBig.verifyDetour(track,stage,BNaviShimanamiWebRouter)}else rainIslandRoad(stage,track,v)},buildCandidate,validateCandidate});
 }
 function rainIslandDisplay(ctx,route,restore=false){
  ++routePlanVersion;routeComparisonActiveId=null;routeComparisonVersion++;routeComparisonPathCache=null;if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null}
@@ -2390,7 +2390,7 @@ function rainLiveContext(){
  const next=small&&leg.checkpointAfter!==state.targetIndex+1?null:remainingTargets[0];
  const p=BNaviRainLive.plan({points,cues,cum,origin,from,to,progress:dig?state.digProgressIndex||0:null,target:next});
  const profile=small||large||dig?{vehicle,mode:1,tuning:null}:BNaviRainGuide.neutralProfile(vehicle,state.activeRoutingMode,state.activeRouteTuning);
- const maxDistanceKm=dig?info.record.baselineMeters*1.7/1000-(info.record.meters/1000-p.localKm):Infinity;
+ const maxDistanceKm=dig?info.record.baselineMeters*BNaviDigLoop.DISTANCE_POLICY.max/1000-(info.record.meters/1000-p.localKm):Infinity;
  if(maxDistanceKm<=0)throw Error('ディグ距離上限内に回避経路を確保できません。');
  const validateTrack=track=>{if(stage){BNaviDigBig.verifyDetour(track,stage,BNaviShimanamiWebRouter)}else if(dig)info.access(track.points,vehicle,true);else BNaviDigAccess.check(track.points,vehicle,BNaviShimanamiWebRouter,BNaviShimanamiBigRouter,{track:true})};
  const validateRemaining=track=>{if(small){if(BNaviShimanamiWebRouter.meters(track.points.at(-1),points.at(-1))>1)throw Error('橋・経由地への元の接続を維持できません。');if(next&&!BNaviRainGuide.orderedStops(track.points,[origin,next]))throw Error('次の経由地を確認できません。');}else{if(!BNaviRainGuide.orderedStops(track.points,[origin,...remainingTargets]))throw Error('残りの経由地順序を確認できません。');if(dig)BNaviDigRide.targetIndices(BNaviDigRide.densify(track).points,[origin,...remainingTargets]);}};

@@ -5,7 +5,7 @@ test('DIG details only inside an accessible help dialog; legacy long note absent
  assert.doesNotMatch(h,/拠点へ帰着する周遊計画を準備できます/);
  assert.match(h,/<button[^>]*id="dig-development-note"[^>]*aria-controls="dig-help-dialog"[^>]*>ⓘ<\/button>/);
  const help=h.match(/<dialog id="dig-help-dialog"[\s\S]*?<\/dialog>/)[0];
- assert.match(help,/同じ拠点へ戻る/);assert.match(help,/最大70％増/);assert.match(help,/走行案内に対応していません/);
+ assert.match(help,/同じ拠点へ戻る/);assert.match(help,/最大2倍（100％増）/);assert.match(help,/走行案内に対応していません/);
  assert.doesNotMatch(h,/海沿い経由（試験）|信号回避コスト850|PC検証専用/);
  assert.match(s,/#dig-development-note\{flex:0 0 44px;width:44px;height:44px/);
  const revision=a.match(/const BNAVI_RUNNING_VERSION='([^']+)'/)[1].slice(1);

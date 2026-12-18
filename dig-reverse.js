@@ -5,7 +5,7 @@ function turns(cues){let left=0,right=0;for(const c of cues||[]){if(/^(left|slig
 function direction(points){if(!points?.length||C.meters(points[0],points.at(-1))>50)return 'unknown';let area=0;const p=points[0];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];area+=(a[1]-p[1])*(b[0]-p[0])-(b[1]-p[1])*(a[0]-p[0])}return Math.abs(area)<1e-8?'unknown':area>0?'left':'right'}
 function rank(candidates){if(candidates.length<2)return candidates;const best=candidates[0],score=c=>{const t=turns(c.track?.cues||c.guidance?.flatMap(g=>g.turnCues)||c.sections?.flatMap(s=>s.cues||[]));const points=c.track?.points||c.sections?.flatMap(s=>s.points);return t.right-t.left+(direction(points)==='right'?1:0)};const eligible=candidates.filter(c=>c.overlap.ratio<=best.overlap.ratio+.02&&c.meters<=best.meters*1.05&&score(c)<score(best)).sort((a,b)=>score(a)-score(b));return eligible.length?[eligible[0],...candidates.filter(c=>c!==eligible[0])]:candidates}
 function anchors(points,stops=[],limit=52){const reversed=points.slice().reverse(),required=stops.slice().reverse(),cum=[0];for(let i=1;i<reversed.length;i++)cum.push(cum[i-1]+C.meters(reversed[i-1],reversed[i]));const slots=Math.max(0,limit-required.length);const marked=required.map((p,i)=>{let j=0;if(i===required.length-1)j=reversed.length-1;else if(i){let min=Infinity;for(let k=0;k<reversed.length;k++){const d=C.meters(p,reversed[k]);if(d<min){min=d;j=k}}}return {p,j,mandatory:true}});for(let i=1;i<marked.length;i++)if(marked[i].j<marked[i-1].j)throw Error('逆方向の経由順序を確認できません');for(let i=1;i<=slots;i++){const target=cum.at(-1)*i/(slots+1);let j=cum.findIndex(x=>x>=target);if(j>0&&j<reversed.length-1&&!marked.some(m=>m.j===j))marked.push({p:reversed[j],j})}return marked.sort((a,b)=>a.j-b.j||Number(b.mandatory)-Number(a.mandatory)).map(x=>x.p)}
-async function rebuild(record,query,access){if(record.version!==1)throw Error('島渡りの往復逆転は次工程で対応します');const stops=record.stops.slice().reverse(),requested=anchors(record.track.points,record.stops);const r=await query(requested,record);const meters=C.verifyTrack(r.track,requested);if(meters>record.baselineMeters*1.7)throw Error('逆方向の経路が距離上限を超えました');if(typeof access==='function'){access(stops,record.vehicle,false);access(r.track.points,record.vehicle,true)}return {...record,stops,track:r.track,meters}}
+async function rebuild(record,query,access){if(record.version!==1)throw Error('島渡りの往復逆転は次工程で対応します');const stops=record.stops.slice().reverse(),requested=anchors(record.track.points,record.stops);const r=await query(requested,record);const meters=C.verifyTrack(r.track,requested);if(meters>record.baselineMeters*C.DISTANCE_POLICY.max)throw Error('逆方向の経路が距離上限を超えました');if(typeof access==='function'){access(stops,record.vehicle,false);access(r.track.points,record.vehicle,true)}return {...record,stops,track:r.track,meters}}
 // Pair each reversed planned stage with its original counterpart. Reject a changed
 // stage structure rather than silently dropping a bridge or switching ICs.
 function pairStages(stages,sections){if(stages.length!==sections.length)throw Error('逆方向の区間構成が一致しません');return stages.map((s,i)=>{const old=sections[sections.length-1-i];if(s.type!==old.type||C.meters(s.from,old.points.at(-1))>300||C.meters(s.to,old.points[0])>300||s.type==='bridge'&&s.bridgeIndex!==old.bridgeIndex)throw Error('逆方向の橋・道路接続が一致しません');return old})}
@@ -39,7 +39,7 @@ function midPlan({track,progress,origin,stops,targetIndex}){
 async function midReverse({track,progress,origin,stops,targetIndex,baselineMeters,query,access,isCurrent=()=>true}){
  const plan=midPlan({track,progress,origin,stops,targetIndex});if(plan.keepReturn)return {keepReturn:true,targets:plan.targets};
  let t=null;for(const b of plan.blocks){if(!isCurrent())throw Error('走行状態が変わりました');const r=await query(b.requested,b);if(!isCurrent())throw Error('走行状態が変わりました');verifySessionTrack(r.track,b.requested[0],b.requested.at(-1),25);checkAnchors(r.track,b.requested);if(access)access(r.track.points);t=t?spliceTrack(t,r.track):r.track;}
- const meters=C.length(t.points);if(meters<=0||meters>baselineMeters*1.7)throw Error('逆方向の残り距離が上限を超えています');return {track:t,targets:plan.targets,meters};
+ const meters=C.length(t.points);if(meters<=0||meters>baselineMeters*C.DISTANCE_POLICY.max)throw Error('逆方向の残り距離が上限を超えています');return {track:t,targets:plan.targets,meters};
 }
 /* Session-only island reverse. Split planning from installation; no mutation of the saved loop. */
 function islandMidPlan(record,{origin,targetIndex,track,progress,sectionIndex,router,stages}){
@@ -102,7 +102,7 @@ async function islandMidReverse(record,o){
   }
  }
  check();const meters=sections.reduce((n,s)=>n+C.length(s.points),0);
- if(!Number.isFinite(meters)||meters<=0||meters>record.baselineMeters*1.7)throw Error('逆方向の残り距離が上限を超えています');
+ if(!Number.isFinite(meters)||meters<=0||meters>record.baselineMeters*C.DISTANCE_POLICY.max)throw Error('逆方向の残り距離が上限を超えています');
  if(C.meters(sections[0].points[0],o.origin)>35)throw Error('現在地との接続が不正です');
  return {...plan,sections,guidance,meters};
 }

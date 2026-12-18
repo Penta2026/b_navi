@@ -68,7 +68,7 @@ let reused=0;
   const restored=IslandRide.validate(JSON.parse(JSON.stringify(record)),router,geometry,refs);
   const gpx=IslandRide.roadGpx(restored);
   assert.equal((gpx.match(/<trkseg>/g)||[]).length,14);
-  assert.ok(restored.meters<=result.baseline.meters*1.7);
+  assert.ok(restored.meters<=result.baseline.meters*require('../dig-loop-core.js').DISTANCE_POLICY.max);
   records.push({meters:restored.meters,overlap:c.overlap.ratio,alternative:c.alternative,closure:router.meters(c.sections[0].points[0],c.sections.at(-1).points.at(-1)),record});
   fs.writeFileSync(folder+'/candidate-'+c.alternative+'.gpx',gpx);
  }

@@ -3,6 +3,7 @@
 const runner=root.BNaviRegionalStageRunner||(typeof require==='function'?require('./regional-stage-runner.js'):null);
 const client=root.BNaviPublicBrouter||(typeof require==='function'?require('./public-brouter-client.js'):null);
 const repair=root.BNaviRegionalEndpointRepair||(typeof require==='function'?require('./regional-endpoint-repair.js'):null);
+const loop=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core.js'):null);
 const modes=['beginner','general','explore','fasttravel_priority'];
 const cache=runner.createCache(),stableBaseCache=runner.createCache(),stableDigCache=runner.createCache();
 // Remember only an unsuccessful direct search, for an explicit later retry.
@@ -121,7 +122,7 @@ function composeStable(p,base,dig){
  const baseRows=base.results.map(({stage,result})=>({stage,result:stage.kind==='push-walk'?result:repair.generalFallback(p,stage,result,dig.status==='service-paused'?'service-paused':'dig-incomplete')}));
  const total=xs=>xs.reduce((n,x)=>n+x.result.meters,0);
  const finish=results=>({status:'complete',total:p.stages.length,completed:p.stages.length,nextStage:null,failure:null,results,navigable:false,diagnosticOnly:false});
- if(complete&&validLoop(dig.results)&&total(dig.results)<=baseMeters*1.7)return finish(dig.results);
+ if(complete&&validLoop(dig.results)&&total(dig.results)<=baseMeters*loop.DISTANCE_POLICY.max)return finish(dig.results);
  // A partial optimization is retained only at the SAME actual endpoints as
  // the general route. Otherwise keep the complete, independently audited base.
  let rows=baseRows.map((x,i)=>{
@@ -130,7 +131,7 @@ function composeStable(p,base,dig){
   if(!eq(t.points[0],b.points[0])||!eq(t.points.at(-1),b.points.at(-1)))return x.stage.kind==='road'?{stage:x.stage,result:repair.generalFallback(p,x.stage,base.results[i].result,'endpoint-join')}:x;
   return d;
  });
- if(!validLoop(rows)||total(rows)>baseMeters*1.7)rows=baseRows.map((x,i)=>x.stage.kind==='road'?{stage:x.stage,result:repair.generalFallback(p,x.stage,base.results[i].result,'distance-budget')}:x);
+ if(!validLoop(rows)||total(rows)>baseMeters*loop.DISTANCE_POLICY.max)rows=baseRows.map((x,i)=>x.stage.kind==='road'?{stage:x.stage,result:repair.generalFallback(p,x.stage,base.results[i].result,'distance-budget')}:x);
  if(!validLoop(rows))throw Error('周遊の接続監査に失敗しました');
  return finish(rows);
 }

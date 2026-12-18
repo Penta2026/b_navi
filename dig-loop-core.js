@@ -26,9 +26,9 @@ function overlap(points){
  return {meters:total,repeatedMeters:Math.min(total,repeat),ratio:Math.min(1,repeat/total),uniqueMeters:Math.max(0,total-repeat)};
 }
 function rankCandidates(candidates){return candidates.map(c=>({...c,overlap:overlap(c.track.points)})).sort((a,b)=>a.overlap.ratio-b.overlap.ratio||a.overlap.repeatedMeters-b.overlap.repeatedMeters||a.meters-b.meters||a.alternative-b.alternative)}
-// +50% is a soft target; +70% is a hard candidate acceptance ceiling.
+// +50% is a soft target; +100% is a hard candidate acceptance ceiling.
 // Shorter genuine loops are welcome: never add distance just to reach +30%.
-const DISTANCE_POLICY=Object.freeze({preferredMin:1.3,target:1.5,max:1.7});
+const DISTANCE_POLICY=Object.freeze({preferredMin:1.3,target:1.5,max:2});
 function applyDistanceBudget(baselineMeters,candidates){
  if(!Number.isFinite(baselineMeters)||baselineMeters<=0)throw Error('基準周遊距離が不正です');
  const maxMeters=baselineMeters*DISTANCE_POLICY.max;

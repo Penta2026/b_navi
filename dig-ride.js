@@ -4,7 +4,7 @@ const C=root.BNaviDigLoop||(typeof require==='function'?require('./dig-loop-core
 function validate(record,access){
  if(record?.version!==1||![0,1,2].includes(record.vehicle)||!['smart','adventure','luxury'].includes(record.style)||!Number.isFinite(record.baselineMeters)||record.baselineMeters<=0)throw Error('ディグ保存条件が不正です');
  const points=C.validateLoop(record.stops),track=record.track;const meters=C.verifyTrack(track,points);
- if(meters>record.baselineMeters*1.7)throw Error('ディグ距離上限を超えています');
+ if(meters>record.baselineMeters*C.DISTANCE_POLICY.max)throw Error('ディグ距離上限を超えています');
  if(typeof access==='function'){access(points,record.vehicle,false);access(track.points,record.vehicle,true)}
  if(!Array.isArray(track.cues)||track.cues.some(c=>!Number.isInteger(c.offset)||c.offset<0||c.offset>=track.points.length||typeof c.desc!=='string'))throw Error('案内指示が不正です');
  return {...record,stops:points,meters};

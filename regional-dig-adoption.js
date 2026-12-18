@@ -2,6 +2,7 @@
 (function(root){'use strict';
 const get=(n,p)=>root[n]||(typeof require==='function'?require(p):null);
 const records=get('BNaviRegionalDigRecord','./regional-dig-record.js'),baseline=get('BNaviRegionalDigBaseline','./regional-dig-baseline.js'),guide=get('BNaviRegionalDigGuidance','./regional-dig-guidance.js');
+const loop=get('BNaviDigLoop','./dig-loop-core.js');
 const clone=x=>JSON.parse(JSON.stringify(x)),MAX=4000000;
 function validate(record,deps){
  if(record?.version!==5||record.kind!=='regional-dig-adopted'||record.navigable!==false)throw Error('広域走行選択形式不正');
@@ -9,7 +10,7 @@ function validate(record,deps){
  if(v.candidate.endpointRepaired)throw Error('地点付近の道路を補った計画は、走行案内には対応していません。');
  if(v.record.snapshot.regionalPlan.endpointBindings)throw Error('往復で道路を補った計画は、走行案内には対応していません。');
  const b=baseline.audit(v.candidate,deps,record.baselineEvidence);
- if(v.meters>b.meters*1.7)throw Error('一般ルートと比べて距離が長すぎます。');
+ if(v.meters>b.meters*loop.DISTANCE_POLICY.max)throw Error('一般ルートと比べて距離が長すぎます。');
  return {record:clone(record),plan:v,baseline:b,navigable:false};
 }
 function adopt(plan,baselineEvidence,deps){return validate({version:5,kind:'regional-dig-adopted',navigable:false,plan:clone(plan),baselineEvidence:clone(baselineEvidence)},deps)}

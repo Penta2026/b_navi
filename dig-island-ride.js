@@ -20,7 +20,7 @@ function validate(record,router,geometry,refs){
  }
  meters+=C.length(s.points);
  }
- if(meters<=0||meters>record.baselineMeters*1.7)throw Error('周遊距離上限を超えています');
+ if(meters<=0||meters>record.baselineMeters*C.DISTANCE_POLICY.max)throw Error('周遊距離上限を超えています');
  const plan=router.verifyPlan({sections,guidance,bridges:sections.filter(s=>s.type==='bridge').length},stops);if(!plan.ok)throw Error(plan.errors.join('／'));
  return {...record,stops,sections:raw,meters,plan:{sections,guidance}};
 }
