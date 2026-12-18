@@ -1,5 +1,5 @@
 'use strict';
-const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const tuning=require('../route-tuning.js'),client=require('../public-brouter-client.js');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
 const fast=read('profiles/bn_big_fasttravel_priority.brf'),general=read('profiles/bn_big_general.brf');
@@ -67,14 +67,39 @@ test('Default fasttravel uses car-fast without upload; explicit fastwater uses e
  assert.equal(requests[0].searchParams.get('profile'),'car-fast');
  assert.match(requests[1].searchParams.get('profile'),/^custom_/);
 });
-test('Fasttravel preference panel and guidance are available only on 126cc and never permit 125cc motorway',()=>{
+test('Fasttravel UI forces defaults and bypasses extra tuning, preserving 125cc motorway protection',()=>{
  const app=read('app.js'),html=read('index.html'),sw=read('sw.js');
- assert.match(app,/selectedBaseMode\(\)<=2\|\|\(Number\(\$\('vehicle'\)\.value\)===2&&selectedBaseMode\(\)===3\)/);
- assert.match(app,/const useExtraPreferences=wantsOptions&&usePublicBrouter\(\)&&\(!isFast\|\|nonDefaultOptions\)/);
- assert.match(app,/state\.activeRouteTuning=useExtraPreferences/);
- assert.match(html,/126cc以上のファストトラベルは追加オプションなしの場合/);assert.match(html,/その他の追加オプションは対応範囲で併用できます/);
+ assert.match(app,/function preferencesActive\(\)\{return !customEnabled&&selectedBaseMode\(\)<=2;\}/);
+ assert.match(app,/const useExtraPreferences=wantsOptions&&usePublicBrouter\(\)&&!isFast;/);
+ assert.match(app,/state\.activeRouteTuning=isFast\?null:useExtraPreferences/);
+ assert.match(html,/126cc以上のファストトラベルでは追加オプションを自動で標準に戻し/);
+ assert.match(html,/id="fasttravel-standard-note"[^>]+hidden/);
  assert.match(sw,/bnavi-pc-pwa-[^'\s]+/);
  const moped=tuning.tuneProfile(read('profiles/bn_125_general.brf'),prefs({coast:true,backroad:true}),1,1);
  assert.match(moped,/switch toll=yes 10000/);
  assert.match(moped,/switch highway=motorway 10000/);
+});
+test('Actual UI helpers clear every option, including persisted leftovers, only on FAST',()=>{
+ const app=read('app.js');
+ const els={mode:{value:'1'},vehicle:{value:'2'}};
+ const $=id=>els[id]??(els[id]={});
+ const defaults=tuning.normalizePreferences(null);
+ const options={view:'scenic',ride:'cruise',cruiseWidth:'two',backroad:true,coast:true,signalUltra:true};
+ const ctx={BNaviRouteTuning:tuning,$,document:{querySelectorAll:()=>[],getElementById:()=>null},MODES:[['a','b','c'],['a','b','c'],['a','b','c','fast']]};
+ const code=app.slice(app.indexOf('function selectedBaseMode()'),app.indexOf('function preferenceSummary()'));
+ vm.runInNewContext('let customEnabled=false,routePreferences=null,biwakoBridgeSelected=false;'+code+
+  ';this.setPrefs=p=>routePreferences=p;this.raw=()=>routePreferences;this.current=currentPreferences;this.update=updateCustomRouteUI;this.active=preferencesActive;',ctx);
+ ctx.setPrefs(options);ctx.update();
+ assert.deepEqual(ctx.current(),options);assert.equal($('custom-route-panel').hidden,false);
+ $('mode').value='3';
+ assert.deepEqual(ctx.current(),defaults,'before UI refresh no stale preferences escape');
+ ctx.update();
+ assert.deepEqual(ctx.raw(),defaults);assert.equal(ctx.active(),false);
+ assert.equal($('custom-route-panel').hidden,true);assert.equal($('fasttravel-standard-note').hidden,false);
+ for(const id of ['route-backroad','route-coast','route-signal-ultra'])assert.equal($(id).checked,false);
+ assert.equal($('cruise-width-select').value,'standard');
+ $('mode').value='1';ctx.update();
+ assert.deepEqual(ctx.raw(),defaults);assert.equal($('custom-route-panel').hidden,false);
+ assert.equal($('fasttravel-standard-note').hidden,true);
+ ctx.setPrefs(options);ctx.update();assert.deepEqual(ctx.current(),options);
 });

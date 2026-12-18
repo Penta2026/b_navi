@@ -1,4 +1,4 @@
-"""Chromium: 126cc fasttravel can combine coast, backroad, scenic and cruise.
+"""Chromium: 126cc fasttravel resets all preferred options to standard.
 The BRouter route is a mock; this does not certify real sea views or motorway access.
 """
 from pathlib import Path
@@ -29,20 +29,31 @@ with sync_playwright() as p:
   }''')
   for filename in scripts:page.add_script_tag(content=(ROOT/filename.split('?',1)[0]).read_text())
   page.locator('#vehicle').select_option('2')
-  page.locator('#mode').select_option('3')
+  page.locator('#mode').select_option('1')
   panel=page.locator('#custom-route-panel')
-  assert panel.is_visible(),('fasttravel option panel hidden',width)
-  policy=page.locator('#route-policy').text_content()
-  assert page.locator('#mode').input_value()=='3',('fast mode not selected',width)
-  assert '高速' in policy,('fast policy not displayed',width,policy)
+  assert panel.is_visible(),width
+  page.locator('#route-preference-toggle').click()
   page.locator('#route-coast').check()
   page.locator('#route-backroad').check()
   page.locator('input[name="route-view"][value="scenic"]').check()
   page.locator('input[name="route-ride"][value="cruise"]').check()
-  summary=page.evaluate('''() => currentPreferences()''')
-  assert summary=={'view':'scenic','ride':'cruise','backroad':True,'coast':True},(width,summary)
+  page.locator('#cruise-width-select').select_option('two')
+  page.locator('#route-signal-ultra').check()
+  chosen=page.evaluate('currentPreferences()')
+  assert chosen['backroad'] and chosen['coast'] and chosen['signalUltra'],chosen
+  page.locator('#mode').select_option('3')
+  assert panel.is_hidden(),width
+  assert page.locator('#fasttravel-standard-note').is_visible(),width
+  policy=page.locator('#route-policy').text_content()
+  assert '高速' in policy,policy
+  defaults={'view':'normal','ride':'normal','cruiseWidth':'standard',
+            'backroad':False,'coast':False,'signalUltra':False}
+  assert page.evaluate('currentPreferences()')==defaults
+  assert page.evaluate("JSON.parse(localStorage.getItem('bnavi.pc.v1')).routePreferences")==defaults
   page.evaluate('''() => {
    window.hostedOnPages=()=>true; // Test as a public GitHub Pages PWA, not about:blank.
+   BNaviFerryChoice.request=async()=>({kind:'road'});
+   BNaviRegionalPreview.enabled=()=>false;
    const start=document.querySelector('#start'),goal=document.querySelector('#goal');
    start.value='34.39734,132.45939';goal.value='34.40631,132.47600';
    window.__queries=[];
@@ -56,7 +67,7 @@ with sync_playwright() as p:
    };
   }''')
   page.locator('#calculate').click()
-  page.wait_for_timeout(150)
+  page.wait_for_function('window.__queries.length===1 && !document.querySelector("#calculate").disabled')
   query=page.evaluate('''() => ({
     calls:window.__queries,
     mode:state.activeRoutingMode,
@@ -65,25 +76,16 @@ with sync_playwright() as p:
   })''')
   assert len(query['calls'])==1,('query not performed',width,query)
   assert query['calls'][0]['mode']==3 and str(query['calls'][0]['vehicle'])=='2',query
-  assert query['calls'][0]['custom']['preferences']==summary,query
-  assert query['setting']['preferences']==summary,query
-  # Switching all four preferences off must restore the ORIGINAL fast BRF.
-  page.locator('#route-coast').uncheck()
-  page.locator('#route-backroad').uncheck()
-  page.locator('input[name="route-view"][value="normal"]').check()
-  page.locator('input[name="route-ride"][value="normal"]').check()
-  page.locator('#calculate').click()
-  page.wait_for_timeout(120)
-  again=page.evaluate('''() => ({
-    calls:window.__queries,
-    tuning:state.activeRouteTuning,mode:state.activeRoutingMode
-  })''')
-  assert len(again['calls'])==2 and again['calls'][-1]['mode']==3,again
-  assert again['calls'][-1]['custom'] is None,('fasttravel no-options should use base BRF',width,again)
-  assert again['tuning'] is None,again
+  assert query['calls'][0]['custom'] is None,query
+  assert query['setting'] is None,query
+  page.locator('#mode').select_option('1')
+  assert panel.is_visible(),width
+  assert page.evaluate('currentPreferences()')==defaults
+  page.locator('#route-backroad').check()
+  assert page.evaluate('currentPreferences()')['backroad']
   page.locator('#vehicle').select_option('1')
   assert all(x.get_attribute('value')!='3' for x in page.locator('#mode option').all()),width
   assert not errors,('page script errors',width,errors)
-  print('PASS FAST 126cc extra preferences+water+backroad+cruise, no-options untouched:',width)
+  print('PASS FAST 126cc standard-only query and ordinary options restored to defaults:',width)
   page.close()
  browser.close()

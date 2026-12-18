@@ -75,9 +75,12 @@ const RIDE_NAMES=Object.freeze({normal:'そのまま',cruise:'快走優先',effi
 const CRUISE_WIDTH_NAMES=Object.freeze({standard:'',two:'2車線優先',onehalf:'1.5車線以上優先',one:'1車線も許容'});
 function selectedBaseMode(){const value=Number($('mode').value);return Number.isInteger(value)?value:1;}
 function routingMode(){return customEnabled?1:selectedBaseMode();}
-function currentPreferences(){return BNaviRouteTuning.normalizePreferences(routePreferences);}
-function preferencesActive(){return !customEnabled&&(selectedBaseMode()<=2||(Number($('vehicle').value)===2&&selectedBaseMode()===3));}
+function isFastTravelMode(){return selectedBaseMode()===3;}
+function currentPreferences(){return BNaviRouteTuning.normalizePreferences(isFastTravelMode()?null:routePreferences);}
+function preferencesActive(){return !customEnabled&&selectedBaseMode()<=2;}
 function updateCustomRouteUI(){
+ if(isFastTravelMode())routePreferences=BNaviRouteTuning.normalizePreferences(null);
+ const note=$('fasttravel-standard-note');if(note)note.hidden=!isFastTravelMode();
  const panel=$('custom-route-panel'),p=currentPreferences();
  if(panel)panel.hidden=!preferencesActive();
  for(const input of document.querySelectorAll('input[name="route-view"]'))input.checked=input.value===p.view;
@@ -107,11 +110,11 @@ function updatePolicy(){
  const mode=selectedBaseMode();
  el.textContent=customEnabled?ROUTE_POLICIES[1]+' 保存済みの詳細設定を適用中。'
   :ROUTE_POLICIES[mode]+(mode>2
-   ?' 高速・有料道路を優先。信号超回避は利用できません。'+preferenceSummary()+'。海沿い経由では海に近い道路も探します。海の眺望・道路状況や高速を降りる地点は保証できません。'
+   ?' 高速・有料道路を優先。追加オプションなしで計算します。'
    :' 通常は道路の自然な流れを優先。信号超回避ON時だけ強い信号回避を適用。＋ '+preferenceSummary()+'。走りやすい道を優先して遠回りする場合があります。');
 }
-function updateModes(){
- const i=Number($('vehicle').value),sel=$('mode'),prev=sel.value;
+function updateModes(preferredMode){
+ const i=Number($('vehicle').value),sel=$('mode'),prev=preferredMode===undefined?sel.value:String(preferredMode);
  sel.replaceChildren();
  MODES[i].forEach((m,n)=>{const o=document.createElement('option');o.value=String(n);o.textContent=m;sel.append(o);});
  sel.value=prev!==''&&MODES[i][Number(prev)]!==undefined&&prev!=='custom'?prev:'1';
@@ -441,17 +444,16 @@ function selectComparedRoute(id){
  ++routePlanVersion;
  settleBigDecision(null);
  if(offlineSaveTimer!==null){clearTimeout(offlineSaveTimer);offlineSaveTimer=null;}
- $('vehicle').value=String(selected.vehicle);customEnabled=!!selected.customEnabled;
+ $('vehicle').value=String(selected.vehicle);customEnabled=selected.mode!==3&&!!selected.customEnabled;
  routePreferences=BNaviRouteTuning.normalizePreferences(selected.preferences);
  biwakoBridgeSelected=!!selected.biwakoBridge;
- updateModes();
- $('mode').value=String(selected.mode);
+ updateModes(selected.mode);
  tuningByVehicle[selected.vehicle]=BNaviRouteTuning.normalize(selected.editTuning,selected.vehicle);
  storeTuning();updateTuningUI();updateCustomRouteUI();updatePolicy();
  $('start').value=selected.start;$('goal').value=selected.goal;state.via=selected.via.slice();
  state.activeRoutingVehicle=selected.vehicle;state.activeRoutingMode=selected.mode;
- state.activeRouteTuning=BNaviRouteTuning.normalize(selected.tuning,selected.vehicle);
- state.customRouting=!!selected.customRouting;
+ state.activeRouteTuning=selected.mode===3?null:BNaviRouteTuning.normalize(selected.tuning,selected.vehicle);
+ state.customRouting=selected.mode!==3&&!!selected.customRouting;
  renderVia();updatePointSummaries();setPick('start');persist();
  routeComparisonActiveId=id;
  routeComparisonVersion++;routeComparisonPathCache=null;
@@ -488,17 +490,13 @@ function restore(){try{
  $('vehicle').value=['0','1','2'].includes(x.vehicle)?x.vehicle:'1';
  // The old three-slider UI is retired. Keep its saved data intact but do
  // not silently enable a hidden legacy configuration when restoring this PWA.
- const v=Number($('vehicle').value);
  customEnabled=false;
  // Upgrade old single-style "custom" selection into independent preferences.
  routePreferences=BNaviRouteTuning.normalizePreferences(x.routePreferences ??
    (x.mode==='custom'&&OLD_STYLE_MIGRATION[x.customRouteStyle]) ?? null);
  biwakoBridgeSelected=false; // Do not restore a hidden, previously selected bridge option.
- updateModes();
- const savedMode=String(x.mode??'1');
- if(savedMode!=='custom'&&MODES[v][Number(savedMode)]!==undefined)$('mode').value=savedMode;
- else $('mode').value='1';
- updateCustomRouteUI();updatePolicy();
+ updateModes(String(x.mode??'1'));
+ if(isFastTravelMode())persist();
 }catch{}}
 function getRequestPoints(){if(window.BNaviJourneyMode?.isDig())return window.BNaviJourneyMode.getPoints();if(!$('start').value.trim()||!$('goal').value.trim())throw new Error('出発地と目的地は、地図の長押しメニューや検索から登録してね。');const a=[parsePoint($('start').value)];for(const text of state.via)a.push(parsePoint(text));a.push(parsePoint($('goal').value));if(a.length>52)throw new Error('地点が多すぎます。');return a;}
 function gpxTurnCues(xml){const doc=new DOMParser().parseFromString(xml,'application/xml');return [...doc.getElementsByTagNameNS('*','rtept')].map(n=>{const d=n.getElementsByTagNameNS('*','desc')[0]?.textContent||'';const offsetNode=n.getElementsByTagNameNS('*','offset')[0];return {desc:d,offset:offsetNode?Number(offsetNode.textContent):NaN,lat:Number(n.getAttribute('lat')),lon:Number(n.getAttribute('lon'))};}).filter(x=>Number.isFinite(x.offset)&&Number.isFinite(x.lat)&&Number.isFinite(x.lon));}
@@ -883,9 +881,9 @@ async function calculate(){if(window.BNaviExplore?.isBrowsing())return;if(window
  const isFast=state.activeRoutingMode===3;
  const nonDefaultOptions=p.view!=='normal'||p.ride!=='normal'||p.backroad||p.coast||p.signalUltra;
  if(!usePublicBrouter()&&nonDefaultOptions&&!customEnabled)throw Error('追加オプションは公開BRouterでのみ利用できます。専用Java API接続を解除してね。');
- const useExtraPreferences=wantsOptions&&usePublicBrouter()&&(!isFast||nonDefaultOptions);
- state.customRouting=customEnabled||useExtraPreferences;
- state.activeRouteTuning=useExtraPreferences
+ const useExtraPreferences=wantsOptions&&usePublicBrouter()&&!isFast;
+ state.customRouting=!isFast&&(customEnabled||useExtraPreferences);
+ state.activeRouteTuning=isFast?null:useExtraPreferences
    ?BNaviRouteTuning.normalize({preferences:p},state.activeRoutingVehicle)
    :(customEnabled?tuningNow():null);
  if(biwakoBridgeSelected&&state.activeRoutingMode!==3)
@@ -1830,7 +1828,7 @@ function storedRouteMismatch(data,vehicle,mode,currentPrefs){
   return '原付用の橋参考線を126cc以上の経路として表示できません。しまなみ島渡りモードで再計算してね。';
  if(Number.isInteger(data.activeRoutingMode)&&data.activeRoutingMode!==mode)
   return '前回の保存ルートは別の走り方で計算したもの。現在の設定では表示せず、ルート検索で再計算してね。';
- if(mode<=2&&currentPrefs){
+ if(currentPrefs){
   const base=x=>({view:x?.view||'normal',ride:x?.ride||'normal',cruiseWidth:x?.cruiseWidth||'standard',backroad:x?.backroad===true,coast:x?.coast===true,signalUltra:x?.signalUltra===true});
   const selected=base(currentPrefs),old=base(data.activeRouteTuning?.preferences);
   if(selected.view!==old.view||selected.ride!==old.ride||selected.cruiseWidth!==old.cruiseWidth||selected.backroad!==old.backroad||selected.coast!==old.coast||selected.signalUltra!==old.signalUltra)
@@ -1891,9 +1889,7 @@ function bindMyRouteUI(){
    const previouslySaved=BNaviRouteTuning.normalize(stored.route?.activeRouteTuning??stored.tuning,vehicle);
    routePreferences=BNaviRouteTuning.normalizePreferences(previouslySaved.preferences??OLD_STYLE_MIGRATION[previouslySaved.style]);
    customEnabled=false;
-   updateModes();
-   if(MODES[vehicle][Number(stored.route?.activeRoutingMode)]!==undefined)$('mode').value=String(stored.route.activeRoutingMode);
-   else $('mode').value='1';
+   updateModes(stored.route?.activeRoutingMode??1);
    tuningByVehicle[vehicle]=BNaviRouteTuning.normalize(stored.tuning,vehicle);
    storeTuning();updateTuningUI();updateCustomRouteUI();updatePolicy();updatePresetUI('');
    $('start').value=stored.start||'';$('goal').value=stored.goal||'';state.via=[...(stored.via||[])];
@@ -1902,7 +1898,7 @@ function bindMyRouteUI(){
    try{await displayStoredRoute(stored.route,'「'+stored.name+'」を開いたよ。オンライン再計算なしで地図に表示しました。');}
    finally{restoringOffline=false;}
    $('my-route-name').value=stored.name;
-   myRouteStatus('「'+stored.name+'」を開いたよ。計算時のパラメータと道路線・経由地を復元しました。');
+   myRouteStatus('「'+stored.name+'」を開いたよ。'+(state.activeRoutingMode===3?'保存した道路線・経由地を復元しました。新しい計算は追加オプションなしで行います。':'計算時のパラメータと道路線・経由地を復元しました。'));
   }catch(err){myRouteStatus('読み込めませんでした：'+err.message,true)}
  });
  $('my-route-delete').addEventListener('click',async()=>{
@@ -1920,7 +1916,7 @@ async function displayStoredRoute(data,message){
  state.activeRoutingVehicle=data.activeRoutingVehicle??Number($('vehicle').value);
  state.activeRoutingMode=Number.isInteger(data.activeRoutingMode)?data.activeRoutingMode:1;
  // Read old saved routes as general unless their stored tuning was nondefault.
- state.customRouting=Boolean(data.customRouting??!BNaviRouteTuning.isDefault(data.activeRouteTuning,state.activeRoutingVehicle));
+ state.customRouting=state.activeRoutingMode!==3&&Boolean(data.customRouting??!BNaviRouteTuning.isDefault(data.activeRouteTuning,state.activeRoutingVehicle));
  state.activeRouteTuning=state.customRouting?BNaviRouteTuning.normalize(data.activeRouteTuning??null,state.activeRoutingVehicle):null;
  routeView(data.type,data.sections,data.mainGpx||null,message);
  state.shimanamiBigMode=data.shimanamiBigMode===true;
@@ -1935,7 +1931,7 @@ async function displayStoredRoute(data,message){
 $('shimanami-desk-verify').addEventListener('click',verifyShimanamiDesk);
 $('offline-save').addEventListener('click',saveOfflineRoute);
 $('offline-load').addEventListener('click',restoreOfflineRoute);
-const BNAVI_RUNNING_VERSION='v56-dev15.8.23';
+const BNAVI_RUNNING_VERSION='v56-dev15.8.24';
 // Phase 1: independent UI state; never substitute ordinary routes for DIG routes.
 let journeyMode='guide';
 const DIG_DRAFT_KEY='bnavi.dig-draft.v1';

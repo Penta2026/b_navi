@@ -64,6 +64,53 @@ with sync_playwright() as playwright:
   assert page.locator('#route-coast').is_checked()
   prior=page.evaluate("currentPreferences()")
   assert prior['coast'] and prior['signalUltra'] and prior['backroad'] and prior['view']=='distance',prior
+  # Fasttravel discards all ordinary preferences, in memory and storage.
+  page.locator('#mode').select_option('3')
+  defaults={'view':'normal','ride':'normal','cruiseWidth':'standard',
+            'backroad':False,'coast':False,'signalUltra':False}
+  assert page.locator('#custom-route-panel').is_hidden(),width
+  assert page.locator('#fasttravel-standard-note').is_visible(),width
+  assert page.evaluate('currentPreferences()')==defaults
+  assert page.evaluate("JSON.parse(localStorage.getItem('bnavi.pc.v1')).routePreferences")==defaults
+  # Legacy stored FAST options cannot return after an app reload.
+  page.evaluate('''(prior)=>{const x=JSON.parse(localStorage.getItem('bnavi.pc.v1'));
+    x.routePreferences=prior;localStorage.setItem('bnavi.pc.v1',JSON.stringify(x));restore()}''',prior)
+  assert page.evaluate('currentPreferences()')==defaults
+  assert page.evaluate("JSON.parse(localStorage.getItem('bnavi.pc.v1')).routePreferences")==defaults
+  # Inspect the real calculate() request at the public BRouter boundary without network.
+  request=page.evaluate('''async () => {
+    const original={host:hostedOnPages,ferry:BNaviFerryChoice.request,
+      preview:BNaviRegionalPreview.enabled,query:BNaviPublicBrouter.query};
+    const start=document.querySelector('#start'),goal=document.querySelector('#goal');
+    const previous=[start.value,goal.value];let call=null;
+    try{
+      hostedOnPages=()=>true;BNaviFerryChoice.request=async()=>({kind:'road'});
+      BNaviRegionalPreview.enabled=()=>false;
+      start.value='34.39734,132.45939';goal.value='34.40631,132.47600';
+      BNaviPublicBrouter.query=async(points,vehicle,mode,net,progress,custom)=>{
+        call={vehicle:Number(vehicle),mode,custom};throw Error('mock route request completed');
+      };
+      await calculate();return call;
+    }finally{
+      hostedOnPages=original.host;BNaviFerryChoice.request=original.ferry;
+      BNaviRegionalPreview.enabled=original.preview;BNaviPublicBrouter.query=original.query;
+      [start.value,goal.value]=previous;
+    }
+  }''')
+  assert request=={'vehicle':2,'mode':3,'custom':None},(width,request)
+  page.locator('#mode').select_option('1')
+  assert page.locator('#custom-route-panel').is_visible()
+  assert page.locator('#fasttravel-standard-note').is_hidden()
+  assert page.evaluate('currentPreferences()')==defaults
+  # Re-enable preferences in general mode; the independent full-clear test still applies.
+  page.locator('input[name="route-view"][value="distance"]').check()
+  page.locator('input[name="route-ride"][value="cruise"]').check()
+  page.locator('#cruise-width-select').select_option('onehalf')
+  page.locator('#route-backroad').check()
+  page.locator('#route-coast').check()
+  page.locator('#route-signal-ultra').check()
+  assert page.evaluate('currentPreferences()')==prior
+  print('PASS FAST standard mode and saved preference reset:',width)
   page.locator('#clear-route-plan').click()
   dialog=page.locator('#route-clear-confirm-dialog')
   assert dialog.evaluate('(node)=>node.open'),('clear confirmation missing',width,errors)

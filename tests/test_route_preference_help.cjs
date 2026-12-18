@@ -25,7 +25,7 @@ test('info symbol beside routing options opens an accessible help dialog explain
  assert.match(body,/効率優先<\/dt><dd>右左折・狭い道・生活道路の負担を考えて、無駄の少ない道を重視する/);
  assert.match(body,/幹線道路を避けて地域道を重視する。狭い道の許容度は基本モードによって変わる/);
  assert.doesNotMatch(body,/効率優先<\/dt><dd>右左折が増えても/);
- assert.match(body,/126cc以上のファストトラベル/);assert.match(body,/その他の追加オプションは対応範囲で併用できます/);
+ assert.match(body,/126cc以上のファストトラベル/);assert.match(body,/追加オプションを自動で標準に戻し/);
 });
 test('help can open and close by icon, × or outside; never changes route preferences',()=>{
  const js=read('app.js');
